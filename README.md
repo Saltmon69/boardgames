@@ -5,6 +5,7 @@ Des jeux de société à jouer dans le navigateur, seul ou entre amis. La page d
 | Jeu | Dossier | Modes |
 | --- | --- | --- |
 | Écho stellaire | [`echo-stellaire/`](echo-stellaire/) | solo, multijoueur à 2 |
+| Expédition | [`expedition/`](expedition/) | solo contre des bots, 2 à 6 joueurs en ligne |
 
 ## Organisation
 
@@ -28,7 +29,7 @@ Ne mettez jamais la clé `secret` / `service_role` dans le dépôt : seule la cl
 
 - **Compte** : e-mail + mot de passe (Supabase Auth), puis choix d'un pseudo unique (3 à 20 caractères).
 - **Amis** : on ajoute un ami avec son pseudo ; il accepte la demande depuis son hub. Un point vert indique les amis en ligne sur le hub.
-- **Inviter** : le bouton « Inviter » crée une partie d'Écho stellaire et envoie le code à l'ami. Il voit l'invitation apparaître sur son hub et la rejoint en un clic. Les jeux restent jouables sans compte, avec un code de partie.
+- **Inviter** : le bouton « Inviter » crée une partie du jeu choisi et envoie le code à l'ami. Il voit l'invitation apparaître sur son hub et la rejoint en un clic. Les jeux restent jouables sans compte, avec un code de partie.
 
 ## Hébergement
 
