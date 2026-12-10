@@ -71,6 +71,11 @@ input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);borde
 .hand .card{cursor:pointer}
 .hand .card:hover{transform:translateY(-4px)}
 .hand .card[aria-pressed=true]{transform:translateY(-12px);box-shadow:0 0 0 3px var(--acc),0 8px 16px #0008}
+.hand .card.fresh{box-shadow:0 0 0 3px var(--acc),0 0 18px 4px #f2b84bcc;animation:arrive .5s ease-out}
+.hand .card.fresh[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 18px 4px #f2b84bcc}
+.hand .card.fresh::after{content:'Nouvelle';position:absolute;left:50%;top:-11px;transform:translateX(-50%);background:var(--acc);color:#2a1a05;font:900 10px/1 Nunito,sans-serif;padding:3px 6px;border-radius:99px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+@keyframes arrive{from{transform:translateY(-30px) scale(1.15);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.hand .card.fresh{animation:none}}
 .mini{--cw:30px}
 .mini .card .n2{display:none}
 .mini .card .sym{width:52%;top:64%}
@@ -186,11 +191,11 @@ function cardName(id){ if(E.isWild(id)) return 'Boussole (joker)'; if(E.isStorm(
 function cardHTML(id, o){
   o = o || {};
   const tag = o.btn ? 'button' : 'div';
-  const attr = (o.btn ? ` type="button" data-card="${id}" aria-pressed="${!!o.sel}"` : ' role="img"') + ` aria-label="${esc(cardName(id))}"` + (o.title ? ` title="${esc(o.title)}"` : '');
-  if(E.isWild(id)) return `<${tag} class="card w"${attr}><span class="sym">${COMPASS}</span><span class="lbl">Boussole</span></${tag}>`;
-  if(E.isStorm(id)) return `<${tag} class="card s"${attr}><span class="sym">${BOLT}</span><span class="lbl">Orage</span></${tag}>`;
+  const attr = (o.btn ? ` type="button" data-card="${id}" aria-pressed="${!!o.sel}"` : ' role="img"') + ` aria-label="${esc(cardName(id) + (o.fresh ? ", nouvelle carte" : ""))}"` + (o.title ? ` title="${esc(o.title)}"` : '');
+  if(E.isWild(id)) return `<${tag} class="card w${o.fresh?' fresh':''}"${attr}><span class="sym">${COMPASS}</span><span class="lbl">Boussole</span></${tag}>`;
+  if(E.isStorm(id)) return `<${tag} class="card s${o.fresh?' fresh':''}"${attr}><span class="sym">${BOLT}</span><span class="lbl">Orage</span></${tag}>`;
   const v = E.val(id), c = E.col(id);
-  return `<${tag} class="card c${c}"${attr}><span class="n">${v}</span><span class="sym">${SYM[c]}</span><span class="n2">${v}</span></${tag}>`;
+  return `<${tag} class="card c${c}${o.fresh?' fresh':''}"${attr}><span class="n">${v}</span><span class="sym">${SYM[c]}</span><span class="n2">${v}</span></${tag}>`;
 }
 const backHTML = () => `<div class="card back" role="img" aria-label="Pioche"><span class="sym">${LEAF}</span></div>`;
 function groupLabel(g){
@@ -205,7 +210,7 @@ let G = null;                // état complet de la partie (solo et hôte)
 let V = null;                // vue reçue de l'hôte (invité)
 let NET = null;              // salon en ligne
 let botT = null;
-const UI = { sel:new Set(), sort:'v', preview:null, storm:null, flash:'', ov:null, menuMsg:'', soloBots:+(ls('expedition.bots')||3) };
+const UI = { fresh:null, sel:new Set(), sort:'v', preview:null, storm:null, flash:'', ov:null, menuMsg:'', soloBots:+(ls('expedition.bots')||3) };
 
 const isLocal = () => MODE==='solo' || (NET && NET.host);
 function view(){
@@ -395,6 +400,20 @@ function botify(i){
 
 /* ===== Sons : on compare chaque nouvel état au précédent ===== */
 const SFX = window.ExpeditionSound;
+/* Carte qu'on vient de piocher : repérée en comparant la main avant / après la pioche. */
+let seen = null;
+function trackFresh(v){
+  if(!v){ seen = null; return; }
+  const me = v.players[v.me], hand = Array.isArray(me.hand) ? me.hand : [];
+  const prev = seen;
+  seen = { gid:v.gid, ver:v.ver, hand:hand.slice(), step:v.step, turn:v.turn };
+  if(v.phase!=='play' || v.turn!==v.me || v.step!=='play'){ UI.fresh = null; return; }
+  if(prev && prev.gid===v.gid && prev.ver!==v.ver && prev.turn===v.me && prev.step==='draw'){
+    const nw = hand.filter(id => !prev.hand.includes(id));
+    UI.fresh = nw.length===1 ? nw[0] : null;
+  }
+  if(UI.fresh!==null && !hand.includes(UI.fresh)) UI.fresh = null;
+}
 let heard = null;
 function sounds(v){
   if(!SFX || !v) return;
@@ -429,6 +448,7 @@ function render(){
   $('roundinfo').textContent = v ? 'Manche ' + v.round : '';
   if(SFX){ $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted)); $('snd').title = SFX.muted ? 'Activer le son' : 'Couper le son'; } else $('snd').classList.add('hidden');
   sounds(v);
+  trackFresh(v);
   if(MODE==='menu') renderMenu();
   else if(MODE==='lobby') renderLobby();
   else if(v) renderGame(v);
@@ -596,7 +616,7 @@ function renderGame(v){
         <span class="sp" style="flex:1"></span><span class="small">${me.score} pts</span>
       </div>
       ${groupsHTML(v, v.me, playing, one)}
-      <div class="hand" role="group" aria-label="Votre main">${sortedHand(hand).map(id => cardHTML(id, { btn:true, sel:UI.sel.has(id) })).join('')}</div>
+      <div class="hand" role="group" aria-label="Votre main">${sortedHand(hand).map(id => cardHTML(id, { btn:true, sel:UI.sel.has(id), fresh:id===UI.fresh })).join('')}</div>
       <div class="actions">${actions}<span class="sp"></span><button class="btn small" data-act="sort">Trier par ${UI.sort==='v' ? 'couleur' : 'valeur'}</button></div>
     </section>`;
 }
