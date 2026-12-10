@@ -8,6 +8,7 @@
 <script src="../shared/config.js"></script>
 <script src="../shared/vendor/supabase.js"></script>
 <script src="engine.js"></script>
+<script src="sound.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -148,6 +149,7 @@ table.res td.num{text-align:right;font-variant-numeric:tabular-nums}
     <h1><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 3c-5 6-9 9-12 10 4 1 8 5 12 14 4-9 8-13 12-14-3-1-7-4-12-10z" fill="#23864d"/><path d="M15 6v20" stroke="#f2b84b" stroke-width="2"/></svg>Expédition</h1>
     <span class="sp"></span>
     <span class="small" id="roundinfo"></span>
+    <button class="btn small" id="snd" data-act="sound"></button>
     <button class="btn small" data-act="rules">Règles</button>
     <button class="btn small hidden" id="quit" data-act="quit">Quitter</button>
   </header>
@@ -391,12 +393,42 @@ function botify(i){
   changed();
 }
 
+/* ===== Sons : on compare chaque nouvel état au précédent ===== */
+const SFX = window.ExpeditionSound;
+let heard = null;
+function sounds(v){
+  if(!SFX || !v) return;
+  const prev = heard;
+  heard = { gid:v.gid, ver:v.ver, phase:v.phase, round:v.round, turn:v.turn, step:v.step, skip:!!v.players[v.me].skip };
+  if(!prev || prev.gid!==v.gid || v.ver===prev.ver) return;
+  const me = v.me, l = v.last, mine = l && l.who===me, vol = mine ? 1 : 0.55;
+  if(v.phase==='over' && prev.phase!=='over') return SFX.play(v.ranking[0]===me ? 'win' : 'lose');
+  if(v.phase==='roundEnd' && prev.phase!=='roundEnd'){ if(l && l.t==='discard') SFX.play('discard', vol); return SFX.play('roundEnd', 1, 0.2); }
+  if(v.round!==prev.round){ SFX.play('deal'); }
+  else if(l){
+    if(l.t==='draw') SFX.play('draw', vol);
+    else if(l.t==='take') SFX.play('take', vol);
+    else if(l.t==='lay') SFX.play('lay', vol);
+    else if(l.t==='hit') SFX.play('hit', vol);
+    else if(l.t==='discard'){
+      if(l.target!==null && l.target!==undefined) SFX.play('storm', l.target===me ? 1 : 0.6);
+      else SFX.play('discard', vol);
+    }
+  }
+  if(prev.skip && !v.players[me].skip && v.round===prev.round) SFX.play('skipped', 1, 0.3);
+  if(v.phase==='play' && v.turn===me && v.step==='draw' && (prev.turn!==me || prev.step!=='draw' || v.round!==prev.round)){
+    SFX.play('turn', 1, l && l.target!==null && l.target!==undefined ? 0.9 : 0.25);
+  }
+}
+
 /* ===== Affichage ===== */
 function render(){
   $('quit').classList.toggle('hidden', MODE==='menu');
   $('quit').textContent = MODE==='solo' ? 'Menu' : 'Quitter';
   const v = MODE==='solo' || MODE==='multi' ? view() : null;
   $('roundinfo').textContent = v ? 'Manche ' + v.round : '';
+  if(SFX){ $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted)); $('snd').title = SFX.muted ? 'Activer le son' : 'Couper le son'; } else $('snd').classList.add('hidden');
+  sounds(v);
   if(MODE==='menu') renderMenu();
   else if(MODE==='lobby') renderLobby();
   else if(v) renderGame(v);
@@ -615,6 +647,7 @@ document.addEventListener('click', e => {
   if(b.dataset.card !== undefined){
     const id = +b.dataset.card;
     UI.sel.has(id) ? UI.sel.delete(id) : UI.sel.add(id);
+    if(SFX) SFX.play('tick');
     UI.storm = null; UI.flash = ''; return render();
   }
   if(b.dataset.hit){
@@ -628,6 +661,7 @@ document.addEventListener('click', e => {
   const a = b.dataset.act;
   switch(a){
     case 'rules': UI.ov = 'rules'; return render();
+    case 'sound': if(SFX) SFX.toggle(); return render();
     case 'closerules': UI.ov = null; return render();
     case 'closeov': UI.ov = 'closed'; return render();
     case 'solo': {

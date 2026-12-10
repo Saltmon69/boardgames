@@ -19,6 +19,7 @@ Les dix étapes : 2 brelans · brelan + suite de 4 · suite de 5 + paire · carr
 
 - `engine.js` : moteur pur (`window.ExpeditionEngine`, aussi chargeable dans Node). État JSON, actions JSON (`draw`, `lay`, `hit`, `discard`, `next`), validation des groupes, recherche d'une pose (`findLay`), bots (`botAction`), vue par joueur (`view`, qui cache les mains des autres).
 - `index.html` : l'affichage et le réseau.
+- `sound.js` : les sons, synthétisés avec Web Audio (marimba, tambours, cartes, tonnerre), sans fichier audio. Bouton « Son » en haut pour couper ; le choix est gardé dans le navigateur.
 - `test/sim.js` : tests du moteur et parties simulées entre bots (`node expedition/test/sim.js 200`).
 
 ## En ligne
