@@ -187,7 +187,7 @@ const ROT = {tl:'tr',tr:'br',br:'bl',bl:'tl',S:'S'}, MIR = {tl:'tr',tr:'tl',bl:'
 const PIECES = [
   {id:'w', name:'Lune', col:'W', cells:[[0,0,'br'],[1,0,'bl'],[0,1,'tr'],[1,1,'tl']]},
   {id:'y', name:'Soleil', col:'Y', cells:[[0,0,'bl'],[0,1,'S'],[1,1,'bl']]},
-  {id:'r', name:'Nova', col:'R', cells:[[0,0,'br'],[1,0,'tl']]},
+  {id:'r', name:'Nova', col:'R', cells:[[0,0,'br'],[1,0,'S'],[2,0,'tl']]},
   {id:'v', name:'Pulsar', col:'W', cells:[[1,0,'br'],[2,0,'bl'],[0,1,'br'],[1,1,'S'],[2,1,'S'],[3,1,'bl']]},
   {id:'b', name:'Comète', col:'B', cells:[[1,0,'br'],[2,0,'bl'],[0,1,'br'],[1,1,'S'],[2,1,'S'],[3,1,'bl']]},
   {id:'t', name:'Prisme', col:'T', cells:[[0,0,'tr'],[1,0,'tl']], expert:true},
@@ -314,7 +314,7 @@ const art=col=>({R:'un corps rouge',Y:'un corps jaune',B:'un corps bleu',W:'un c
 function hypoMap(){ return boardMap(Object.entries(S.hypo).map(([id,h])=>({id,cells:h.cells}))); }
 function msg(t){ S.msg=t; }
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v);}catch(e){return null} }
-function save(){ if(S.lobby) return; ls(S.multi?'echo3.multi':'echo3.state', JSON.stringify(S)); }
+function save(){ if(S.lobby) return; ls(S.multi?'echo4.multi':'echo4.state', JSON.stringify(S)); }
 function saveBest(){ const k='echo.best'+S.mode, b=+ls(k)||0; if(!b||S.shots.length<b) ls(k,String(S.shots.length)); }
 function bestTxt(){ const b=+ls('echo.best'+S.mode); return b?`Votre record en mode ${S.mode==='E'?'expert':'base'} : ${b}.`:''; }
 
@@ -567,7 +567,7 @@ async function joinRoom(code){
   catch(e){ ROOM=null; withM(()=>S.msg='Impossible de rejoindre ce salon pour l\'instant.'); if(S===MULTI) render(); return; }
   lastPres=''; ROOM.onPeers(()=>sync(), ()=>{}); sync();
 }
-function leaveRoom(){ if(ROOM){ ROOM.leave().catch(()=>{}); } ROOM=null; MULTI=null; OPP=null; lastPres=''; ls('echo3.multi',''); hideOv(); S=LOBBY; LOBBY.msg=''; render(); }
+function leaveRoom(){ if(ROOM){ ROOM.leave().catch(()=>{}); } ROOM=null; MULTI=null; OPP=null; lastPres=''; ls('echo4.multi',''); hideOv(); S=LOBBY; LOBBY.msg=''; render(); }
 function setupErr(){
   if(BASE.some(p=>!S.mine[p.id])) return 'Placez vos 5 corps avant d\'être prêt.';
   const m=mineMap();
@@ -673,7 +673,7 @@ async function initRoom(){
 /* ===== Démarrage : reprise de la partie en cours si possible ===== */
 function boot(data){
   let st=data&&data.code&&!data.multi?data:null;
-  if(!st){ try{ st=JSON.parse(ls('echo3.state')||'null'); }catch(e){ st=null; } }
+  if(!st){ try{ st=JSON.parse(ls('echo4.state')||'null'); }catch(e){ st=null; } }
   if(st&&st.code&&/-[BE]$/.test(st.code)){ load(st); S.flash=null; render(); }
   else {
     load(fresh(newCode('B')));
@@ -681,7 +681,7 @@ function boot(data){
     S.sel='w'; S.msg='Quelques lasers sont déjà partis : à vous de jouer.'; save(); render();
   }
   SOLO=S;
-  try{ const m=JSON.parse(ls('echo3.multi')||'null'); if(m&&m.multi&&typeof m.room==='string'&&/^[A-Z0-9]{4}$/.test(m.room)){ MULTI=m; } }catch(e){}
+  try{ const m=JSON.parse(ls('echo4.multi')||'null'); if(m&&m.multi&&typeof m.room==='string'&&/^[A-Z0-9]{4}$/.test(m.room)){ MULTI=m; } }catch(e){}
   /* Invitation depuis le hub Tablée : ?create=CODE (hôte) ou ?join=CODE (invité) */
   try{ const qp=new URLSearchParams(location.search), inv=(qp.get('join')||qp.get('create')||'').toUpperCase();
     if(/^[A-Z0-9]{4}$/.test(inv)){
