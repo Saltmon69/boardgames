@@ -35,4 +35,4 @@ Ouvrez `index.html` dans un navigateur. Le solo fonctionne directement. Le multi
 - **État et actions** : chaque coup est une action JSON. En multijoueur, chaque joueur publie son état (questions posées, réponses données) dans la présence du salon `echo-CODE`, et c'est son propre navigateur qui répond aux questions sur son secteur. Les corps cachés ne sont partagés qu'à la fin de la partie.
 - **Salon** : `supabaseRooms()` si `config.js` est rempli. Sinon, le salon de claude.ai si la page y est ouverte.
 
-`vendor/supabase.js` est la version 2.119.1 de supabase-js (licence MIT, voir `vendor/supabase-LICENSE`).
+`../shared/vendor/supabase.js` (partagé par tous les jeux) est la version 2.119.1 de supabase-js (licence MIT, voir `shared/vendor/supabase-LICENSE`).
