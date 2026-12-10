@@ -92,12 +92,63 @@
       [NT.A4, NT.C5, NT.E5, NT.A5].forEach(f => saw(f, t + 0.7, 0.13 * v, 1.6, { a: 0.05, cutEnd: 1200 }));
       [0, 0.35, 0.7, 1.05].forEach(d => kick(t + d, 0.5 * v));
     },
+    coins: (t, v) => { for (let i = 0; i < 5; i++) { tone(2400 + i * 180, t + i * 0.06, 0.07 * v, 0.06, 'triangle', { cut: 9000, cutEnd: 5000 }); tone(3600 + i * 150, t + i * 0.06 + 0.02, 0.05 * v, 0.05, 'sine'); } },
+    bigrent: (t, v) => { kick(t, 0.7 * v); saw(NT.A2, t, 0.25 * v, 0.6, { cutEnd: 200 }); tone(NT.E4, t + 0.1, 0.18 * v, 0.4, 'square', { to: NT.A3 }); },
+    flip: (t, v) => { noise(t, 0.12, 0.3 * v, 'bandpass', 1500, 5000, 2); tone(NT.E5, t + 0.1, 0.1 * v, 0.1, 'triangle'); },
+    whoosh: (t, v) => noise(t, 0.45, 0.35 * v, 'bandpass', 400, 4000, 1.5),
+    monopoly: (t, v) => {
+      [NT.A4, NT.C5, NT.E5, NT.A5].forEach((f, i) => saw(f, t + i * 0.09, 0.17 * v, 0.35));
+      [NT.C5, NT.E5, NT.G5, NT.C6].forEach(f => saw(f, t + 0.42, 0.13 * v, 1.1, { a: 0.03, cutEnd: 1500 }));
+      kick(t, 0.5 * v); kick(t + 0.42, 0.6 * v); noise(t + 0.42, 0.6, 0.2 * v, 'highpass', 5000, 9000);
+    },
     lose: (t, v) => { [NT.E5, NT.D5, NT.C5, NT.A4].forEach((f, i) => saw(f, t + i * 0.18, 0.15 * v, 0.4)); saw(NT.A2, t + 0.72, 0.2 * v, 1.2); }
   };
 
+  /* ===== Musique d'ambiance synthwave, générée en direct (désactivée par défaut) =====
+     La mineur → fa → do → sol, basse en croches, nappe douce, charleston léger. */
+  const MKEY = 'neocite.music';
+  let musicOn = false, mGain = null, mTimer = null, mNext = 0, mStep = 0;
+  try { musicOn = localStorage.getItem(MKEY) === 'on'; } catch (e) {}
+  const CHORDS = [[110, 220, 261.63, 329.63], [87.31, 174.61, 220, 261.63], [130.81, 196, 261.63, 329.63], [98, 196, 246.94, 293.66]];
+  const BPM = 92, S16 = 60 / BPM / 4;
+  function mtone(f, t, vol, dec, type, cut) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), fl = ctx.createBiquadFilter();
+    o.type = type; o.frequency.value = f; fl.type = 'lowpass'; fl.frequency.value = cut || 900; fl.Q.value = 3;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
+    o.connect(fl); fl.connect(g); g.connect(mGain); o.start(t); o.stop(t + dec + 0.05);
+  }
+  function musicTick() {
+    if (!ctx || !musicOn || muted) return;
+    if (mNext < ctx.currentTime) mNext = ctx.currentTime + 0.05; // onglet en arrière-plan : on ne rattrape pas les notes manquées
+    while (mNext < ctx.currentTime + 0.25) {
+      const bar = Math.floor(mStep / 16) % 4, s = mStep % 16, ch = CHORDS[bar], t = mNext;
+      if (s % 2 === 0) mtone(ch[0] * (s % 4 === 2 ? 2 : 1), t, 0.22, S16 * 1.8, 'sawtooth', 600 + 300 * Math.sin(mStep / 10));
+      if (s === 0) ch.slice(1).forEach(f => { mtone(f, t, 0.05, S16 * 15, 'sawtooth', 1100); mtone(f * 1.003, t, 0.05, S16 * 15, 'sawtooth', 1100); });
+      if (s % 4 === 2) { const n = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter(); n.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 7000; g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); n.connect(f); f.connect(g); g.connect(mGain); n.start(t, Math.random() * 0.5); n.stop(t + 0.06); }
+      if (s === 0 || s === 8) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.2); g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25); o.connect(g); g.connect(mGain); o.start(t); o.stop(t + 0.3); }
+      if ([3, 6, 11, 14].includes(s) && Math.random() < 0.5) mtone(ch[2 + (s % 2)] * 2, t, 0.04, S16 * 3, 'square', 2200);
+      mNext += S16; mStep++;
+    }
+  }
+  function musicSync() {
+    const want = musicOn && !muted;
+    if (want) {
+      if (!init()) return;
+      if (!mGain) { mGain = ctx.createGain(); mGain.gain.value = 0.5; mGain.connect(master); }
+      mGain.gain.setTargetAtTime(0.5, ctx.currentTime, 0.3);
+      if (!mTimer) { mNext = ctx.currentTime + 0.1; mTimer = setInterval(musicTick, 100); }
+    } else if (mTimer) {
+      clearInterval(mTimer); mTimer = null;
+      if (mGain) mGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.2);
+    }
+  }
+  ['pointerdown', 'keydown'].forEach(ev => root.addEventListener(ev, () => { if (musicOn && !mTimer) musicSync(); }, { passive: true }));
+
   const api = {
+    get music() { return musicOn; },
+    toggleMusic() { musicOn = !musicOn; try { localStorage.setItem(MKEY, musicOn ? 'on' : 'off'); } catch (e) {} musicSync(); return musicOn; },
     get muted() { return muted; },
-    toggle() { muted = !muted; try { localStorage.setItem(KEY, muted ? 'off' : 'on'); } catch (e) {} if (!muted) api.play('turn'); return muted; },
+    toggle() { muted = !muted; try { localStorage.setItem(KEY, muted ? 'off' : 'on'); } catch (e) {} musicSync(); if (!muted) api.play('turn'); return muted; },
     play(name, vol, delay) {
       if (muted || !SOUNDS[name]) return;
       if (!init() || ctx.state === 'closed') return;

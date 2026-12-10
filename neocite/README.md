@@ -22,8 +22,8 @@ Les loyers sont calculés depuis le prix de chaque secteur (`MULT` dans `engine.
 
 - `engine.js` : moteur pur (`window.NeociteEngine`, aussi chargeable dans Node). État JSON, actions JSON (`roll`, `buy`, `pass`, `build`, `sell`, `mort`, `unmort`, `offer`, `accept`, `refuse`, `cancel`, `payjail`, `usefree`, `pay`, `bankrupt`, `end`), bots (`botAction`), joueur qui doit agir (`actor`), vue (`view`, qui cache seulement l'ordre des cartes Glitch). Chaque action laisse la liste de ses événements dans `ev` (lancer, déplacement, loyer, achat…), que l'affichage rejoue en sons et en animations.
 - `index.html` : l'affichage et le réseau.
-- `sound.js` : sons synthétisés (Web Audio), sans fichier audio.
-- `fx.js` : animations (pion qui avance case par case, crédits qui s'envolent, glitch, étincelles).
+- `sound.js` : sons synthétisés (Web Audio), sans fichier audio, et musique synthwave générée en direct (bouton « Musique », désactivée par défaut).
+- `fx.js` : animations (pion qui avance case par case avec sa traînée, pièces qui volent entre joueurs, compteurs de crédits, bannières « Quartier complet » / « À vous », faisceau des tours, barreaux de l'Isolement, glitch, pluie néon). Avec « réduire les animations » activé sur l'appareil, seuls des effets courts restent.
 - `test/sim.js` : parties simulées entre bots (`node neocite/test/sim.js 200`).
 
 ## En ligne
