@@ -13,6 +13,13 @@ create unique index if not exists profiles_username_ci on public.profiles (lower
 
 alter table public.profiles enable row level security;
 
+-- Droits d'accès explicites : les projets Supabase récents ne les donnent plus
+-- automatiquement aux tables créées en SQL (sinon « permission denied for table »).
+-- Les règles RLS ci-dessous limitent ensuite chaque joueur à ses propres lignes.
+grant usage on schema public to authenticated;
+grant select, insert on public.profiles to authenticated;
+grant update (username) on public.profiles to authenticated;
+
 drop policy if exists "profils visibles par les comptes" on public.profiles;
 create policy "profils visibles par les comptes" on public.profiles
   for select to authenticated using (true);
@@ -60,6 +67,7 @@ create policy "retirer une amitié" on public.friendships
 
 -- Seule la colonne status peut être modifiée (on ne peut pas changer qui est dans la paire).
 revoke update on public.friendships from authenticated, anon;
+grant select, insert, delete on public.friendships to authenticated;
 grant update (status) on public.friendships to authenticated;
 
 -- ===== Invitations à une partie =====
@@ -74,6 +82,7 @@ create table if not exists public.invites (
 create index if not exists invites_recipient on public.invites (recipient);
 
 alter table public.invites enable row level security;
+grant select, insert, delete on public.invites to authenticated;
 
 drop policy if exists "voir ses invitations" on public.invites;
 create policy "voir ses invitations" on public.invites
