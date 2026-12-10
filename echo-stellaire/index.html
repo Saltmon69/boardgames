@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Écho stellaire</title>
-<meta name="claude:search" content="Écho stellaire est un jeu de déduction en solo dans l'espace : des corps célestes colorés sont cachés dans un secteur de nébuleuse, le joueur envoie des signaux depuis les balises du bord et lit où ressort chaque signal et de quelle couleur. Il place ses hypothèses sur la grille, peut sonder une case, puis soumet sa carte. Un mode multijoueur à deux permet à chacun de cacher ses corps et de deviner ceux de l'autre, tour par tour. Casse-tête de rayons réfléchis et de mélange de couleurs, fond spatial violet sombre.">
+<meta name="claude:search" content="Écho stellaire est un jeu de déduction en solo dans l'espace : des corps célestes colorés sont cachés dans un secteur de nébuleuse, le joueur envoie des lasers depuis les balises du bord et lit où ressort chaque laser et de quelle couleur. Il place ses hypothèses sur la grille, peut sonder une case, puis soumet sa carte. Un mode multijoueur à deux permet à chacun de cacher ses corps et de deviner ceux de l'autre, tour par tour. Casse-tête de rayons réfléchis et de mélange de couleurs, fond spatial violet sombre.">
 <script src="config.js"></script>
-<script src="../shared/vendor/supabase.js"></script>
+<script src="vendor/supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -22,7 +22,6 @@
 html,body{margin:0}
 body{background:radial-gradient(1200px 600px at 20% -10%,#2a1a55 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 h1,h2,.num,summary{font-family:"Chakra Petch",Nunito,sans-serif}
-.home{flex-basis:100%;color:var(--mute);text-decoration:none;font-weight:700;font-size:14px}.home:hover{color:var(--acc)}
 .top{padding:18px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;max-width:1240px;margin:0 auto}
 h1{margin:0;font-size:clamp(30px,4.5vw,44px);line-height:1.05;letter-spacing:-.01em}
 .top p{margin:0;color:var(--mute);max-width:62ch}
@@ -75,6 +74,17 @@ input{font:16px Nunito;min-height:44px;border-radius:10px;border:2px solid #3d38
 @keyframes fl{0%{opacity:1;r:34}100%{opacity:0;r:20}}
 @media (prefers-reduced-motion:reduce){.flash{animation:none;opacity:0}}
 [hidden]{display:none!important}
+.launch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 6px 0}
+.launch label{font-weight:700}
+.launch select{font:700 18px "Chakra Petch",sans-serif;min-height:44px;border-radius:10px;border:2px solid #3d3874;background:#0b0920;color:var(--ink);padding:0 10px}
+.launch .btn{flex:0 0 auto}
+.result{margin:10px 6px 0;background:#100d2c;border-radius:14px;padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;min-height:64px}
+.result .pl{font:700 30px "Chakra Petch";line-height:1}
+.result .col{display:flex;align-items:center;gap:8px;font-weight:800;font-size:19px}
+.result .col i{width:26px;height:26px;border-radius:50%;border:2px solid #ffffff88;display:inline-block}
+.result .lbl{color:var(--mute);font-size:14px;width:100%}
+.legend{margin:10px 6px 4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px;font-size:14px;color:#d6d3ec}
+.legend b{grid-column:1/-1;font:600 16px "Chakra Petch";color:var(--ink)}
 .modes{display:flex;gap:8px;padding:4px max(4vw,16px) 0;max-width:1240px;margin:0 auto}
 .modes .btn{flex:0 0 auto;min-width:130px}
 .mp{display:grid;gap:10px}
@@ -90,9 +100,8 @@ input{font:16px Nunito;min-height:44px;border-radius:10px;border:2px solid #3d38
 </head>
 <body>
 <header class="top">
-  <a class="home" href="../">← Tablée</a>
   <h1>Écho stellaire</h1>
-  <p>Des corps célestes se cachent dans ce secteur de la nébuleuse. Envoyez des signaux depuis les balises, notez où ils ressortent et de quelle couleur, puis dressez la carte du secteur.</p>
+  <p>Des corps célestes se cachent dans ce secteur de la nébuleuse. Envoyez des lasers depuis les balises, notez où ils ressortent et de quelle couleur, puis dressez la carte du secteur.</p>
 </header>
 <nav class="modes" aria-label="Mode de jeu">
   <button class="btn" data-view="solo" aria-pressed="true">Solo</button>
@@ -101,7 +110,14 @@ input{font:16px Nunito;min-height:44px;border-radius:10px;border:2px solid #3d38
 <main class="game">
   <section class="boardwrap">
     <svg id="board" role="img" aria-label="Secteur de nébuleuse avec ses balises"></svg>
-    <div class="status" id="status" aria-live="polite"></div>
+    <div class="launch" data-game>
+      <label for="portsel">Lancer depuis la balise</label>
+      <select id="portsel"></select>
+      <button class="btn primary" id="fireb">Lancer le laser</button>
+    </div>
+    <div class="result" id="result" aria-live="polite"></div>
+    <div class="status" id="status"></div>
+    <div class="legend" id="legend" aria-label="Rappel des mélanges de couleurs"></div>
   </section>
   <aside class="panel">
     <div class="score" data-only="solo">
@@ -144,16 +160,16 @@ input{font:16px Nunito;min-height:44px;border-radius:10px;border:2px solid #3d38
     </details>
     <details class="rules">
       <summary>Règles</summary>
-      <p>Le secteur fait 10 × 8 cases. Les balises 1 à 18 et A à R l'entourent. Touchez une balise : son signal file tout droit.</p>
+      <p>Le secteur fait 10 × 8 cases. Les balises 1 à 18 et A à R l'entourent. Touchez une balise : son laser file tout droit.</p>
       <ul>
-        <li>Contre une face plate, le signal fait demi-tour. Contre une face en biais, il tourne d'un quart de tour.</li>
-        <li>Le signal prend la couleur de chaque corps touché, et les couleurs se mélangent. Le blanc éclaircit le mélange.</li>
-        <li>Le prisme (expert) renvoie le signal sans le colorer. Le trou noir (expert) l'absorbe : il ne ressort pas.</li>
+        <li>Contre une face plate, le laser fait demi-tour. Contre une face en biais, il tourne d'un quart de tour.</li>
+        <li>Le laser prend la couleur de chaque corps touché, et les couleurs se mélangent. Le blanc éclaircit le mélange.</li>
+        <li>Le prisme (expert) renvoie le laser sans le colorer. Le trou noir (expert) l'absorbe : il ne ressort pas.</li>
         <li>Vous pouvez aussi sonder une case pour savoir ce qu'elle contient. Cela compte comme une question.</li>
         <li>Reposer une question déjà posée est gratuit.</li>
       </ul>
       <p>Les corps ne se touchent jamais par un côté, seulement par un coin, et aucun n'est entièrement caché aux balises. Ils peuvent être tournés ou retournés. Votre carte est juste si chaque balise donne la même réponse que le vrai secteur. Vous avez 2 tentatives : après deux erreurs, la mission échoue.</p>
-      <p><b>Multijoueur à 2 :</b> chacun cache ses 5 corps dans son propre secteur, puis on joue chacun son tour : une question (signal ou case sondée) ou une carte soumise. Le jeu répond à la place de l'adversaire. Une carte fausse fait perdre. Si le premier joueur trouve, le second a une dernière chance : s'il trouve aussi, c'est l'égalité.</p>
+      <p><b>Multijoueur à 2 :</b> chacun cache ses 5 corps dans son propre secteur, puis on joue chacun son tour : une question (laser ou case sondée) ou une carte soumise. Le jeu répond à la place de l'adversaire. Une carte fausse fait perdre. Si le premier joueur trouve, le second a une dernière chance : s'il trouve aussi, c'est l'égalité.</p>
       <div class="mix" id="mix"></div>
     </details>
   </aside>
@@ -264,7 +280,7 @@ function reduce(a){
     const used = S.shots.findIndex(s=>!s.cell&&(s.port===a.port||s.exit===a.port));
     if(used>=0){ S.focus=used; msg(`La balise ${lab(a.port)} est déjà dans le journal (question ${used+1}), sans frais.`); return save(),render(); }
     const r = trace(SMAP,a.port); S.shots.push({port:a.port,exit:r.exit,mix:r.mix}); S.focus=S.shots.length-1; S.flash=[a.port,r.exit].filter(Boolean);
-    msg(r.mix==='X' ? `Le signal ${lab(a.port)} a été absorbé.` : r.exit===a.port ? `Le signal ${lab(a.port)} revient à sa balise, ${MIXES[r.mix][0]}.` : `Signal ${lab(a.port)} → ressort en ${lab(r.exit)}, ${MIXES[r.mix][0]}.`);
+    msg('');
   }
   if(a.type==='ask'){
     if(S.status!=='play') return;
@@ -287,7 +303,7 @@ function reduce(a){
     else { S.tries--; if(S.tries<=0){ S.status='lost'; showOv('Mission échouée', `Deux cartes fausses : voici le vrai secteur. La dernière différait sur ${diff} balise${diff>1?'s':''}.`); }
       else msg(`Carte fausse : ${diff} balise${diff>1?'s donnent':' donne'} une autre réponse. Plus qu'une tentative.`); }
   }
-  if(a.type==='give'){ S.status='lost'; showOv('Secteur révélé', 'Les vrais corps sont visibles. Touchez une ligne du journal pour voir le trajet du signal.'); }
+  if(a.type==='give'){ S.status='lost'; showOv('Secteur révélé', 'Les vrais corps sont visibles. Touchez une ligne du journal pour voir le trajet du laser.'); }
   if(a.type==='focus') S.focus = S.focus===a.i?null:a.i;
   save(); render();
 }
@@ -340,7 +356,7 @@ function render(){
   document.getElementById('count').textContent=S.shots.length;
   document.getElementById('tries').textContent=S.tries;
   document.getElementById('code').textContent=S.code;
-  document.getElementById('status').textContent = S.multi ? (S.msg || multiStatus()) : (S.msg || (S.shots.length?'':'Touchez une balise pour envoyer un premier signal.'));
+  document.getElementById('status').textContent = S.multi ? (S.msg || multiStatus()) : (S.msg || (S.shots.length?'':'Touchez une balise pour envoyer un premier laser.'));
   document.querySelectorAll('[data-only]').forEach(el=>el.hidden = el.dataset.only!==(S.multi?'multi':'solo'));
   document.querySelectorAll('[data-game]').forEach(el=>el.hidden = !!S.lobby);
   document.getElementById('logbox').hidden = !!S.lobby || setup;
@@ -349,6 +365,7 @@ function render(){
   document.getElementById('palh').textContent = setup ? 'Cachez vos corps' : 'Votre carte';
   document.getElementById('check').textContent = setup ? (S.ready?'Prêt, en attente…':'Je suis prêt') : 'Soumettre ma carte';
   if(S.multi) renderMP();
+  renderResult(setup);
   const ps=piecesFor(S.mode);
   document.getElementById('pal').innerHTML = ps.map(p=>{
     const c=p.id===S.sel?orient(p.cells,S.rot,S.flip):p.cells, w=Math.max(...c.map(a=>a[0]))+1, h=Math.max(...c.map(a=>a[1]))+1, s=Math.min(52/w,40/h);
@@ -367,8 +384,21 @@ function render(){
   }).join('') : '<li class="empty">Aucune question pour l\'instant.</li>';
   const play=canEdit();
   ['rot','flip','clear','check','probe','give'].forEach(id=>document.getElementById(id).disabled=!play);
+  document.getElementById('fireb').disabled = S.status!=='play' || (S.multi&&S.phase==='play'&&!turnInfo().t);
   if(S.multi&&S.phase==='play'){ const ti=turnInfo(); ['check','probe'].forEach(id=>document.getElementById(id).disabled=!play||!ti.t); if(ti.last) document.getElementById('probe').disabled=true; }
   document.getElementById('probe').setAttribute('aria-pressed',String(!!S.probe));
+}
+function renderResult(setup){
+  const el=document.getElementById('result'); el.hidden=!!S.lobby;
+  if(setup){ el.innerHTML = S.strace ? `<span class="lbl">Test sur votre secteur : le trajet du laser ${lab(S.strace)} est tracé en orange.</span>` : '<span class="lbl">Lancez un laser pour vérifier que vos corps sont bien visibles depuis les balises.</span>'; return; }
+  const i = S.focus!=null&&S.shots[S.focus] ? S.focus : S.shots.length-1, s=S.shots[i];
+  if(!s||s.sub||s.give){ el.innerHTML='<span class="lbl">Choisissez une balise (ou touchez-la sur le plateau) puis lancez le laser : la réponse s\'affiche ici.</span>'; return; }
+  const head=`<span class="lbl">Question ${i+1}</span>`;
+  if(s.pending){ el.innerHTML=head+`<span class="pl">${s.cell?'case '+s.cell.split(',').map(n=>+n+1).join('-'):lab(s.port)}</span><span>en attente de la réponse…</span>`; return; }
+  if(s.cell){ const [x,y]=s.cell.split(',').map(Number); el.innerHTML=head+`<span class="pl">Case ${x+1}-${y+1}</span><span class="col">${s.col?`<i style="background:${GLASS[s.col]}"></i>${art(s.col)}`:'vide'}</span>`; return; }
+  const m=MIXES[s.mix], chip = s.mix==='X'?'<i style="background:#000"></i>':m[1]==='none'?'<i class="none" style="background:repeating-linear-gradient(45deg,#ffffff40 0 3px,transparent 3px 7px)"></i>':`<i style="background:${m[1]}"></i>`;
+  const out = s.mix==='X' ? '<span>absorbé, il ne ressort pas</span>' : s.exit===s.port ? '<span>revient à sa balise</span>' : `<span>ressort en</span><span class="pl">${lab(s.exit)}</span>`;
+  el.innerHTML=head+`<span>Laser</span><span class="pl">${lab(s.port)}</span>${out}<span class="col">${chip}${m[0]}</span>`;
 }
 function ghostCells(){
   if(!hover||!S.sel||S.probe||!canEdit()) return null;
@@ -391,7 +421,7 @@ svg.addEventListener('pointermove',e=>{ const c=cellFrom(e); if(String(c)!==Stri
 svg.addEventListener('pointerleave',()=>{hover=null;drawGhost();});
 svg.addEventListener('click',e=>{
   if(S.lobby) return;
-  const port=e.target.closest('.port'); if(port){ S.msg=''; act({type:'fire',port:+port.dataset.port}); return; }
+  const port=e.target.closest('.port'); if(port){ S.msg=''; document.getElementById('portsel').value=port.dataset.port; act({type:'fire',port:+port.dataset.port}); return; }
   if(!canEdit()) return;
   const c=cellFrom(e); if(!c) return;
   if(S.probe){ act({type:'ask',x:c[0],y:c[1]}); return; }
@@ -413,6 +443,10 @@ const ov=document.getElementById('ov');
 function showOv(t,p){ document.getElementById('ovt').textContent=t; document.getElementById('ovp').textContent=p; ov.classList.add('on'); }
 function hideOv(){ ov.classList.remove('on'); }
 document.getElementById('ovclose').onclick=hideOv;
+const mixLine=([k,[n,c]])=>`<span><i class="chip ${c==='none'?'none':''}" style="${c==='none'?'':'background:'+c}"></i>${k&&k!=='X'?k.split('').map(l=>({R:'R',Y:'J',B:'B',W:'Bl'})[l]).join(' + ')+' = ':''}${n}</span>`;
+document.getElementById('legend').innerHTML='<b>Rappel des mélanges (R rouge, J jaune, B bleu, Bl blanc)</b>'+Object.entries(MIXES).filter(([k])=>k.length>1&&k!=='X').map(mixLine).join('')+'<span><i class="chip none"></i>aucun corps touché = sans couleur</span>';
+document.getElementById('portsel').innerHTML=PORTS.map(p=>`<option value="${p.id}">${p.label}</option>`).join('');
+document.getElementById('fireb').onclick=()=>{ S.msg=''; act({type:'fire',port:+document.getElementById('portsel').value}); };
 document.getElementById('mix').innerHTML=Object.entries(MIXES).map(([k,[n,c]])=>`<span><i class="chip ${c==='none'?'none':''}" style="${c==='none'?'':'background:'+c}"></i>${k&&k!=='X'?k.split('').map(l=>({R:'R',Y:'J',B:'B',W:'Bl'})[l]).join('+')+' : ':''}${n}</span>`).join('');
 
 
@@ -479,13 +513,13 @@ function turnInfo(){
 }
 function multiStatus(){
   if(S.lobby) return ROOMNS===null ? '' : (S.msg||'Créez une partie ou rejoignez celle d\'un ami avec son code.');
-  if(S.phase==='setup') return S.ready ? (OPP?`En attente que ${oppName()} soit prêt.`:'En attente d\'un adversaire.') : 'Cachez vos 5 corps (sans contact par un côté), puis touchez « Je suis prêt ». Touchez une balise pour tester un signal.';
+  if(S.phase==='setup') return S.ready ? (OPP?`En attente que ${oppName()} soit prêt.`:'En attente d\'un adversaire.') : 'Cachez vos 5 corps (sans contact par un côté), puis touchez « Je suis prêt ». Touchez une balise pour tester un laser.';
   const ti=turnInfo();
   if(ti.why==='over') return resultText(ti.oc)[0];
   if(!OPP) return 'Adversaire déconnecté : la partie reprendra à son retour.';
   if(ti.why==='answer') return 'En attente de la réponse…';
   if(!ti.t) return `Au tour de ${oppName()}.`;
-  return ti.last ? `${oppName()} a trouvé ! Dernière chance : soumettez votre carte.` : 'À vous : envoyez un signal, sondez une case ou soumettez votre carte.';
+  return ti.last ? `${oppName()} a trouvé ! Dernière chance : soumettez votre carte.` : 'À vous : envoyez un laser, sondez une case ou soumettez votre carte.';
 }
 function resultText(oc){
   const n=oppName();
@@ -550,7 +584,7 @@ function reduceM(a){
     if(!ti.t){ S.msg=multiStatus(); return render(); }
     if(ti.last){ S.msg='Dernière chance : vous ne pouvez plus que soumettre votre carte.'; return render(); }
     S.qs.push(a.type==='fire'?{k:'p',p:a.port}:{k:'c',x:a.x,y:a.y}); S.probe=false; S.waiting=true; S.focus=S.qs.length-1;
-    S.msg = a.type==='fire' ? `Signal ${lab(a.port)} envoyé, en attente de la réponse…` : 'Sonde envoyée, en attente de la réponse…';
+    S.msg = a.type==='fire' ? `Laser ${lab(a.port)} envoyé, en attente de la réponse…` : 'Sonde envoyée, en attente de la réponse…';
   } else if(a.type==='check'){
     if(S.phase==='setup'){ const err=setupErr(); if(err){ S.msg=err; return render(); } S.ready=true; S.sel=null; S.strace=null; S.msg=''; }
     else { if(!ti.t){ S.msg=multiStatus(); return render(); }
@@ -642,16 +676,10 @@ function boot(data){
   else {
     load(fresh(newCode('B')));
     [3,14,22,31,7].forEach(p=>{ if(!S.shots.some(s=>s.port===p||s.exit===p)){ const r=trace(SMAP,p); S.shots.push({port:p,exit:r.exit,mix:r.mix}); } });
-    S.sel='w'; S.msg='Quelques signaux sont déjà partis : à vous de jouer.'; save(); render();
+    S.sel='w'; S.msg='Quelques lasers sont déjà partis : à vous de jouer.'; save(); render();
   }
   SOLO=S;
   try{ const m=JSON.parse(ls('echo3.multi')||'null'); if(m&&m.multi&&typeof m.room==='string'&&/^[A-Z0-9]{4}$/.test(m.room)){ MULTI=m; } }catch(e){}
-  /* Invitation depuis le hub Tablée : ?create=CODE (hôte) ou ?join=CODE (invité) */
-  try{ const qp=new URLSearchParams(location.search), inv=(qp.get('join')||qp.get('create')||'').toUpperCase();
-    if(/^[A-Z0-9]{4}$/.test(inv)){
-      if(!MULTI||MULTI.room!==inv){ MULTI=freshM(inv,(ls('echo.nick')||'').trim().slice(0,20)); }
-      S=MULTI; save(); history.replaceState(null,'',location.pathname); render(); }
-  }catch(e){}
   initRoom();
 }
 window.claude?.hot?.snapshot?.(()=>SOLO||S);
