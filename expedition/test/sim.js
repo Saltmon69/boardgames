@@ -14,6 +14,21 @@ assert.deepStrictEqual(E.hitSpots(g, 96), ['lo']);
 assert(E.findLay([0,12,24,1,13,96], E.STAGES[0]));
 assert(!E.findLay([0,12,1,13], E.STAGES[0]));
 assert.strictEqual(E.missing([0,12,1,13], E.STAGES[0]), 2);
+// Orages : à 2 joueurs, impossible de viser deux fois de suite le même joueur
+{
+  const st = E.newGame([{name:'A'},{name:'B'}]);
+  st.players[0].hand = [104, 105, 0, 1, 2]; st.turn = 0; st.step = 'play';
+  assert(!E.apply(st, 0, {t:'discard', card:104, target:1}));
+  assert.strictEqual(st.turn, 0);                         // B passe : A rejoue
+  assert(st.players[1].shield);
+  st.step = 'play';
+  assert.deepStrictEqual(E.stormTargets(st, 0), []);      // B est protégé
+  assert(!E.apply(st, 0, {t:'discard', card:105, target:1})); // défaussé, mais sans effet
+  assert(!st.players[1].skip);
+  assert.strictEqual(st.turn, 1); assert(!st.players[1].skip);
+  st.step = 'play'; assert(!E.apply(st, 1, {t:'discard', card:st.players[1].hand[0]}));
+  assert(!st.players[1].shield);                          // B a rejoué : de nouveau visable
+}
 
 const N = +process.argv[2] || 200;
 let rounds = 0, actions = 0, t0 = Date.now();
@@ -24,7 +39,9 @@ for (let n = 0; n < N; n++) {
   while (st.phase !== 'over') {
     if (++guard > 200000) throw new Error('boucle infinie');
     if (st.phase === 'roundEnd') { rounds++; assert(!E.apply(st, 0, {t: 'next'})); continue; }
+    const skippedBefore = st.players.map(p => p.shield);
     const a = E.botAction(st, st.turn);
+    if (a.t === 'discard' && a.target !== undefined) assert(!skippedBefore[a.target], 'Orage enchaîné sur un joueur qui vient de passer');
     const err = E.apply(st, st.turn, a);
     if (err) { console.log(JSON.stringify(a), err, st.players[st.turn].hand); throw new Error(err); }
     actions++;

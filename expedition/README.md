@@ -9,7 +9,7 @@ Jeu de cartes à étapes, original, pour Tablée. On franchit dix étapes dans l
 
 - 108 cartes : valeurs 1 à 12 en 4 couleurs (Rouge, Bleu, Vert, Or) en double, 8 Boussoles (jokers), 4 Orages (passe-tour).
 - 10 cartes par joueur. À son tour : piocher (pioche ou défausse), poser son étape si possible, compléter des groupes déjà posés (une fois son étape posée), défausser.
-- Un Orage défaussé fait passer son prochain tour au joueur choisi. On ne peut pas le reprendre dans la défausse.
+- Un Orage défaussé fait passer son prochain tour au joueur choisi. On ne peut pas le reprendre dans la défausse, ni enchaîner les Orages sur le même joueur : celui qui vient de passer son tour est protégé jusqu'à ce qu'il ait rejoué.
 - La manche s'arrête quand un joueur n'a plus de cartes. Étape posée = on passe à la suivante. Cartes restées en main : 5 points (1 à 9), 10 (10 à 12), 15 (Orage), 25 (Boussole).
 - Le premier à poser la 10e étape gagne à la fin de la manche ; à égalité, le moins de points.
 

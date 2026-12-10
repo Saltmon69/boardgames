@@ -195,7 +195,7 @@
     st.round += 1;
     st.dealer = (st.dealer + 1) % st.players.length;
     st.deck = shuffle([...Array(NCARDS).keys()], rng);
-    st.players.forEach(p => { p.hand = st.deck.splice(0, 10); p.laid = null; p.skip = false; });
+    st.players.forEach(p => { p.hand = st.deck.splice(0, 10); p.laid = null; p.skip = false; p.shield = false; });
     st.discard = [st.deck.pop()];
     st.turn = (st.dealer + 1) % st.players.length;
     st.step = 'draw';
@@ -305,6 +305,7 @@
       }
       removeFromHand(p, a.card);
       st.discard.push(a.card);
+      p.shield = false;
       st.last = { who: i, t: 'discard', card: a.card, target };
       if (target !== null) { st.players[target].skip = true; log(st, p.name + ' envoie un Orage sur ' + st.players[target].name + '.'); }
       else log(st, p.name + ' défausse.');
@@ -316,7 +317,8 @@
   }
 
   function stormTargets(st, i) {
-    return st.players.map((q, k) => k).filter(k => k !== i && !st.players[k].skip);
+    // Un joueur déjà visé, ou qui vient de passer son tour et n'a pas encore rejoué, est protégé.
+    return st.players.map((q, k) => k).filter(k => k !== i && !st.players[k].skip && !st.players[k].shield);
   }
 
   function nextTurn(st) {
@@ -324,6 +326,7 @@
     let t = (st.turn + 1) % n;
     for (let guard = 0; guard < n * 2 && st.players[t].skip; guard++) {
       st.players[t].skip = false;
+      st.players[t].shield = true;
       log(st, st.players[t].name + ' passe son tour (Orage).');
       t = (t + 1) % n;
     }
