@@ -3,20 +3,375 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jeux de société</title>
+<title>Tablée</title>
+<meta name="description" content="Tablée : des jeux de société à jouer dans le navigateur, seul ou avec ses amis.">
+<script src="shared/config.js"></script>
+<script src="shared/vendor/supabase.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#0b0920;color:#efedf9;font:17px/1.5 system-ui,sans-serif}
-main{max-width:720px;margin:0 auto;padding:40px 16px}
-h1{font-size:40px;margin:0 0 24px}
-a.game{display:block;background:#16123a;border:1px solid #2e2960;border-radius:16px;padding:18px 20px;color:inherit;text-decoration:none}
-a.game:hover{border-color:#ff8a65}
-a.game b{font-size:22px;display:block}
+/* Tablée : une table de jeu le soir, feutre sombre, lumière de lampe chaude.
+   COULEURS nuit #14111f, feutre #1d1930, bois #2a2340, lampe #ffb454, vert ok #7be0a8
+   TYPE Fraunces (titres) + Nunito (texte) */
+:root{color-scheme:dark;--bg:#14111f;--felt:#1d1930;--wood:#2a2340;--line:#3a3158;--ink:#f3eee6;--mute:#b3abc6;--acc:#ffb454;--ok:#7be0a8;--bad:#ff8a8a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(900px 520px at 50% -160px,#3b2c4a 0,transparent 70%),var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;min-height:100vh}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;margin:0;line-height:1.1}
+a{color:var(--acc)}
+.wrap{max-width:1140px;margin:0 auto;padding:0 max(4vw,16px)}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 0 8px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
+.brand svg{flex:0 0 auto}
+.brand h1{font-size:clamp(30px,4vw,40px);font-weight:800;letter-spacing:-.01em}
+.who{color:var(--mute);font-size:15px;text-align:right}
+.who b{color:var(--ink)}
+.intro{color:var(--mute);max-width:60ch;margin:6px 0 26px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start;padding-bottom:40px}
+@media (max-width:860px){.layout{grid-template-columns:1fr}}
+h2{font-size:24px;margin-bottom:12px}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.game{position:relative;display:flex;flex-direction:column;background:var(--felt);border:1px solid var(--line);border-radius:18px;overflow:hidden;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
+a.game:hover,a.game:focus-visible{border-color:var(--acc);transform:translateY(-2px);outline:none}
+.game .art{height:120px;display:block;width:100%}
+.game .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.game h3{font-size:22px}
+.game p{margin:0;color:var(--mute);font-size:15px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
+.tag{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:var(--wood);border-radius:99px;padding:3px 10px;color:var(--mute)}
+.game.soon{border-style:dashed;justify-content:center;align-items:center;text-align:center;min-height:140px;padding:20px;color:var(--mute)}
+aside{display:flex;flex-direction:column;gap:16px}
+.panel{background:var(--felt);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.panel h2{font-size:20px;margin-bottom:10px}
+label{display:block;font-size:14px;font-weight:700;color:var(--mute);margin:10px 0 4px}
+input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+input:focus{outline:2px solid var(--acc);outline-offset:1px}
+.btn{font:inherit;font-weight:800;border:1px solid var(--line);background:var(--wood);color:var(--ink);border-radius:10px;padding:9px 14px;cursor:pointer}
+.btn:hover{border-color:var(--acc)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#2a1a05}
+.btn.small{padding:5px 10px;font-size:14px}
+.btn.link{background:none;border:none;color:var(--mute);padding:4px 0;font-weight:700;text-decoration:underline;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;align-items:center}
+.row > input{flex:1}
+.full{width:100%;margin-top:12px}
+.tabs{display:flex;gap:4px;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:4px}
+.tabs button{flex:1;font:inherit;font-weight:800;border:0;border-radius:9px;padding:7px;background:none;color:var(--mute);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--wood);color:var(--ink)}
+.msg{font-size:14px;margin:10px 0 0;min-height:0}
+.msg.err{color:var(--bad)}
+.msg.ok{color:var(--ok)}
+.small{font-size:14px;color:var(--mute)}
+ul.list{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.list li{display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:10px;padding:7px 10px}
+ul.list li .name{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#5a5370;flex:0 0 auto}
+.dot.on{background:var(--ok);box-shadow:0 0 0 3px #7be0a833}
+h3.sub{font-family:Nunito,sans-serif;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:14px 0 0}
+.invite{border:1px solid var(--acc);background:#ffb45414;border-radius:12px;padding:10px 12px;margin-top:8px}
+.invite p{margin:0 0 8px}
+.empty{color:var(--mute);font-size:14px;margin:8px 0 0}
+.hidden{display:none!important}
+footer{color:var(--mute);font-size:13px;padding:0 0 30px}
 </style>
 </head>
 <body>
-<main>
-  <h1>Jeux de société</h1>
-  <a class="game" href="echo-stellaire/"><b>Écho stellaire</b>Jeu de déduction : retrouvez les corps célestes cachés en envoyant des signaux. Solo ou à deux.</a>
-</main>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./" aria-label="Tablée, accueil">
+      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><ellipse cx="22" cy="27" rx="19" ry="10" fill="#2a2340" stroke="#ffb454" stroke-width="2"/><circle cx="14" cy="24" r="3.5" fill="#ff8a65"/><circle cx="22" cy="21" r="3.5" fill="#7be0a8"/><circle cx="30" cy="24" r="3.5" fill="#8ab4ff"/><path d="M22 4v7" stroke="#ffb454" stroke-width="2"/><path d="M15 11h14l-3 5h-8z" fill="#ffb454"/></svg>
+      <h1>Tablée</h1>
+    </a>
+    <div class="who" id="who"></div>
+  </header>
+  <p class="intro">Des jeux de société à jouer dans le navigateur. Choisissez un jeu, seul ou avec vos amis : créez un compte pour les retrouver et les inviter à une partie.</p>
+
+  <div class="layout">
+    <section aria-labelledby="games-h">
+      <h2 id="games-h">Les jeux</h2>
+      <div class="games" id="games"></div>
+    </section>
+
+    <aside>
+      <div class="panel" id="inv-panel" hidden aria-live="polite"></div>
+      <div class="panel" id="account"></div>
+      <div class="panel" id="friends" hidden></div>
+    </aside>
+  </div>
+  <footer>Tablée · jeux originaux, code sur <a href="https://github.com/Saltmon69/boardgames">GitHub</a>.</footer>
+</div>
+
+<script>
+(function(){
+/* ===== Catalogue : ajouter un jeu = ajouter une entrée ici ===== */
+const GAMES = [
+  { id:'echo-stellaire', name:'Écho stellaire', path:'echo-stellaire/', invite:true,
+    desc:'Retrouvez les corps célestes cachés dans la nébuleuse en envoyant des signaux depuis les balises.',
+    tags:['Déduction','Solo','2 joueurs'],
+    art:`<svg class="art" viewBox="0 0 300 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="neb" cx=".3" cy=".3" r=".9"><stop offset="0" stop-color="#5b2c8a"/><stop offset=".6" stop-color="#1f1650"/><stop offset="1" stop-color="#0b0920"/></radialGradient></defs><rect width="300" height="120" fill="url(#neb)"/><g fill="#fff" opacity=".7"><circle cx="40" cy="20" r="1.2"/><circle cx="250" cy="30" r="1"/><circle cx="200" cy="95" r="1.3"/><circle cx="90" cy="100" r="1"/><circle cx="160" cy="15" r="1.1"/></g><path d="M0 70 H120 L150 40 H300" stroke="#ff8a65" stroke-width="3" fill="none"/><polygon points="120,40 160,40 140,70" fill="#ffd54a" opacity=".9"/><rect x="190" y="55" width="40" height="40" fill="#e9e6f7" opacity=".85"/><polygon points="40,95 80,95 60,75" fill="#5b8cff" opacity=".9"/></svg>` }
+];
+const NICK_KEYS = { 'echo-stellaire':'echo.nick' };
+const AL = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const newCode = () => Array.from({length:4}, () => AL[Math.floor(Math.random()*AL.length)]).join('');
+const here = () => location.origin + location.pathname;
+
+function renderGames(){
+  $('games').innerHTML = GAMES.map(g => `<a class="game" href="${esc(g.path)}">${g.art}<div class="body"><h3>${esc(g.name)}</h3><p>${esc(g.desc)}</p><div class="tags">${g.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></div></a>`).join('')
+    + `<div class="game soon"><p>D'autres jeux arrivent bientôt.</p></div>`;
+}
+renderGames();
+
+/* ===== Comptes (Supabase) ===== */
+const cfg = window.TABLEE_CONFIG;
+const sb = cfg && cfg.supabaseUrl && cfg.supabaseKey && window.supabase ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey) : null;
+const st = { session:null, me:null, profileChecked:false, tab:'in', authMsg:null, recovery:false,
+             links:[], names:{}, invites:[], online:new Set(), friendMsg:null, busy:false };
+let live = [];
+
+function setAuthMsg(text, kind){ st.authMsg = text ? {text, kind:kind||'err'} : null; }
+function frErr(e){
+  const m = (e && (e.message || e.error_description)) || String(e);
+  if(/Invalid login credentials/i.test(m)) return 'E-mail ou mot de passe incorrect.';
+  if(/Email not confirmed/i.test(m)) return 'Confirmez d\'abord votre adresse avec le lien reçu par e-mail.';
+  if(/already registered|already been registered/i.test(m)) return 'Un compte existe déjà avec cette adresse. Connectez-vous.';
+  if(/Password should be at least/i.test(m)) return 'Le mot de passe doit faire au moins 6 caractères.';
+  if(/rate limit/i.test(m)) return 'Trop de tentatives. Réessayez dans quelques minutes.';
+  if(/Failed to fetch|NetworkError/i.test(m)) return 'Connexion au serveur impossible. Vérifiez votre réseau.';
+  return m;
+}
+
+function renderWho(){
+  const w = $('who');
+  if(!sb){ w.textContent=''; return; }
+  if(st.me) w.innerHTML = `Connecté : <b>${esc(st.me.username)}</b>`;
+  else w.textContent = '';
+}
+
+function renderAccount(){
+  const a = $('account');
+  if(!sb){ a.innerHTML = '<h2>Comptes</h2><p class="small">Les comptes ne sont pas configurés (voir shared/config.js). Les jeux restent jouables sans compte.</p>'; return; }
+  const m = st.authMsg ? `<p class="msg ${st.authMsg.kind}" role="status">${esc(st.authMsg.text)}</p>` : '';
+  if(st.recovery){
+    a.innerHTML = `<h2>Nouveau mot de passe</h2><form id="f-newpw"><label for="np">Mot de passe</label><input id="np" type="password" autocomplete="new-password" minlength="6" required><button class="btn primary full" type="submit">Enregistrer</button></form>${m}`;
+    return;
+  }
+  if(!st.session){
+    const t = st.tab;
+    a.innerHTML = `<div class="tabs" role="group" aria-label="Compte"><button type="button" data-tab="in" aria-pressed="${t==='in'}">Se connecter</button><button type="button" data-tab="up" aria-pressed="${t==='up'}">Créer un compte</button></div>
+      ${t==='forgot' ? `<form id="f-forgot"><p class="small">Indiquez votre adresse : vous recevrez un lien pour choisir un nouveau mot de passe.</p><label for="em">E-mail</label><input id="em" type="email" autocomplete="email" required><button class="btn primary full" type="submit">Envoyer le lien</button><button class="btn link" type="button" data-tab="in">Retour</button></form>`
+      : `<form id="f-auth">
+        <label for="em">E-mail</label><input id="em" type="email" autocomplete="email" required>
+        <label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="${t==='up'?'new-password':'current-password'}" minlength="6" required>
+        <button class="btn primary full" type="submit">${t==='up'?'Créer mon compte':'Se connecter'}</button>
+        ${t==='in'?'<button class="btn link" type="button" data-tab="forgot">Mot de passe oublié ?</button>':'<p class="small">Vous choisirez votre pseudo juste après.</p>'}
+      </form>`}${m}`;
+    return;
+  }
+  if(!st.profileChecked){ a.innerHTML = '<p class="small">Chargement du profil…</p>'; return; }
+  if(!st.me){
+    a.innerHTML = `<h2>Choisissez votre pseudo</h2><p class="small">C'est le nom que vos amis verront et qu'ils taperont pour vous ajouter.</p>
+      <form id="f-pseudo"><label for="ps">Pseudo</label><input id="ps" maxlength="20" pattern="[A-Za-z0-9_\\-]{3,20}" required placeholder="3 à 20 lettres, chiffres, _ ou -"><button class="btn primary full" type="submit">Valider</button></form>${m}
+      <button class="btn link" data-act="logout">Se déconnecter</button>`;
+    return;
+  }
+  a.innerHTML = `<h2>Mon compte</h2><p style="margin:0"><b>${esc(st.me.username)}</b></p><p class="small" style="margin:0">${esc(st.session.user.email||'')}</p>${m}
+    <button class="btn link" data-act="logout">Se déconnecter</button>`;
+}
+
+function friendOf(l){ const uid = st.session.user.id; return l.requester===uid ? l.addressee : l.requester; }
+
+function renderFriends(){
+  const f = $('friends');
+  if(!st.me){ f.hidden = true; return; }
+  f.hidden = false;
+  const uid = st.session.user.id;
+  const acc = st.links.filter(l=>l.status==='accepted').map(l=>({id:friendOf(l), l}))
+    .sort((x,y)=> (st.online.has(y.id)-st.online.has(x.id)) || (st.names[x.id]||'').localeCompare(st.names[y.id]||''));
+  const incoming = st.links.filter(l=>l.status==='pending' && l.addressee===uid);
+  const outgoing = st.links.filter(l=>l.status==='pending' && l.requester===uid);
+  const nm = id => esc(st.names[id] || '…');
+  const inviteGames = GAMES.filter(g=>g.invite);
+  const fm = st.friendMsg ? `<p class="msg ${st.friendMsg.kind}" role="status">${esc(st.friendMsg.text)}</p>` : '';
+  f.innerHTML = `<h2>Amis</h2>
+    <form id="f-add" class="row"><input id="addname" aria-label="Pseudo de l'ami à ajouter" placeholder="Pseudo d'un ami" maxlength="20" required><button class="btn" type="submit"${st.busy?' disabled':''}>Ajouter</button></form>${fm}
+    ${incoming.length ? `<h3 class="sub">Demandes reçues</h3><ul class="list">${incoming.map(l=>`<li><span class="name">${nm(l.requester)}</span><button class="btn small primary" data-accept="${l.requester}">Accepter</button><button class="btn small" data-remove="${l.requester}" aria-label="Refuser ${nm(l.requester)}">Refuser</button></li>`).join('')}</ul>` : ''}
+    <h3 class="sub">Mes amis${acc.length?` · ${acc.filter(x=>st.online.has(x.id)).length} en ligne`:''}</h3>
+    ${acc.length ? `<ul class="list">${acc.map(x=>`<li><span class="dot${st.online.has(x.id)?' on':''}" title="${st.online.has(x.id)?'En ligne':'Hors ligne'}"></span><span class="name">${nm(x.id)}</span>${inviteGames.map(g=>`<button class="btn small" data-invite="${x.id}" data-game="${esc(g.id)}" title="Inviter à ${esc(g.name)}">Inviter${inviteGames.length>1?' · '+esc(g.name):''}</button>`).join('')}<button class="btn small" data-remove="${x.id}" aria-label="Retirer ${nm(x.id)} de mes amis" title="Retirer">✕</button></li>`).join('')}</ul>`
+      : '<p class="empty">Pas encore d\'amis. Ajoutez-en avec leur pseudo.</p>'}
+    ${outgoing.length ? `<h3 class="sub">En attente de réponse</h3><ul class="list">${outgoing.map(l=>`<li><span class="name">${nm(l.addressee)}</span><button class="btn small" data-remove="${l.addressee}">Annuler</button></li>`).join('')}</ul>` : ''}`;
+}
+
+function renderInvites(){
+  const p = $('inv-panel');
+  const uid = st.session && st.session.user.id;
+  const recv = uid ? st.invites.filter(i=>i.recipient===uid) : [];
+  if(!st.me || !recv.length){ p.hidden = true; p.innerHTML=''; return; }
+  p.hidden = false;
+  p.innerHTML = `<h2>Invitations</h2>` + recv.map(i=>{ const g = GAMES.find(x=>x.id===i.game); return `<div class="invite"><p><b>${esc(st.names[i.sender]||'Un ami')}</b> vous invite à ${esc(g?g.name:i.game)}.</p><div class="row"><button class="btn small primary" data-join="${i.id}">Rejoindre</button><button class="btn small" data-decline="${i.id}">Refuser</button></div></div>`; }).join('');
+}
+
+function render(){ renderWho(); renderAccount(); renderFriends(); renderInvites(); }
+
+/* ===== Données ===== */
+async function loadProfile(){
+  const uid = st.session.user.id;
+  const { data, error } = await sb.from('profiles').select('id,username').eq('id', uid).maybeSingle();
+  if(error){ setAuthMsg('Profil illisible : '+frErr(error)+' (le SQL de supabase/schema.sql a-t-il été lancé ?)'); }
+  st.me = data || null; st.profileChecked = true;
+  if(st.me) Object.values(NICK_KEYS).forEach(k=>{ try{ localStorage.setItem(k, st.me.username); }catch(e){} });
+}
+async function loadSocial(){
+  if(!st.me) return;
+  const [fr, inv] = await Promise.all([
+    sb.from('friendships').select('requester,addressee,status,created_at'),
+    sb.from('invites').select('id,sender,recipient,game,code,created_at').gte('created_at', new Date(Date.now()-3*3600e3).toISOString()).order('created_at', {ascending:false})
+  ]);
+  if(!fr.error) st.links = fr.data || [];
+  if(!inv.error) st.invites = inv.data || [];
+  const ids = new Set();
+  st.links.forEach(l=>{ ids.add(l.requester); ids.add(l.addressee); });
+  st.invites.forEach(i=>{ ids.add(i.sender); ids.add(i.recipient); });
+  const missing = [...ids].filter(id=>!st.names[id]);
+  if(missing.length){ const { data } = await sb.from('profiles').select('id,username').in('id', missing); (data||[]).forEach(p=>st.names[p.id]=p.username); }
+  st.names[st.me.id] = st.me.username;
+}
+let reloadT = null;
+function scheduleReload(){ clearTimeout(reloadT); reloadT = setTimeout(async()=>{ await loadSocial(); render(); }, 150); }
+
+async function startLive(){
+  stopLive();
+  if(!st.me) return;
+  const uid = st.me.id;
+  const db = sb.channel('tablee-db-'+uid)
+    .on('postgres_changes', {event:'*', schema:'public', table:'friendships'}, scheduleReload)
+    .on('postgres_changes', {event:'*', schema:'public', table:'invites'}, scheduleReload)
+    .subscribe();
+  const pres = sb.channel('tablee-online', {config:{presence:{key:uid}}});
+  pres.on('presence', {event:'sync'}, ()=>{ st.online = new Set(Object.keys(pres.presenceState())); renderFriends(); })
+      .subscribe(s=>{ if(s==='SUBSCRIBED') pres.track({u:st.me.username}).catch(()=>{}); });
+  live = [db, pres];
+}
+function stopLive(){ live.forEach(c=>sb.removeChannel(c)); live = []; st.online = new Set(); }
+
+async function onSession(session){
+  const prev = st.session && st.session.user.id;
+  st.session = session;
+  if(!session){ st.me=null; st.profileChecked=false; st.links=[]; st.invites=[]; stopLive(); render(); return; }
+  if(prev === session.user.id && st.profileChecked) return;
+  st.profileChecked = false; render();
+  await loadProfile(); await loadSocial(); render(); startLive();
+}
+
+/* ===== Actions ===== */
+document.addEventListener('click', async e=>{
+  const t = e.target.closest('button'); if(!t || !sb) return;
+  if(t.dataset.tab){ st.tab = t.dataset.tab; setAuthMsg(null); return renderAccount(); }
+  if(t.dataset.act==='logout'){ await sb.auth.signOut(); setAuthMsg(null); return; }
+  const uid = st.session && st.session.user.id; if(!uid) return;
+  if(t.dataset.accept){
+    t.disabled = true;
+    const { error } = await sb.from('friendships').update({status:'accepted'}).eq('requester', t.dataset.accept).eq('addressee', uid);
+    st.friendMsg = error ? {text:frErr(error), kind:'err'} : null; await loadSocial(); render();
+  }
+  if(t.dataset.remove){
+    const other = t.dataset.remove;
+    if(t.textContent==='✕' && !confirmRemove(t, other)) return;
+    const { error } = await sb.from('friendships').delete().or(`and(requester.eq.${uid},addressee.eq.${other}),and(requester.eq.${other},addressee.eq.${uid})`);
+    st.friendMsg = error ? {text:frErr(error), kind:'err'} : null; await loadSocial(); render();
+  }
+  if(t.dataset.invite){
+    const g = GAMES.find(x=>x.id===t.dataset.game); if(!g) return;
+    const code = newCode(); t.disabled = true;
+    const { error } = await sb.from('invites').insert({recipient:t.dataset.invite, game:g.id, code});
+    if(error){ st.friendMsg = {text:'Invitation impossible : '+frErr(error), kind:'err'}; t.disabled=false; return renderFriends(); }
+    location.href = g.path + '?create=' + code;
+  }
+  if(t.dataset.join || t.dataset.decline){
+    const id = +(t.dataset.join || t.dataset.decline), inv = st.invites.find(i=>i.id===id); if(!inv) return;
+    await sb.from('invites').delete().eq('id', id);
+    if(t.dataset.join){ const g = GAMES.find(x=>x.id===inv.game); if(g){ location.href = g.path + '?join=' + inv.code; return; } }
+    await loadSocial(); render();
+  }
+});
+/* Retrait d'un ami : un second clic confirme (pas de boîte de dialogue). */
+function confirmRemove(btn, id){
+  if(btn.dataset.confirm) return true;
+  btn.dataset.confirm = '1'; btn.textContent = 'Retirer ?'; btn.classList.add('primary');
+  setTimeout(()=>{ if(btn.isConnected){ delete btn.dataset.confirm; btn.textContent='✕'; btn.classList.remove('primary'); } }, 3000);
+  return false;
+}
+
+document.addEventListener('submit', async e=>{
+  const f = e.target; if(!sb) return;
+  e.preventDefault();
+  const v = id => (document.getElementById(id)?.value || '').trim();
+  const btn = f.querySelector('[type=submit]'); if(btn) btn.disabled = true;
+  try{
+    if(f.id==='f-auth'){
+      const email = v('em'), password = document.getElementById('pw').value;
+      if(st.tab==='up'){
+        const { data, error } = await sb.auth.signUp({ email, password, options:{ emailRedirectTo: here() } });
+        if(error) setAuthMsg(frErr(error));
+        else if(!data.session) setAuthMsg('Compte créé. Ouvrez le lien reçu par e-mail pour l\'activer, puis revenez ici.', 'ok');
+      } else {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if(error) setAuthMsg(frErr(error)); else setAuthMsg(null);
+      }
+    }
+    if(f.id==='f-forgot'){
+      const { error } = await sb.auth.resetPasswordForEmail(v('em'), { redirectTo: here() });
+      setAuthMsg(error ? frErr(error) : 'Si un compte existe avec cette adresse, un lien vient d\'être envoyé.', error ? 'err' : 'ok');
+    }
+    if(f.id==='f-newpw'){
+      const { error } = await sb.auth.updateUser({ password: document.getElementById('np').value });
+      if(error) setAuthMsg(frErr(error)); else { st.recovery = false; setAuthMsg('Mot de passe changé.', 'ok'); }
+    }
+    if(f.id==='f-pseudo'){
+      const username = v('ps');
+      if(!/^[A-Za-z0-9_-]{3,20}$/.test(username)) setAuthMsg('3 à 20 caractères : lettres sans accent, chiffres, _ ou -.');
+      else {
+        const { error } = await sb.from('profiles').insert({ id: st.session.user.id, username });
+        if(error) setAuthMsg(error.code==='23505' ? 'Ce pseudo est déjà pris.' : frErr(error));
+        else { setAuthMsg(null); await loadProfile(); await loadSocial(); render(); startLive(); return; }
+      }
+    }
+    if(f.id==='f-add'){
+      const name = v('addname'), uid = st.session.user.id;
+      st.busy = true;
+      const { data:p, error } = await sb.from('profiles').select('id,username').ilike('username', name.replace(/[\\%_]/g, c=>'\\'+c)).maybeSingle();
+      if(error) st.friendMsg = {text:frErr(error), kind:'err'};
+      else if(!p) st.friendMsg = {text:`Aucun joueur ne s'appelle « ${name} ».`, kind:'err'};
+      else if(p.id===uid) st.friendMsg = {text:'C\'est vous !', kind:'err'};
+      else {
+        st.names[p.id] = p.username;
+        const existing = st.links.find(l=>friendOf(l)===p.id);
+        if(existing && existing.status==='accepted') st.friendMsg = {text:`${p.username} est déjà votre ami.`, kind:'ok'};
+        else if(existing && existing.requester===p.id){
+          const r = await sb.from('friendships').update({status:'accepted'}).eq('requester', p.id).eq('addressee', uid);
+          st.friendMsg = r.error ? {text:frErr(r.error), kind:'err'} : {text:`Vous êtes maintenant amis avec ${p.username}.`, kind:'ok'};
+        } else if(existing) st.friendMsg = {text:`Demande déjà envoyée à ${p.username}.`, kind:'ok'};
+        else {
+          const r = await sb.from('friendships').insert({ requester: uid, addressee: p.id });
+          st.friendMsg = r.error ? {text:frErr(r.error), kind:'err'} : {text:`Demande envoyée à ${p.username}.`, kind:'ok'};
+        }
+      }
+      st.busy = false; await loadSocial();
+    }
+  } catch(err){ setAuthMsg(frErr(err)); st.busy = false; }
+  render();
+});
+
+if(sb){
+  sb.auth.onAuthStateChange((event, session)=>{
+    if(event==='PASSWORD_RECOVERY'){ st.recovery = true; }
+    setTimeout(()=>onSession(session), 0);
+  });
+}
+render();
+})();
+</script>
 </body>
 </html>

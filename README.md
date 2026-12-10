@@ -1,9 +1,37 @@
-# Jeux de société
+# Tablée
 
-Versions numériques de jeux de société, jouables dans le navigateur.
+Des jeux de société à jouer dans le navigateur, seul ou entre amis. La page d'accueil (`index.html`) est le hub : catalogue des jeux, compte joueur, pseudo, liste d'amis et invitations à une partie.
 
 | Jeu | Dossier | Modes |
 | --- | --- | --- |
 | Écho stellaire | [`echo-stellaire/`](echo-stellaire/) | solo, multijoueur à 2 |
 
-Le site est publié avec GitHub Pages (Settings → Pages → branche `main`, dossier `/ (root)`). Chaque jeu a son propre README avec ses étapes de configuration.
+## Organisation
+
+- `index.html` : le hub Tablée. Pour ajouter un jeu, ajoutez une entrée au tableau `GAMES` en haut du script.
+- `shared/config.js` : adresse du projet Supabase et clé publique (publishable / anon), communes à tout le site.
+- `shared/vendor/supabase.js` : supabase-js 2.119.1 (licence MIT), utilisé par le hub et les jeux.
+- `supabase/schema.sql` : tables et règles de sécurité des comptes (profils, amitiés, invitations).
+- Un dossier par jeu, avec son propre README.
+
+## Mise en place des comptes (une seule fois, dans Supabase)
+
+1. **SQL Editor → New query** : collez tout `supabase/schema.sql`, puis **Run**. Le script peut être relancé sans risque.
+2. **Authentication → Sign In / Providers → Email** : laissez l'e-mail activé. « Confirm email » activé est conseillé (le joueur reçoit un lien pour valider son compte).
+3. **Authentication → URL Configuration** :
+   - **Site URL** : `https://saltmon69.github.io/boardgames/`
+   - **Redirect URLs** : ajoutez `https://saltmon69.github.io/boardgames/**` (et `http://localhost:8000/**` pour tester en local).
+
+Ne mettez jamais la clé `secret` / `service_role` dans le dépôt : seule la clé publique va dans `shared/config.js`. Les règles de sécurité (RLS) de `schema.sql` empêchent chaque joueur de lire ou modifier autre chose que ce qui le concerne.
+
+## Fonctionnement
+
+- **Compte** : e-mail + mot de passe (Supabase Auth), puis choix d'un pseudo unique (3 à 20 caractères).
+- **Amis** : on ajoute un ami avec son pseudo ; il accepte la demande depuis son hub. Un point vert indique les amis en ligne sur le hub.
+- **Inviter** : le bouton « Inviter » crée une partie d'Écho stellaire et envoie le code à l'ami. Il voit l'invitation apparaître sur son hub et la rejoint en un clic. Les jeux restent jouables sans compte, avec un code de partie.
+
+## Hébergement
+
+GitHub Pages : **Settings → Pages → Deploy from a branch**, branche `main`, dossier `/ (root)`. Le site est alors à `https://saltmon69.github.io/boardgames/`.
+
+Pour tester en local : `python3 -m http.server 8000` à la racine, puis ouvrez `http://localhost:8000/`.
