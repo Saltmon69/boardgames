@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expédition · Tablée</title>
+<meta name="description" content="Expédition : un jeu de cartes à étapes. Franchissez les 10 étapes de la jungle avant vos adversaires, seul contre des bots ou entre amis.">
+<script src="../shared/config.js"></script>
+<script src="../shared/vendor/supabase.js"></script>
+<script src="engine.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* Expédition : la jungle de nuit, une carte au trésor éclairée à la lanterne.
+   COULEURS sous-bois #0e1d15, mousse #16301f, liane #2b4a35, parchemin #f6eedb, lanterne #f2b84b
+   CARTES rouge #c8402f, bleu #2a6fbe, vert #23864d, or #b07a0c
+   TYPE Fraunces (titres) + Nunito (texte), comme le hub Tablée */
+:root{color-scheme:dark;--bg:#0e1d15;--felt:#16301f;--wood:#1f3d2a;--line:#2f5139;--ink:#f1ead8;--mute:#a9bca9;--acc:#f2b84b;--ok:#7be0a8;--bad:#ff8a8a;
+  --c0:#c8402f;--c1:#2a6fbe;--c2:#23864d;--c3:#b07a0c;--paper:#f6eedb;--cw:60px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(1000px 560px at 50% -200px,#2a4a2f 0,transparent 70%),var(--bg);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;min-height:100vh}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;margin:0;line-height:1.1}
+a{color:var(--acc)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(3vw,12px) 40px}
+header.top{display:flex;align-items:center;gap:14px;padding:16px 0 10px;flex-wrap:wrap}
+header.top .back{color:var(--mute);text-decoration:none;font-weight:800;font-size:15px}
+header.top .back:hover{color:var(--acc)}
+header.top h1{font-size:clamp(26px,3.4vw,34px);font-weight:800;display:flex;align-items:center;gap:10px}
+header.top .sp{flex:1}
+.btn{font:inherit;font-weight:800;border:1px solid var(--line);background:var(--wood);color:var(--ink);border-radius:10px;padding:9px 14px;cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--acc)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#2a1a05}
+.btn.small{padding:5px 10px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,.card:focus-visible,.pile:focus-visible,.grp:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label{display:block;font-size:14px;font-weight:700;color:var(--mute);margin:10px 0 4px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.small{font-size:14px;color:var(--mute)}
+.msg{font-size:14px;margin:10px 0 0}.msg.err{color:var(--bad)}.msg.ok{color:var(--ok)}
+.panel{background:var(--felt);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.hidden{display:none!important}
+
+/* ----- Menu ----- */
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;margin:10px 0 24px}
+.hero p{color:var(--mute);max-width:52ch}
+.hero .fan{display:flex;justify-content:center;padding:20px 0}
+.hero .fan .card{margin:0 -10px;box-shadow:0 8px 20px #0008}
+@media (max-width:760px){.hero{grid-template-columns:1fr}.hero .fan{order:-1;padding:8px 0}}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.modes h2{font-size:22px;margin-bottom:4px}
+.row{display:flex;gap:8px;align-items:center}
+.row > *{flex:1}
+.full{width:100%;margin-top:12px}
+
+/* ----- Cartes ----- */
+.card{--cc:#333;position:relative;flex:0 0 auto;width:var(--cw);height:calc(var(--cw)*1.42);border-radius:9px;background:var(--paper);color:var(--cc);
+  border:0;padding:0;font:inherit;font-weight:900;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--cc) 55%,transparent),0 2px 4px #0006;cursor:default;transition:transform .12s,box-shadow .12s;user-select:none}
+.card.c0{--cc:var(--c0)}.card.c1{--cc:var(--c1)}.card.c2{--cc:var(--c2)}.card.c3{--cc:var(--c3)}
+.card .n{position:absolute;top:3px;left:6px;font-size:calc(var(--cw)*.34);line-height:1}
+.card .n2{position:absolute;bottom:3px;right:6px;font-size:calc(var(--cw)*.2);line-height:1;transform:rotate(180deg)}
+.card .sym{position:absolute;left:50%;top:56%;width:46%;transform:translate(-50%,-50%)}
+.card .sym svg{display:block;width:100%;height:auto}
+.card.w{--cc:#1d6b6b;background:linear-gradient(160deg,#e9f5ef,#cfe6dc)}
+.card.s{--cc:#5c4a8a;background:linear-gradient(160deg,#ece6f7,#d6cdea)}
+.card .lbl{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:calc(var(--cw)*.15);letter-spacing:.02em;text-transform:uppercase}
+.card.w .sym,.card.s .sym{top:42%;width:58%}
+.card.back{background:repeating-linear-gradient(45deg,#1f4a2c 0 6px,#1a4026 6px 12px);box-shadow:inset 0 0 0 2px #f2b84b88,0 2px 4px #0006}
+.card.back .sym{width:50%;top:50%}
+.hand .card{cursor:pointer}
+.hand .card:hover{transform:translateY(-4px)}
+.hand .card[aria-pressed=true]{transform:translateY(-12px);box-shadow:0 0 0 3px var(--acc),0 8px 16px #0008}
+.mini{--cw:30px}
+.mini .card .n2{display:none}
+.mini .card .sym{width:52%;top:64%}
+.mini .card .lbl{display:none}
+.mini .card.w .sym,.mini .card.s .sym{top:50%;width:70%}
+
+/* ----- Table ----- */
+.opps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.opp{background:var(--felt);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.opp.turn{border-color:var(--acc);box-shadow:0 0 0 2px #f2b84b55}
+.opp .hd{display:flex;align-items:center;gap:8px}
+.opp .nm{font-weight:900;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{font-size:12px;font-weight:900;border-radius:99px;padding:2px 9px;background:var(--wood);color:var(--mute);white-space:nowrap}
+.badge.acc{background:var(--acc);color:#2a1a05}
+.badge.ok{background:#7be0a822;color:var(--ok)}
+.badge.storm{background:#5c4a8a55;color:#d6cdea}
+.badge.off{background:#ff8a8a22;color:var(--bad)}
+.opp .meta{display:flex;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--mute);align-items:center}
+.groups{display:flex;flex-wrap:wrap;gap:8px}
+.grp{display:flex;flex-direction:column;gap:3px;background:#0e1d1588;border:1px dashed var(--line);border-radius:10px;padding:5px 6px;font:inherit;color:var(--ink);text-align:left}
+.grp .gl{font-size:11px;font-weight:800;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.grp .cs{display:flex;gap:2px}
+.grp.can{border:2px solid var(--acc);background:#f2b84b1a;cursor:pointer}
+.grp.can:hover{background:#f2b84b33}
+.grp.can .gl{color:var(--acc)}
+.center{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:18px;align-items:center;margin:14px 0;background:var(--felt);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+@media (max-width:640px){.center{grid-template-columns:auto auto;}.center .status{grid-column:1/-1}}
+.pile{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:var(--mute);font:inherit;font-size:13px;font-weight:800;padding:4px;border-radius:12px}
+.pile .card{--cw:66px}
+.pile.can{cursor:pointer;color:var(--acc)}
+.pile.can .card{box-shadow:0 0 0 3px var(--acc),0 6px 14px #0008}
+.pile.can:hover .card{transform:translateY(-3px)}
+.empty-pile{width:66px;height:94px;border:2px dashed var(--line);border-radius:9px}
+.status .big{font-size:19px;font-weight:900}
+.status .hint{color:var(--acc);font-weight:800;font-size:15px;margin-top:2px}
+.status .log{list-style:none;margin:8px 0 0;padding:0;font-size:13px;color:var(--mute)}
+.mine{background:var(--felt);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.mine.turn{border-color:var(--acc)}
+.goal{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.goal h2{font-size:20px}
+.chip{background:var(--wood);border-radius:99px;padding:4px 12px;font-weight:800;font-size:14px}
+.trail{display:flex;gap:4px;align-items:center}
+.trail i{width:16px;height:6px;border-radius:3px;background:var(--line)}
+.trail i.done{background:var(--ok)}.trail i.cur{background:var(--acc)}
+.hand{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px;min-height:110px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.actions .sp{flex:1}
+.picker{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:#5c4a8a33;border-radius:12px;padding:8px 10px}
+.flash{color:var(--bad);font-weight:800;font-size:14px}
+@media (max-width:560px){:root{--cw:48px}.pile .card{--cw:52px}.empty-pile{width:52px;height:74px}}
+
+/* ----- Salon ----- */
+.lobby{max-width:640px;margin:10px auto}
+.code{font-family:Fraunces,serif;font-size:42px;letter-spacing:.12em;color:var(--acc)}
+ul.seats{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.seats li{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:10px;padding:8px 12px}
+ul.seats li span:first-child{flex:1;font-weight:800}
+
+/* ----- Fenêtres ----- */
+.ov{position:fixed;inset:0;background:#06100bcc;display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.ov .box{background:var(--felt);border:1px solid var(--line);border-radius:18px;padding:20px 22px;max-width:620px;width:100%;max-height:92vh;overflow:auto}
+.ov h2{font-size:26px;margin-bottom:10px}
+table.res{width:100%;border-collapse:collapse;margin:10px 0}
+table.res th,table.res td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:15px}
+table.res th{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+table.res td.num{text-align:right;font-variant-numeric:tabular-nums}
+.rules h3{font-family:Nunito,sans-serif;font-size:15px;text-transform:uppercase;letter-spacing:.05em;color:var(--acc);margin:14px 0 4px}
+.rules p,.rules li{color:var(--ink);font-size:15px}
+.rules ol{padding-left:22px;margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="../">← Tablée</a>
+    <h1><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 3c-5 6-9 9-12 10 4 1 8 5 12 14 4-9 8-13 12-14-3-1-7-4-12-10z" fill="#23864d"/><path d="M15 6v20" stroke="#f2b84b" stroke-width="2"/></svg>Expédition</h1>
+    <span class="sp"></span>
+    <span class="small" id="roundinfo"></span>
+    <button class="btn small" data-act="rules">Règles</button>
+    <button class="btn small hidden" id="quit" data-act="quit">Quitter</button>
+  </header>
+  <main id="app"></main>
+</div>
+<div id="ov"></div>
+
+<script>
+(function(){
+'use strict';
+const E = window.ExpeditionEngine;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ return null; } }
+function ss(k,v){ try{ if(v===undefined) return sessionStorage.getItem(k); if(v===null) sessionStorage.removeItem(k); else sessionStorage.setItem(k,v); }catch(e){ return null; } }
+const AL = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const rid = () => Math.random().toString(36).slice(2, 10);
+const newCode = () => Array.from({length:4}, () => AL[Math.floor(Math.random()*AL.length)]).join('');
+const BOTS = ['Jaguar','Toucan','Capucin','Anaconda','Ocelot'];
+const NICK = 'expedition.nick';
+const nick = () => (ls(NICK) || '').trim().slice(0, 20);
+
+/* ===== Dessin des cartes ===== */
+const SYM = [
+  '<svg viewBox="0 0 20 20"><path d="M10 2 18 17H2z" fill="currentColor"/></svg>',
+  '<svg viewBox="0 0 20 20"><path d="M10 1C10 1 3.5 9 3.5 13a6.5 6.5 0 0 0 13 0C16.5 9 10 1 10 1z" fill="currentColor"/></svg>',
+  '<svg viewBox="0 0 20 20"><path d="M2.5 17.5C2.5 8 8.5 2.5 17.5 2.5 17.5 11.5 12 17.5 2.5 17.5z" fill="currentColor"/><path d="M3 17 13 7" stroke="#f6eedb" stroke-width="1.4"/></svg>',
+  '<svg viewBox="0 0 20 20"><path d="M10 1l2.6 6.4L19 10l-6.4 2.6L10 19l-2.6-6.4L1 10l6.4-2.6z" fill="currentColor"/></svg>'
+];
+const COMPASS = '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3.5 12.2 10 10 16.5 7.8 10z" fill="currentColor"/><path d="M10 3.5 12.2 10H7.8z" fill="#c8402f"/></svg>';
+const BOLT = '<svg viewBox="0 0 20 20"><path d="M5 9a4 4 0 0 1 7.6-1.7A3.2 3.2 0 1 1 15 13H5.5A2.5 2.5 0 0 1 5 9z" fill="currentColor" opacity=".45"/><path d="M10.5 9 7 15h3l-1 4 4.5-6.5h-3l1.5-3.5z" fill="currentColor"/></svg>';
+const LEAF = '<svg viewBox="0 0 20 20"><path d="M10 1c-3.5 4-6.5 6-8.5 7 3 .8 6 3.5 8.5 11 2.5-7.5 5.5-10.2 8.5-11-2-1-5-3-8.5-7z" fill="#f2b84b" opacity=".75"/></svg>';
+function cardName(id){ if(E.isWild(id)) return 'Boussole (joker)'; if(E.isStorm(id)) return 'Orage (passe-tour)'; return E.val(id)+' '+E.COLORS[E.col(id)]; }
+function cardHTML(id, o){
+  o = o || {};
+  const tag = o.btn ? 'button' : 'div';
+  const attr = (o.btn ? ` type="button" data-card="${id}" aria-pressed="${!!o.sel}"` : ' role="img"') + ` aria-label="${esc(cardName(id))}"` + (o.title ? ` title="${esc(o.title)}"` : '');
+  if(E.isWild(id)) return `<${tag} class="card w"${attr}><span class="sym">${COMPASS}</span><span class="lbl">Boussole</span></${tag}>`;
+  if(E.isStorm(id)) return `<${tag} class="card s"${attr}><span class="sym">${BOLT}</span><span class="lbl">Orage</span></${tag}>`;
+  const v = E.val(id), c = E.col(id);
+  return `<${tag} class="card c${c}"${attr}><span class="n">${v}</span><span class="sym">${SYM[c]}</span><span class="n2">${v}</span></${tag}>`;
+}
+const backHTML = () => `<div class="card back" role="img" aria-label="Pioche"><span class="sym">${LEAF}</span></div>`;
+function groupLabel(g){
+  if(g.t==='set') return g.ids.length+' × '+g.v;
+  if(g.t==='color') return g.ids.length+' '+E.COLORS[g.c];
+  return 'Suite '+g.s+'→'+(g.s+g.ids.length-1)+(g.mono?' '+E.COLORS[g.c]:'');
+}
+
+/* ===== État de la page ===== */
+let MODE = 'menu';           // menu | solo | lobby | multi
+let G = null;                // état complet de la partie (solo et hôte)
+let V = null;                // vue reçue de l'hôte (invité)
+let NET = null;              // salon en ligne
+let botT = null;
+const UI = { sel:new Set(), sort:'v', preview:null, storm:null, flash:'', ov:null, menuMsg:'', soloBots:+(ls('expedition.bots')||3) };
+
+const isLocal = () => MODE==='solo' || (NET && NET.host);
+function view(){
+  if(isLocal()) return G ? E.view(G, 0) : null;
+  return V;
+}
+
+/* ===== Actions de jeu ===== */
+function act(a){
+  UI.flash = '';
+  if(isLocal()){
+    if(!G) return;
+    const err = E.apply(G, 0, a);
+    if(err){ UI.flash = err; render(); return; }
+    changed();
+  } else if(NET && V){
+    NET.pending = { a, ver:V.ver, at:Date.now() };
+    sendAct(); render();
+  }
+}
+function changed(){
+  const v = view();
+  const hand = v && Array.isArray(v.players[v.me].hand) ? v.players[v.me].hand : [];
+  [...UI.sel].forEach(id => { if(!hand.includes(id)) UI.sel.delete(id); });
+  UI.storm = null;
+  if(v && v.phase==='play' && UI.ov==='closed') UI.ov = null;
+  if(UI.preview && (!v || v.step!=='play' || v.turn!==v.me)) UI.preview = null;
+  save();
+  if(NET && NET.host) broadcastViews();
+  render();
+  scheduleBot();
+}
+function scheduleBot(){
+  clearTimeout(botT);
+  if(!isLocal() || !G || G.phase!=='play') return;
+  const p = G.players[G.turn];
+  if(!p.bot) return;
+  botT = setTimeout(() => {
+    if(!G || G.phase!=='play' || !G.players[G.turn].bot) return;
+    const i = G.turn;
+    let a = E.botAction(G, i), err = a ? E.apply(G, i, a) : 'aucune action';
+    if(err){ // filet de sécurité : jamais bloquer la partie
+      console.warn('bot', err, a);
+      if(G.step==='draw') E.apply(G, i, {t:'draw', from:'deck'});
+      else { const h = G.players[i].hand, c = h.find(x=>!E.isStorm(x)) ?? h[0]; E.apply(G, i, {t:'discard', card:c, target:E.stormTargets(G,i)[0]}); }
+    }
+    changed();
+  }, G.step==='draw' ? 550 : 700);
+}
+
+function save(){
+  if(MODE==='solo' && G) ls('expedition.solo', JSON.stringify(G));
+  if(NET) ss('expedition.multi', JSON.stringify({ code:NET.code, pid:NET.pid, nick:NET.nick, host:NET.host, bots:NET.bots, G:NET.host ? G : null }));
+}
+
+/* ===== Solo ===== */
+function startSolo(){
+  const n = Math.max(1, Math.min(5, UI.soloBots));
+  ls('expedition.bots', String(n));
+  const players = [{ name:nick() || 'Explorateur' }].concat(BOTS.slice(0, n).map(b => ({ name:b, bot:true })));
+  G = E.newGame(players); G.gid = rid();
+  MODE = 'solo'; UI.sel.clear(); UI.ov = null;
+  changed();
+}
+
+/* ===== En ligne (Supabase Realtime) =====
+   L'hôte (celui qui crée la partie) garde l'état complet dans son navigateur et fait jouer les bots.
+   Il envoie à chaque joueur sa propre vue (les mains des autres réduites à un nombre) ;
+   les invités envoient leurs actions. Rien n'est stocké en base : seulement un canal temps réel. */
+const CFG = window.TABLEE_CONFIG;
+const ONLINE = !!(CFG && CFG.supabaseUrl && CFG.supabaseKey && window.supabase);
+
+function openRoom(rec){
+  NET = { code:rec.code, pid:rec.pid || rid()+rid(), nick:rec.nick || 'Joueur', host:!!rec.host, bots:rec.bots ?? 0,
+          sb:null, ch:null, peers:[], seen:[], pending:null, lastPres:'', status:'connexion' };
+  G = rec.host ? (rec.G || null) : null; V = null;
+  MODE = G ? 'multi' : 'lobby';
+  save();
+  const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth:{ persistSession:false, autoRefreshToken:false, detectSessionInUrl:false, storageKey:'expedition-rt-'+NET.pid } });
+  const ch = sb.channel('expedition-'+NET.code.toLowerCase(), { config:{ presence:{ key:NET.pid }, broadcast:{ self:false } } });
+  NET.sb = sb; NET.ch = ch;
+  const me = NET;
+  ch.on('presence', { event:'sync' }, () => { if(NET===me) onPresence(); });
+  ch.on('broadcast', { event:'view' }, ({ payload }) => { if(NET===me) onView(payload); });
+  ch.on('broadcast', { event:'act' }, ({ payload }) => { if(NET===me) onAct(payload); });
+  ch.on('broadcast', { event:'hello' }, ({ payload }) => { if(NET===me && NET.host && payload) sendView(payload.from); });
+  ch.subscribe(s => {
+    if(NET!==me) return;
+    if(s==='SUBSCRIBED'){ NET.status = 'ok'; NET.lastPres = ''; pushPresence(true); if(!NET.host) send('hello', { from:NET.pid }); if(NET.host) broadcastViews(); }
+    else if(s==='CHANNEL_ERROR' || s==='TIMED_OUT'){ NET.status = 'erreur'; }
+    render();
+  });
+  render();
+  if(G) scheduleBot();
+}
+function leaveRoom(){
+  if(NET){ const { sb, ch } = NET; try{ ch.untrack(); }catch(e){} sb.removeChannel(ch).catch(()=>{}); try{ sb.realtime.disconnect(); }catch(e){} }
+  clearTimeout(botT);
+  NET = null; G = null; V = null; ss('expedition.multi', null);
+  MODE = 'menu'; UI.ov = null; UI.sel.clear(); UI.preview = null;
+  render();
+}
+function send(event, payload){ if(NET && NET.ch && NET.status==='ok') NET.ch.send({ type:'broadcast', event, payload }).catch(()=>{}); }
+function sendAct(){ if(NET && NET.pending) send('act', { from:NET.pid, a:NET.pending.a, ver:NET.pending.ver }); }
+function pushPresence(force){
+  if(!NET || NET.status!=='ok') return;
+  const p = { g:'expedition', pid:NET.pid, nick:NET.nick, host:NET.host };
+  if(NET.host){ p.gid = G ? G.gid : null; p.lobby = lobbySeats().map(s => s.name); }
+  const j = JSON.stringify(p);
+  if(!force && j===NET.lastPres) return;
+  NET.lastPres = j; NET.ch.track({ p }).catch(()=>{});
+}
+const present = pid => !!NET && (pid===NET.pid || NET.peers.some(x => x.pid===pid));
+function onPresence(){
+  const st = NET.ch.presenceState();
+  NET.peers = Object.values(st).map(a => (a[a.length-1] || {}).p).filter(p => p && p.g==='expedition' && typeof p.pid==='string');
+  NET.peers.forEach(p => { if(!NET.seen.includes(p.pid)) NET.seen.push(p.pid); });
+  if(NET.host){
+    if(G){ // un joueur remplacé par un bot qui revient reprend sa place
+      let ch = false;
+      G.players.forEach(p => { if(p.sub && present(p.pid)){ p.bot = false; p.sub = false; ch = true; } });
+      if(ch){ changed(); return; }
+    }
+    pushPresence(); broadcastViews();
+  } else {
+    const h = hostPeer();
+    if(h && V && h.gid!==V.gid){ V = null; MODE = 'lobby'; UI.ov = null; }
+    if(h && h.gid && !V) send('hello', { from:NET.pid });
+  }
+  render();
+}
+const hostPeer = () => NET && NET.peers.filter(p => p.host).sort((a,b) => a.pid<b.pid?-1:1)[0];
+function lobbySeats(){
+  if(!NET) return [];
+  const humans = [{ name:NET.nick, pid:NET.pid }].concat(
+    NET.seen.filter(pid => pid!==NET.pid).map(pid => NET.peers.find(p => p.pid===pid && !p.host)).filter(Boolean).map(p => ({ name:String(p.nick||'Joueur').slice(0,20), pid:p.pid })));
+  const h = humans.slice(0, 6);
+  const nb = Math.max(0, Math.min(NET.bots, 6 - h.length));
+  return h.concat(BOTS.slice(0, nb).map(b => ({ name:b, bot:true })));
+}
+function startOnline(){
+  const seats = lobbySeats();
+  if(seats.length < 2) return;
+  G = E.newGame(seats); G.gid = rid();
+  MODE = 'multi'; UI.ov = null; UI.sel.clear();
+  pushPresence(); changed();
+}
+function sendView(pid, err){
+  if(!NET || !NET.host || !G) return;
+  const i = G.players.findIndex(p => p.pid===pid);
+  send('view', { to:pid, gid:G.gid, v:i>=0 ? E.view(G, i) : null, err:err || null });
+}
+function broadcastViews(){
+  if(!G) return;
+  G.players.forEach(p => { if(p.pid && p.pid!==NET.pid && present(p.pid)) sendView(p.pid); });
+}
+function onView(m){
+  if(!m || m.to!==NET.pid) return;
+  if(!m.v){ NET.full = true; render(); return; }
+  if(V && V.gid===m.gid && m.v.ver < V.ver) return;
+  if(!V || V.gid!==m.gid || m.v.ver!==V.ver) NET.pending = null;
+  V = Object.assign(m.v, { gid:m.gid });
+  MODE = 'multi';
+  if(m.err) UI.flash = m.err;
+  changed();
+}
+function onAct(m){
+  if(!NET.host || !G || !m) return;
+  const i = G.players.findIndex(p => p.pid===m.from && !p.bot);
+  if(i < 0 || !m.a || m.a.t==='next') return;
+  if(m.ver!==G.ver){ sendView(m.from); return; }
+  const err = E.apply(G, i, m.a);
+  if(err){ sendView(m.from, err); return; }
+  changed();
+}
+setInterval(() => { // renvoi d'une action restée sans réponse
+  if(NET && !NET.host && NET.pending && V){
+    if(V.ver!==NET.pending.ver){ NET.pending = null; return; }
+    if(Date.now() - NET.pending.at > 2500){ NET.pending.at = Date.now(); sendAct(); }
+  }
+}, 800);
+function botify(i){
+  if(!G || !G.players[i] || G.players[i].bot) return;
+  G.players[i].bot = true; G.players[i].sub = true;
+  changed();
+}
+
+/* ===== Affichage ===== */
+function render(){
+  $('quit').classList.toggle('hidden', MODE==='menu');
+  $('quit').textContent = MODE==='solo' ? 'Menu' : 'Quitter';
+  const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  $('roundinfo').textContent = v ? 'Manche ' + v.round : '';
+  if(MODE==='menu') renderMenu();
+  else if(MODE==='lobby') renderLobby();
+  else if(v) renderGame(v);
+  else $('app').innerHTML = '<p class="small">Chargement de la partie…</p>';
+  renderOverlay(v);
+}
+
+function renderMenu(){
+  let saved = null;
+  try{ saved = JSON.parse(ls('expedition.solo') || 'null'); }catch(e){}
+  const resume = saved && saved.phase && saved.phase!=='over';
+  $('app').innerHTML = `
+  <section class="hero">
+    <div>
+      <h2 style="font-size:clamp(28px,4vw,40px);margin-bottom:10px">Dix étapes à travers la jungle</h2>
+      <p>À chaque manche, réunissez dans votre main la combinaison de votre étape (brelans, suites, cartes d'une couleur) et posez-la avant les autres. Les <b>Boussoles</b> remplacent n'importe quelle carte, les <b>Orages</b> font passer son tour à un adversaire. Le premier à franchir la 10<sup>e</sup> étape découvre la cité perdue.</p>
+      <button class="btn small" data-act="rules">Lire les règles</button>
+    </div>
+    <div class="fan" aria-hidden="true">${[7, 20, 96, 33, 104, 46].map(id => cardHTML(id)).join('')}</div>
+  </section>
+  <div class="modes">
+    <div class="panel">
+      <h2>Solo</h2>
+      <p class="small">Contre des explorateurs bots.</p>
+      <label for="nick">Votre pseudo</label>
+      <input id="nick" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <label for="nbots">Adversaires</label>
+      <select id="nbots">${[1,2,3,4,5].map(n => `<option value="${n}"${n===UI.soloBots?' selected':''}>${n} bot${n>1?'s':''}</option>`).join('')}</select>
+      <button class="btn primary full" data-act="solo">Nouvelle partie</button>
+      ${resume ? `<button class="btn full" data-act="resume">Reprendre la partie en cours (manche ${saved.round})</button>` : ''}
+    </div>
+    <div class="panel">
+      <h2>Entre amis</h2>
+      ${ONLINE ? `<p class="small">De 2 à 6 joueurs, bots en renfort si vous voulez. Les comptes Tablée permettent d'inviter un ami depuis l'accueil, mais un code suffit.</p>
+      <label for="nick2">Votre pseudo</label>
+      <input id="nick2" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <button class="btn primary full" data-act="create">Créer une partie</button>
+      <form id="joinform"><label for="joinin">Ou rejoindre avec un code</label>
+      <div class="row"><input id="joinin" maxlength="4" placeholder="ABCD" style="text-transform:uppercase" autocomplete="off"><button class="btn" type="submit" style="flex:0 0 auto">Rejoindre</button></div></form>
+      ${UI.menuMsg ? `<p class="msg err">${esc(UI.menuMsg)}</p>` : ''}`
+      : '<p class="small">Le jeu en ligne n\'est pas configuré (voir shared/config.js). Le solo reste disponible.</p>'}
+    </div>
+  </div>`;
+}
+
+function renderLobby(){
+  const host = NET.host;
+  const link = location.origin + location.pathname + '?join=' + NET.code;
+  let body;
+  if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
+  else if(host){
+    const seats = lobbySeats(), humans = seats.filter(s => !s.bot).length;
+    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p>
+      <h3 class="small" style="margin-top:14px">Joueurs (${seats.length}/6)</h3>
+      <ul class="seats">${seats.map(s => `<li><span>${esc(s.name)}${s.pid===NET.pid?' (vous)':''}</span><span class="badge">${s.bot?'bot':'joueur'}</span></li>`).join('')}</ul>
+      <div class="row" style="justify-content:flex-start;gap:10px"><span class="small" style="flex:0 0 auto">Bots en renfort</span>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots-" ${NET.bots<=0?'disabled':''} aria-label="Un bot de moins">−</button>
+        <b style="flex:0 0 auto">${Math.min(NET.bots, 6-humans)}</b>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots+" ${seats.length>=6?'disabled':''} aria-label="Un bot de plus">+</button></div>
+      <button class="btn primary full" data-act="start" ${seats.length<2||NET.status!=='ok'?'disabled':''}>Lancer la partie</button>
+      ${seats.length<2 ? '<p class="small">Il faut au moins 2 joueurs : attendez un ami ou ajoutez un bot.</p>' : ''}`;
+  } else {
+    const h = hostPeer();
+    body = h ? `<p>Partie de <b>${esc(h.nick)}</b>.</p><ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'La partie démarre…' : 'En attente du lancement par l\'hôte.'}</p>`
+      : '<p class="small">En attente de l\'hôte de la partie…</p>';
+  }
+  $('app').innerHTML = `<div class="panel lobby">
+    <p class="small" style="margin:0">Code de la partie</p>
+    <div class="code">${esc(NET.code)}</div>
+    ${NET.status==='erreur' ? '<p class="msg err">Connexion au salon impossible pour l\'instant. Réessayez dans un moment.</p>' : NET.status!=='ok' ? '<p class="small">Connexion…</p>' : ''}
+    ${body}
+  </div>`;
+}
+
+function statusText(v){
+  const me = v.players[v.me], cur = v.players[v.turn];
+  if(v.phase!=='play') return { big:'Fin de la manche', hint:'' };
+  if(v.turn!==v.me) return { big:'Tour de ' + cur.name + (cur.bot ? ' (bot)' : ''), hint: me.skip ? 'Vous passerez votre prochain tour (Orage).' : '' };
+  if(NET && NET.pending) return { big:'…', hint:'' };
+  if(v.step==='draw') return { big:'À vous : piochez une carte', hint:'Touchez la pioche ou la défausse.' };
+  if(!me.laid){
+    const m = E.missing(me.hand, E.STAGES[me.stage-1]);
+    return { big:'Posez votre étape si vous le pouvez, puis défaussez', hint: m===0 ? 'Votre étape est complète : touchez « Poser l\'étape ».' : `Il vous manque ${m} carte${m>1?'s':''} pour l'étape ${me.stage}.` };
+  }
+  return { big:'Complétez des groupes posés, puis défaussez', hint:'Sélectionnez une carte puis touchez un groupe en surbrillance.' };
+}
+
+function sortedHand(hand){
+  const key = id => E.isWild(id) ? 1000 : E.isStorm(id) ? 2000 : UI.sort==='v' ? E.val(id)*10 + E.col(id) : E.col(id)*100 + E.val(id);
+  return hand.slice().sort((a,b) => key(a) - key(b) || a - b);
+}
+
+function groupsHTML(v, k, canPlay, one){
+  const p = v.players[k];
+  if(!p.laid) return '';
+  return `<div class="groups">${p.laid.map((g, gi) => {
+    const can = canPlay && one!==null && E.hitSpots(g, one).length;
+    const inner = `<span class="gl">${can ? '＋ ' : ''}${esc(groupLabel(g))}</span><span class="cs mini">${g.ids.map(id => cardHTML(id)).join('')}</span>`;
+    return can ? `<button type="button" class="grp can" data-hit="${k}:${gi}" aria-label="Ajouter la carte au groupe ${esc(groupLabel(g))} de ${esc(p.name)}">${inner}</button>` : `<div class="grp">${inner}</div>`;
+  }).join('')}</div>`;
+}
+
+function renderGame(v){
+  const me = v.players[v.me], hand = Array.isArray(me.hand) ? me.hand : [];
+  const myTurn = v.phase==='play' && v.turn===v.me && !(NET && NET.pending);
+  const playing = myTurn && v.step==='play';
+  const sel = [...UI.sel].filter(id => hand.includes(id));
+  const one = playing && me.laid && sel.length===1 ? sel[0] : null;
+  const n = v.players.length;
+  const order = Array.from({length:n-1}, (_, j) => (v.me + 1 + j) % n);
+  const off = pid => NET && pid && !present(pid);
+
+  const opps = order.map(k => {
+    const p = v.players[k], cnt = Array.isArray(p.hand) ? p.hand.length : p.hand;
+    const isOff = off(p.pid);
+    return `<div class="opp${v.turn===k && v.phase==='play' ? ' turn' : ''}">
+      <div class="hd"><span class="nm">${esc(p.name)}</span>${p.bot ? `<span class="badge">${p.sub?'bot remplaçant':'bot'}</span>` : ''}${isOff && !p.bot ? '<span class="badge off">déconnecté</span>' : ''}</div>
+      <div class="meta"><span class="badge acc">Étape ${p.finished ? '✓' : p.stage}/10</span><span>${cnt} carte${cnt>1?'s':''}</span><span>${p.score} pts</span>${p.laid ? '<span class="badge ok">posée</span>' : ''}${p.skip ? '<span class="badge storm">Orage : passe</span>' : ''}</div>
+      ${groupsHTML(v, k, playing, one)}
+      ${NET && NET.host && isOff && !p.bot ? `<button class="btn small" data-act="botify" data-i="${k}">Faire jouer un bot à sa place</button>` : ''}
+    </div>`;
+  }).join('');
+
+  const top = v.discard[v.discard.length - 1];
+  const canDraw = myTurn && v.step==='draw';
+  const canTake = canDraw && top!==undefined && !E.isStorm(top);
+  const stx = statusText(v);
+  const reqs = E.STAGES[me.stage - 1];
+  const trail = Array.from({length:10}, (_, j) => `<i class="${j+1 < me.stage || me.finished ? 'done' : j+1===me.stage ? 'cur' : ''}"></i>`).join('');
+  const hostGone = NET && !NET.host && !hostPeer();
+
+  let actions = '';
+  if(playing){
+    if(UI.storm!==null){
+      const targets = E.stormTargets(v, v.me);
+      actions = `<div class="picker"><b>Qui subit l'Orage ?</b>${targets.map(k => `<button class="btn small primary" data-storm="${k}">${esc(v.players[k].name)}</button>`).join('')}<button class="btn small" data-act="nostorm">Annuler</button></div>`;
+    } else {
+      actions = `${!me.laid ? `<button class="btn primary" data-act="lay">Poser l'étape</button>` : ''}
+        <button class="btn${me.laid || sel.length===1 ? ' primary' : ''}" data-act="discard" ${sel.length===1 ? '' : 'disabled'}>Défausser${sel.length===1 ? ' la carte' : ''}</button>
+        ${sel.length ? `<button class="btn small" data-act="unsel">Désélectionner</button>` : ''}
+        <span class="sp"></span>
+        <span class="small">${sel.length ? sel.length + ' sélectionnée' + (sel.length>1?'s':'') : 'Touchez une carte pour la sélectionner'}</span>`;
+    }
+  }
+
+  $('app').innerHTML = `
+    ${hostGone ? '<p class="msg err">L\'hôte de la partie est déconnecté. La partie reprendra à son retour.</p>' : ''}
+    <section class="opps" aria-label="Adversaires">${opps}</section>
+    <section class="center" aria-label="Table">
+      <button type="button" class="pile${canDraw ? ' can' : ''}" data-act="draw" ${canDraw ? '' : 'disabled'} aria-label="Piocher (${v.deck} cartes)">${v.deck ? backHTML() : '<div class="empty-pile"></div>'}<span>Pioche · ${v.deck}</span></button>
+      <button type="button" class="pile${canTake ? ' can' : ''}" data-act="take" ${canTake ? '' : 'disabled'} aria-label="Prendre la défausse">${top!==undefined ? cardHTML(top) : '<div class="empty-pile"></div>'}<span>Défausse</span></button>
+      <div class="status" aria-live="polite">
+        <div class="big">${esc(stx.big)}</div>
+        ${stx.hint ? `<div class="hint">${esc(stx.hint)}</div>` : ''}
+        ${UI.flash ? `<div class="flash" role="alert">${esc(UI.flash)}</div>` : ''}
+        <ul class="log">${v.log.slice(-3).reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+      </div>
+    </section>
+    <section class="mine${myTurn ? ' turn' : ''}" aria-label="Votre jeu">
+      <div class="goal">
+        <h2>${me.finished ? 'Cité perdue atteinte !' : 'Étape ' + me.stage + ' sur 10'}</h2>
+        <span class="trail" aria-hidden="true">${trail}</span>
+        ${me.finished ? '' : reqs.map(r => `<span class="chip">${esc(E.reqName(r))}</span>`).join('')}
+        ${me.laid ? '<span class="badge ok">posée</span>' : ''}${me.skip ? '<span class="badge storm">Orage : vous passerez</span>' : ''}
+        <span class="sp" style="flex:1"></span><span class="small">${me.score} pts</span>
+      </div>
+      ${groupsHTML(v, v.me, playing, one)}
+      <div class="hand" role="group" aria-label="Votre main">${sortedHand(hand).map(id => cardHTML(id, { btn:true, sel:UI.sel.has(id) })).join('')}</div>
+      <div class="actions">${actions}<span class="sp"></span><button class="btn small" data-act="sort">Trier par ${UI.sort==='v' ? 'couleur' : 'valeur'}</button></div>
+    </section>`;
+}
+
+function renderOverlay(v){
+  const o = $('ov');
+  let html = '';
+  if(UI.ov==='rules') html = rulesHTML();
+  else if(UI.preview && v) html = `<div class="box"><h2>Poser l'étape ${v.players[v.me].stage}</h2>
+      <p class="small">Voici les groupes trouvés${UI.preview.fromSel ? ' avec vos cartes sélectionnées' : ' dans votre main'} :</p>
+      <div class="groups" style="margin:12px 0">${UI.preview.groups.map((g, i) => `<div class="grp"><span class="gl">${esc(E.reqName(E.STAGES[v.players[v.me].stage-1][i]))}</span><span class="cs">${g.ids.map(id => cardHTML(id)).join('')}</span></div>`).join('')}</div>
+      <div class="row"><button class="btn primary" data-act="confirmlay">Poser</button><button class="btn" data-act="cancellay">Annuler</button></div></div>`;
+  else if(v && (v.phase==='roundEnd' || v.phase==='over') && UI.ov!=='closed') {
+    const r = v.results, over = v.phase==='over';
+    const rows = (over ? v.ranking : v.players.map((p, k) => k)).map((k, pos) => {
+      const p = v.players[k], x = r ? r.res[k] : null;
+      return `<tr><td>${over ? (pos+1) + '. ' : ''}<b>${esc(p.name)}</b>${k===v.me ? ' (vous)' : ''}</td><td>${x ? (x.done ? '✓ étape ' + x.stage : '✗ étape ' + x.stage) : ''}${x && x.out ? ' · plus de cartes' : ''}</td><td class="num">${x ? '+' + x.pts : ''}</td><td class="num"><b>${p.score}</b></td></tr>`;
+    }).join('');
+    const canNext = isLocal();
+    const win = over ? v.players[v.ranking[0]] : null;
+    html = `<div class="box"><h2>${over ? (v.ranking[0]===v.me ? 'Vous avez découvert la cité perdue !' : esc(win.name) + ' découvre la cité perdue') : 'Fin de la manche ' + v.round}</h2>
+      <table class="res"><thead><tr><th>Joueur</th><th>Manche</th><th class="num">Points</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="small">${over ? 'Classement : l\'étape la plus avancée, puis le moins de points.' : 'Une étape posée fait avancer à la suivante. Les cartes restées en main comptent comme pénalité.'}</p>
+      <div class="row">${over
+        ? (MODE==='solo' ? '<button class="btn primary" data-act="solo">Rejouer</button><button class="btn" data-act="quit">Menu</button>'
+          : canNext ? '<button class="btn primary" data-act="relobby">Nouvelle partie</button><button class="btn" data-act="closeov">Voir la table</button>' : '<button class="btn" data-act="closeov">Voir la table</button>')
+        : canNext ? '<button class="btn primary" data-act="next">Manche suivante</button><button class="btn" data-act="closeov">Voir la table</button>' : '<p class="small" style="flex:1">En attente de l\'hôte pour la manche suivante…</p><button class="btn" data-act="closeov">Voir la table</button>'}</div></div>`;
+  }
+  o.innerHTML = html ? `<div class="ov" role="dialog" aria-modal="true">${html}</div>` : '';
+}
+
+function rulesHTML(){
+  return `<div class="box rules"><h2>Règles d'Expédition</h2>
+  <h3>But</h3><p>Franchir les 10 étapes dans l'ordre. À chaque manche, chacun essaie de poser l'étape où il en est. Le premier à poser la 10<sup>e</sup> étape gagne à la fin de cette manche (à égalité, le moins de points).</p>
+  <h3>Les cartes</h3><p>108 cartes : les valeurs 1 à 12 en 4 couleurs (Rouge, Bleu, Vert, Or), deux fois chacune ; 8 <b>Boussoles</b> qui remplacent n'importe quelle carte ; 4 <b>Orages</b>.</p>
+  <h3>Un tour</h3><ol><li>Piochez une carte : la pioche ou la carte du dessus de la défausse (sauf un Orage).</li><li>Si vous avez votre étape en main, posez-la (une seule fois par manche, en entier).</li><li>Une fois votre étape posée, vous pouvez ajouter des cartes aux groupes posés, les vôtres comme ceux des autres.</li><li>Défaussez une carte. Un Orage défaussé fait passer son prochain tour au joueur de votre choix.</li></ol>
+  <p>La manche s'arrête dès qu'un joueur n'a plus de cartes. Ceux qui ont posé leur étape passent à la suivante ; les autres la retentent. Les cartes restées en main comptent : 5 points (1 à 9), 10 points (10 à 12), 15 (Orage), 25 (Boussole).</p>
+  <h3>Les groupes</h3><p><b>Brelan, carré…</b> : cartes de même valeur. <b>Suite</b> : valeurs qui se suivent, couleurs mélangées (sauf « d'une couleur »). <b>Couleur</b> : cartes d'une même couleur. Chaque groupe doit contenir au moins une vraie carte.</p>
+  <h3>Les 10 étapes</h3><ol>${E.STAGES.map((s, i) => `<li>${esc(E.stageName(i+1))}</li>`).join('')}</ol>
+  <button class="btn primary full" data-act="closerules">Compris</button></div>`;
+}
+
+/* ===== Interactions ===== */
+document.addEventListener('click', e => {
+  const b = e.target.closest('button,[data-act]');
+  if(!b || b.disabled) return;
+  const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  if(b.dataset.card !== undefined){
+    const id = +b.dataset.card;
+    UI.sel.has(id) ? UI.sel.delete(id) : UI.sel.add(id);
+    UI.storm = null; UI.flash = ''; return render();
+  }
+  if(b.dataset.hit){
+    const [p, g] = b.dataset.hit.split(':').map(Number), id = [...UI.sel][0];
+    UI.sel.clear(); return act({ t:'hit', card:id, p, g });
+  }
+  if(b.dataset.storm !== undefined){
+    const id = UI.storm; UI.storm = null; UI.sel.clear();
+    return act({ t:'discard', card:id, target:+b.dataset.storm });
+  }
+  const a = b.dataset.act;
+  switch(a){
+    case 'rules': UI.ov = 'rules'; return render();
+    case 'closerules': UI.ov = null; return render();
+    case 'closeov': UI.ov = 'closed'; return render();
+    case 'solo': {
+      const n = $('nick'); if(n) ls(NICK, n.value.trim().slice(0,20));
+      const nb = $('nbots'); if(nb) UI.soloBots = +nb.value;
+      if(NET) leaveRoom();
+      return startSolo();
+    }
+    case 'resume': {
+      try{ G = JSON.parse(ls('expedition.solo')); }catch(err){ G = null; }
+      if(!G) return;
+      MODE = 'solo'; UI.ov = null; render(); return scheduleBot();
+    }
+    case 'create': {
+      const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur'; ls(NICK, nk);
+      return openRoom({ code:newCode(), nick:nk, host:true, bots:0 });
+    }
+    case 'quit':
+      if(MODE==='solo'){ clearTimeout(botT); G = null; MODE = 'menu'; UI.ov = null; UI.preview = null; return render(); }
+      return leaveRoom();
+    case 'bots-': NET.bots = Math.max(0, Math.min(NET.bots, 6 - lobbySeats().filter(s=>!s.bot).length) - 1); save(); pushPresence(); return render();
+    case 'bots+': NET.bots = Math.min(5, NET.bots + 1); save(); pushPresence(); return render();
+    case 'start': return startOnline();
+    case 'relobby': G = null; MODE = 'lobby'; UI.ov = null; save(); pushPresence(); return render();
+    case 'next': UI.ov = null; return act({ t:'next' });
+    case 'draw': return act({ t:'draw', from:'deck' });
+    case 'take': return act({ t:'draw', from:'discard' });
+    case 'sort': UI.sort = UI.sort==='v' ? 'c' : 'v'; return render();
+    case 'unsel': UI.sel.clear(); UI.storm = null; return render();
+    case 'nostorm': UI.storm = null; return render();
+    case 'botify': return botify(+b.dataset.i);
+    case 'discard': {
+      const sel = [...UI.sel]; if(sel.length!==1 || !v) return;
+      if(E.isStorm(sel[0]) && E.stormTargets(v, v.me).length){ UI.storm = sel[0]; return render(); }
+      UI.sel.clear(); return act({ t:'discard', card:sel[0] });
+    }
+    case 'lay': {
+      if(!v) return;
+      const me = v.players[v.me], reqs = E.STAGES[me.stage-1], sel = [...UI.sel];
+      let lay = sel.length ? E.findLay(sel, reqs) : null, fromSel = !!lay;
+      if(!lay) lay = E.findLay(me.hand, reqs);
+      if(!lay){ UI.flash = `Pas encore : il vous manque ${E.missing(me.hand, reqs)} carte(s) pour ${E.stageName(me.stage)}.`; return render(); }
+      UI.preview = { groups:lay, fromSel }; return render();
+    }
+    case 'confirmlay': {
+      const p = UI.preview; UI.preview = null; if(!p) return render();
+      UI.sel.clear(); return act({ t:'lay', groups:p.groups.map(g => g.ids), starts:p.groups.map(g => g.s) });
+    }
+    case 'cancellay': UI.preview = null; return render();
+  }
+});
+document.addEventListener('submit', e => {
+  if(e.target.id!=='joinform') return;
+  e.preventDefault();
+  const code = ($('joinin').value || '').trim().toUpperCase();
+  const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur';
+  if(!/^[A-Z0-9]{4}$/.test(code)){ UI.menuMsg = 'Le code fait 4 caractères.'; return render(); }
+  ls(NICK, nk); UI.menuMsg = '';
+  openRoom({ code, nick:nk, host:false });
+});
+document.addEventListener('change', e => { if(e.target.id==='nbots') UI.soloBots = +e.target.value; });
+document.addEventListener('keydown', e => { if(e.key==='Escape' && (UI.ov==='rules' || UI.preview)){ UI.ov = null; UI.preview = null; render(); } });
+
+/* ===== Démarrage ===== */
+(function boot(){
+  let rec = null;
+  try{ rec = JSON.parse(ss('expedition.multi') || 'null'); }catch(e){}
+  // Invitation depuis le hub Tablée : ?create=CODE (hôte) ou ?join=CODE (invité)
+  try{
+    const qp = new URLSearchParams(location.search), inv = (qp.get('join') || qp.get('create') || '').toUpperCase();
+    if(/^[A-Z0-9]{4}$/.test(inv)){
+      if(!rec || rec.code!==inv) rec = { code:inv, nick:nick() || 'Joueur', host:qp.has('create'), bots:0 };
+      history.replaceState(null, '', location.pathname);
+    }
+  }catch(e){}
+  if(rec && ONLINE && /^[A-Z0-9]{4}$/.test(rec.code || '')) openRoom(rec);
+  else render();
+})();
+})();
+</script>
+</body>
+</html>

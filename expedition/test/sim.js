@@ -1,0 +1,36 @@
+// Simule des parties entre bots pour vérifier le moteur : node expedition/test/sim.js [parties]
+const E = require('../engine.js');
+const assert = require('assert');
+// tests unitaires
+assert(E.makeGroup({t:'run',n:4},[0,1,2,96]));            // 1,2,3 + joker
+assert(!E.makeGroup({t:'run',n:4},[0,1,2,4]));            // 1,2,3,5 : trou
+assert(E.makeGroup({t:'run',n:4},[0,1,2,96]).s===1);
+assert(E.makeGroup({t:'set',n:3},[0,12,96]).v===1);
+assert(!E.makeGroup({t:'set',n:3},[96,97,98]));           // que des jokers
+assert(!E.makeGroup({t:'run',n:4,mono:true},[0,1,14,15])); // 2 couleurs
+const g = E.makeGroup({t:'run',n:4},[8,9,10,11]);         // 9..12
+assert.deepStrictEqual(E.hitSpots(g, 7), ['lo']);
+assert.deepStrictEqual(E.hitSpots(g, 96), ['lo']);
+assert(E.findLay([0,12,24,1,13,96], E.STAGES[0]));
+assert(!E.findLay([0,12,1,13], E.STAGES[0]));
+assert.strictEqual(E.missing([0,12,1,13], E.STAGES[0]), 2);
+
+const N = +process.argv[2] || 200;
+let rounds = 0, actions = 0, t0 = Date.now();
+for (let n = 0; n < N; n++) {
+  const np = 2 + (n % 5);
+  const st = E.newGame(Array.from({length: np}, (_, k) => ({name: 'B' + k, bot: true})));
+  let guard = 0;
+  while (st.phase !== 'over') {
+    if (++guard > 200000) throw new Error('boucle infinie');
+    if (st.phase === 'roundEnd') { rounds++; assert(!E.apply(st, 0, {t: 'next'})); continue; }
+    const a = E.botAction(st, st.turn);
+    const err = E.apply(st, st.turn, a);
+    if (err) { console.log(JSON.stringify(a), err, st.players[st.turn].hand); throw new Error(err); }
+    actions++;
+    // invariant : 108 cartes au total
+    const all = st.deck.length + st.discard.length + st.players.reduce((s, p) => s + p.hand.length + (p.laid ? p.laid.reduce((x, g) => x + g.ids.length, 0) : 0), 0);
+    assert.strictEqual(all, 108);
+  }
+}
+console.log(`${N} parties, ${rounds} manches, ${actions} actions, ${(rounds/N).toFixed(1)} manches/partie, ${Date.now()-t0} ms`);
