@@ -174,6 +174,19 @@ table.t tr.cur td{color:var(--gold);font-weight:700}
 .tradecols li label{display:flex;gap:8px;align-items:center;margin:0;color:var(--ink);font-weight:500;cursor:pointer}
 .tradecols li input{width:auto}
 .tradecols .sw{width:8px;height:16px;border-radius:2px;background:var(--g);flex:0 0 auto}
+.gcard.flip{animation:flip .6s cubic-bezier(.3,.7,.3,1.2)}
+@keyframes flip{0%{transform:perspective(600px) rotateY(90deg) scale(.8);opacity:0;filter:hue-rotate(90deg)}60%{transform:perspective(600px) rotateY(-12deg) scale(1.04);opacity:1}100%{transform:none;filter:none}}
+.cell.hl{background:color-mix(in srgb,var(--g) 18%,#120a20);box-shadow:inset 0 0 0 2px var(--g),0 0 14px var(--g)}
+.cell.owned.hl{box-shadow:inset 0 0 0 2px var(--own),0 0 14px var(--g)}
+.logo{animation:flick 7s infinite}
+@keyframes flick{0%,91%,93%,96%,100%{opacity:1}92%,95%{opacity:.35}}
+header.top h1 .neon{animation:flick 9s infinite 2s}
+.rainfx{position:fixed;inset:-40% 0 0;pointer-events:none;z-index:-1;opacity:.35;
+  background:repeating-linear-gradient(100deg,transparent 0 46px,#3df2ff22 46px 47px,transparent 47px 140px),repeating-linear-gradient(98deg,transparent 0 80px,#ff3df21c 80px 81px,transparent 81px 210px);
+  background-size:300px 300px,420px 420px;animation:rainfall 1.4s linear infinite}
+@keyframes rainfall{to{background-position:-50px 300px,-60px 420px}}
+.pl .cash{transition:text-shadow .2s}
+@media (prefers-reduced-motion:reduce){.rainfx,.logo,header.top h1 .neon,.pawn.turn{animation:none}.gcard.flip{animation:none}}
 .rules h3{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--cy);margin:14px 0 4px}
 .rules p,.rules li{font-size:15px}
 .rules ol,.rules ul{padding-left:22px;margin:4px 0}
@@ -187,12 +200,14 @@ table.t tr.cur td{color:var(--gold);font-weight:700}
     <span class="sp"></span>
     <span class="small" id="roundinfo"></span>
     <button class="btn small" id="snd" data-act="sound"></button>
+    <button class="btn small" id="mus" data-act="music"></button>
     <button class="btn small" data-act="rules">Règles</button>
     <button class="btn small hidden" id="quit" data-act="quit">Quitter</button>
   </header>
   <main id="app"></main>
 </div>
 <div id="ov"></div>
+<div class="rainfx" aria-hidden="true"></div>
 
 <script>
 (function(){
@@ -451,6 +466,7 @@ function render(){
   $('roundinfo').textContent = v ? 'Tour ' + Math.min(v.round, v.maxRounds || v.round) + (v.maxRounds ? ' / ' + v.maxRounds : '') : '';
   const SFX = window.NeociteSound;
   if(SFX){ $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted)); $('snd').title = SFX.muted ? 'Activer le son' : 'Couper le son'; } else $('snd').classList.add('hidden');
+  if(SFX && 'music' in SFX){ const on = SFX.music && !SFX.muted; $('mus').textContent = on ? '🎵 Musique' : '🎵 Musique : non'; $('mus').setAttribute('aria-pressed', String(on)); $('mus').disabled = SFX.muted; $('mus').title = SFX.muted ? 'Activez le son pour la musique' : on ? 'Couper la musique' : 'Lancer la musique synthwave'; } else $('mus').classList.add('hidden');
   const prev = shown;
   const fresh = v && prev && prev.gid===v.gid && prev.ver!==v.ver;
   const isNew = v && (!prev || prev.gid!==v.gid);
@@ -463,7 +479,7 @@ function render(){
   if(v){
     if(fresh) try{ effects(v, prev); }catch(e){ console.warn(e); }
     else if(isNew && SFX && v.ver===0) SFX.play('turn');
-    shown = { gid:v.gid, ver:v.ver, turn:v.turn, step:v.step, phase:v.phase };
+    shown = { gid:v.gid, ver:v.ver, turn:v.turn, step:v.step, phase:v.phase, owner:v.owner.slice(), cash:v.players.map(p => p.cash) };
   } else shown = null;
 }
 
@@ -629,16 +645,22 @@ function effects(v, prev){
   const SFX = window.NeociteSound, FX = window.NeociteFX;
   const me = v.me;
   const q = s => document.querySelector(s);
-  const cellR = i => { const e = q(`[data-cell="${i}"].cell`); return e ? e.getBoundingClientRect() : null; };
+  const qa = s => [...document.querySelectorAll(s)];
+  const cellEl = i => q(`[data-cell="${i}"].cell`);
+  const cellR = i => { const e = cellEl(i); return e ? e.getBoundingClientRect() : null; };
   const plR = k => { const e = q(`[data-pl="${k}"] .cash`); return e ? e.getBoundingClientRect() : null; };
+  const boardR = () => { const e = q('#board'); return e ? e.getBoundingClientRect() : null; };
+  const centerR = () => { const e = q('.center'); return e ? e.getBoundingClientRect() : null; };
   const play = (n, vol, d) => { if(SFX) SFX.play(n, vol, (d||0)/1000); };
   const later = (ms, f) => setTimeout(() => { try{ f(); }catch(e){} }, ms);
   const showPawn = k => { const p = q(`.pawn[data-p="${k}"]`); if(p) p.style.visibility = ''; };
+  const moneyAt = {};   // moment où le solde de chaque joueur bouge, pour lancer son compteur
+  const touch = (k, at) => { if(k >= 0 && moneyAt[k]===undefined) moneyAt[k] = at; };
   let t = 0;
   (v.ev || []).forEach(e => {
     const mine = e.who===me, vol = mine ? 1 : 0.6;
     switch(e.t){
-      case 'roll': play('dice', vol); t += 480; break;
+      case 'roll': play('dice', vol); spinDice(); t += 480; break;
       case 'move': {
         const d = (e.to - e.from + E.N) % E.N, dur = animTime([e]);
         if(!FX || d===0){ t += dur; break; }
@@ -647,10 +669,11 @@ function effects(v, prev){
           const step = stepMs(d);
           const at = t;
           later(at, () => FX.walk(path.map(cellR), PCOL[e.who], { step, onStep: s => { if(s < d) play('step', 0.5 * vol); } }));
-          later(at + d*step, () => { showPawn(e.who); FX.ring(cellR(e.to), PCOL[e.who], { radius:4, dur:500 }); });
+          later(at + d*step, () => { showPawn(e.who); FX.ring(cellR(e.to), PCOL[e.who], { radius:4, dur:500 }); FX.pop(q(`.pawn[data-p="${e.who}"]`)); });
         } else {
           const at = t;
-          later(at, () => FX.warp(cellR(e.from), cellR(e.to), PCOL[e.who]));
+          play('whoosh', vol, at);
+          later(at, () => { FX.warp(cellR(e.from), cellR(e.to), PCOL[e.who]); FX.glitch(); });
           later(at + 600, () => showPawn(e.who));
         }
         t += dur; break;
@@ -659,44 +682,107 @@ function effects(v, prev){
         const at = t;
         play('jail', vol, at);
         later(at, () => { if(FX){ FX.warp(cellR(e.from), cellR(E.JAIL), PCOL[e.who]); FX.shake(q('#board')); } });
+        later(at + 450, () => FX && FX.bars(cellR(E.JAIL)));
         later(at + 600, () => showPawn(e.who));
+        if(mine) later(at + 300, () => FX && FX.banner(boardR(), 'ISOLEMENT', '#ff3b3b'));
         t += 650; break;
       }
-      case 'salary': play('salary', vol, t); later(t, () => FX && FX.float(plR(e.who), '+' + e.n + ' ₵', '#7dff9a')); break;
+      case 'salary': {
+        const at = t;
+        play('salary', vol, at); touch(e.who, at);
+        later(at, () => { if(FX){ FX.float(plR(e.who), '+' + e.n + ' ₵', '#7dff9a'); FX.coins(cellR(0), plR(e.who), '#7dff9a', { n:5 }); if(mine) FX.sweep(boardR(), '#7dff9a'); } });
+        break;
+      }
       case 'card': {
         const at = t;
-        play('glitch', 1, at);
-        later(at, () => { if(FX){ FX.glitch(); FX.pop(q('#gcard')); } });
+        play('glitch', 1, at); play('flip', 1, at + 250);
+        later(at, () => { if(FX){ FX.glitch(); const c = q('#gcard'); if(c){ c.classList.remove('flip'); void c.offsetWidth; c.classList.add('flip'); } } });
         t += 900; break;
       }
       case 'pay': {
         const at = t;
-        if(e.who===me) play('pay', 1, at); else if(e.to===me) play('earn', 1, at); else play('pay', 0.35, at);
+        const big = e.n >= 200;
+        if(e.who===me) play(big ? 'bigrent' : 'pay', 1, at); else if(e.to===me) play('earn', 1, at); else play('pay', 0.35, at);
+        if(e.to===me || e.who===me) play('coins', 0.8, at + 0.5);
+        touch(e.who, at); touch(e.to, at + 450);
         later(at, () => {
           if(!FX) return;
+          const from = e.who >= 0 ? plR(e.who) : centerR(), to = e.to >= 0 ? plR(e.to) : centerR();
+          FX.coins(from, to, e.to >= 0 ? PCOL[e.to] : '#ffe03d', { n:Math.round(3 + e.n / 60) });
           if(e.who >= 0) FX.float(plR(e.who), '−' + e.n + ' ₵', '#ff6b6b');
-          if(e.to >= 0) FX.float(plR(e.to), '+' + e.n + ' ₵', '#7dff9a', { delay:250 });
+          if(e.to >= 0) FX.float(plR(e.to), '+' + e.n + ' ₵', '#7dff9a', { delay:450 });
+          if(big && e.who >= 0) FX.shake(q(`[data-pl="${e.who}"]`));
         });
         break;
       }
-      case 'rent': later(t, () => FX && FX.ring(cellR(e.cell), PCOL[e.to], { radius:4 })); break;
-      case 'buy': play('buy', vol, t); later(t, () => { if(FX){ FX.ring(cellR(e.cell), PCOL[e.who], { radius:4, dur:900 }); FX.burst(cellR(e.cell), { colors:[PCOL[e.who], '#fff'] }); } }); break;
-      case 'build': play(e.lvl===E.MAX_LVL ? 'tower' : 'build', vol, t); later(t, () => { if(FX){ FX.pop(q(`[data-cell="${e.cell}"] .bld`)); FX.burst(cellR(e.cell), { n:e.lvl===E.MAX_LVL ? 30 : 12, colors:['#3df2ff','#ffe03d','#fff'] }); } }); break;
-      case 'sell': play('sell', vol, t); break;
-      case 'mort': case 'unmort': play('mort', vol, t); break;
-      case 'usefree': play('free', vol, t); break;
+      case 'rent': later(t, () => { if(FX){ FX.ring(cellR(e.cell), PCOL[e.to], { radius:4 }); FX.flicker([cellEl(e.cell)], PCOL[e.to], { dur:700 }); } }); break;
+      case 'buy': play('buy', vol, t); later(t, () => { if(FX){ FX.ring(cellR(e.cell), PCOL[e.who], { radius:4, dur:900 }); FX.burst(cellR(e.cell), { colors:[PCOL[e.who], '#fff'] }); FX.pop(cellEl(e.cell)); } }); break;
+      case 'build': {
+        const tower = e.lvl===E.MAX_LVL;
+        play(tower ? 'tower' : 'build', vol, t);
+        later(t, () => {
+          if(!FX) return;
+          const b = q(`[data-cell="${e.cell}"] .bld`);
+          if(b) [...b.children].slice(tower ? 0 : -1).forEach(x => x.animate([{ transform:'scaleY(0)', transformOrigin:'bottom' }, { transform:'scaleY(1.3)', transformOrigin:'bottom', offset:.7 }, { transform:'scaleY(1)', transformOrigin:'bottom' }], { duration:500, easing:'ease-out' }));
+          FX.burst(cellR(e.cell), { n:tower ? 30 : 12, colors:['#3df2ff','#ffe03d','#fff'] });
+          if(tower){ FX.beam(cellR(e.cell), '#ffe03d'); FX.ring(cellR(e.cell), '#ffe03d', { radius:4, dur:1100 }); }
+        });
+        break;
+      }
+      case 'sell': play('sell', vol, t); later(t, () => FX && FX.flicker([cellEl(e.cell)], '#ff6b6b', { dur:600 })); break;
+      case 'mort': play('mort', vol, t); later(t, () => FX && FX.flicker([cellEl(e.cell)], '#ff6b6b', { dur:700 })); break;
+      case 'unmort': play('mort', vol, t); later(t, () => FX && FX.flicker([cellEl(e.cell)], PCOL[e.who], { dur:700 })); break;
+      case 'usefree': play('free', vol, t); later(t, () => FX && FX.burst(cellR(E.JAIL), { colors:['#3df2ff','#fff'] })); break;
       case 'offer': play('offer', e.to===me || mine ? 1 : 0.5, t); break;
       case 'refuse': play('refuse', e.to===me || mine ? 1 : 0.5, t); break;
-      case 'trade': play('trade', 1, t); later(t, () => { if(FX) e.cells.forEach(c => FX.ring(cellR(c), '#ffe03d', { radius:4, dur:900 })); }); break;
-      case 'bankrupt': play('bankrupt', 1, t); later(t, () => { if(FX){ FX.shake(q(`[data-pl="${e.who}"]`)); FX.glitch(); } }); t += 600; break;
-      case 'over': play(v.ranking[0]===me ? 'win' : 'lose', 1, t + 300); later(t + 300, () => FX && FX.rain(v.ranking[0]===me ? 140 : 50)); break;
+      case 'trade': play('trade', 1, t); later(t, () => { if(FX){ e.cells.forEach(c => FX.ring(cellR(c), '#ffe03d', { radius:4, dur:900 })); FX.flicker(e.cells.map(cellEl), '#ffe03d'); } }); break;
+      case 'bankrupt': {
+        const lost = prev.owner ? prev.owner.map((o, i) => o===e.who ? i : -1).filter(i => i >= 0) : [];
+        play('bankrupt', 1, t);
+        later(t, () => { if(FX){ FX.shake(q(`[data-pl="${e.who}"]`)); FX.glitch(); FX.flicker(lost.map(cellEl), '#ff3b3b', { stagger:60 }); FX.banner(boardR(), 'FAILLITE · ' + esc(v.players[e.who].name.toUpperCase()), '#ff3b3b'); } });
+        t += 600; break;
+      }
+      case 'over': {
+        const won = v.ranking[0]===me;
+        play(won ? 'win' : 'lose', 1, t + 300);
+        later(t + 300, () => { if(FX){ FX.rain(won ? 160 : 50); FX.banner(boardR(), won ? 'VICTOIRE' : 'FIN DE PARTIE', won ? '#ffe03d' : '#ff3df2', { dur:2600 }); } });
+        break;
+      }
     }
+  });
+  // Quartier complet : quelqu'un vient de réunir tous les secteurs d'un quartier.
+  if(prev.owner){
+    E.GROUP_CELLS.forEach((cells, g) => {
+      const o = v.owner[cells[0]];
+      if(o < 0 || !cells.every(c => v.owner[c]===o) || cells.every(c => prev.owner[c]===o)) return;
+      const at = t + 200; t += 400;
+      play('monopoly', o===me ? 1 : 0.6, at);
+      later(at, () => { if(FX){ FX.flicker(cells.map(cellEl), E.GROUPS[g].color, { stagger:120 }); FX.banner(boardR(), 'QUARTIER COMPLET', E.GROUPS[g].color, { dy:-30 }); cells.forEach((c, j) => FX.burst(cellR(c), { colors:[E.GROUPS[g].color, '#fff'], delay:j*120 })); } });
+    });
+  }
+  // Compteurs de crédits qui défilent
+  if(FX && prev.cash) v.players.forEach((p, k) => {
+    if(prev.cash[k]===undefined || prev.cash[k]===p.cash) return;
+    const node = q(`[data-pl="${k}"] .cash`);
+    FX.count(node, prev.cash[k], p.cash, { delay:moneyAt[k] ?? 0, dur:800, fmt:M });
   });
   // Début de mon tour
   if(v.phase==='play' && v.turn===me && v.step==='roll' && !v.offer && (prev.turn!==me || prev.step!=='roll')){
     play('turn', 1, t + 150);
-    later(t + 150, () => { const c = q('.center'); if(FX && c) FX.ring(c.getBoundingClientRect(), '#ff3df2', { dur:900 }); });
+    later(t + 150, () => { const c = centerR(); if(FX && c){ FX.ring(c, '#ff3df2', { dur:900 }); if(!v.again) FX.banner(c, 'À VOUS', '#ff3df2', { dur:1200 }); } });
   }
+}
+// Pendant le lancer, les faces des dés défilent avant de s'arrêter sur le résultat.
+function spinDice(){
+  const dice = [...document.querySelectorAll('.dice .die')];
+  if(!dice.length || (window.NeociteFX && window.NeociteFX.reduced())) return;
+  const finals = dice.map(d => d.innerHTML);
+  let n = 0;
+  const id = setInterval(() => {
+    n++;
+    if(n > 7 || !dice[0].isConnected){ clearInterval(id); dice.forEach((d, j) => { if(d.isConnected) d.innerHTML = finals[j]; }); return; }
+    dice.forEach(d => { d.innerHTML = dieHTML(1 + Math.floor(Math.random()*6)).replace(/^<div[^>]*>|<\/div>$/g, ''); });
+  }, 55);
 }
 
 /* ===== Menu et salon ===== */
@@ -903,6 +989,7 @@ document.addEventListener('click', e => {
   switch(a){
     case 'rules': UI.ov = 'rules'; return render();
     case 'sound': if(SFX) SFX.toggle(); return render();
+    case 'music': if(SFX && SFX.toggleMusic) SFX.toggleMusic(); return render();
     case 'closerules': UI.ov = null; return render();
     case 'closeov': UI.ov = 'closed'; return render();
     case 'closecell': UI.cell = null; UI.flash = ''; return render();
@@ -960,6 +1047,15 @@ document.addEventListener('change', e => {
   if(t.id==='dur') UI.dur = +t.value;
   if(t.id==='ldur' && NET){ NET.dur = +t.value; save(); pushPresence(); }
   if(t.dataset.tr && UI.trade){ const s = t.dataset.tr==='give' ? UI.trade.give : UI.trade.get; t.checked ? s.add(+t.value) : s.delete(+t.value); }
+});
+// Survol d'un secteur : tout son quartier s'allume.
+document.addEventListener('mouseover', e => {
+  const c = e.target.closest && e.target.closest('.cell');
+  document.querySelectorAll('.cell.hl').forEach(x => x.classList.remove('hl'));
+  if(!c) return;
+  const g = B[+c.dataset.cell].g;
+  if(g===undefined) return;
+  E.GROUP_CELLS[g].forEach(i => { const x = document.querySelector(`[data-cell="${i}"].cell`); if(x) x.classList.add('hl'); });
 });
 document.addEventListener('input', e => {
   if(!UI.trade) return;
