@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Écho stellaire</title>
+<meta name="claude:search" content="Écho stellaire est un jeu de déduction en solo dans l'espace : des corps célestes colorés sont cachés dans un secteur de nébuleuse, le joueur envoie des signaux depuis les balises du bord et lit où ressort chaque signal et de quelle couleur. Il place ses hypothèses sur la grille, peut sonder une case, puis soumet sa carte. Un mode multijoueur à deux permet à chacun de cacher ses corps et de deviner ceux de l'autre, tour par tour. Casse-tête de rayons réfléchis et de mélange de couleurs, fond spatial violet sombre.">
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion : jeu calme de salle de contrôle, nuit spatiale
+   IDEA la console d'un poste d'écoute qui cartographie un secteur de nébuleuse avec des balises numérotées
+   PICTURE le plateau : nébuleuse étoilée quadrillée, balises 1-18 et A-R tout autour, corps célestes en verre coloré
+   COLOUR espace #0b0920, nébuleuse violette et magenta, coque métal #24204a, balises ivoire, accent saumon #ff8a65
+   TYPE Chakra Petch (titres, balises) + Nunito (texte)
+   LAYOUT laptop : plateau à gauche, console à droite ; téléphone : titre, plateau, console dessous */
+:root{color-scheme:dark;--bg:#0b0920;--hull:#24204a;--hull2:#181538;--panel:#16123a;--ink:#efedf9;--mute:#aaa6c9;--acc:#ff8a65;--ok:#7be0a8;--bad:#ff8a8a;--beacon:#e9e6f7}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(1200px 600px at 20% -10%,#2a1a55 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,.num,summary{font-family:"Chakra Petch",Nunito,sans-serif}
+.top{padding:18px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;max-width:1240px;margin:0 auto}
+h1{margin:0;font-size:clamp(30px,4.5vw,44px);line-height:1.05;letter-spacing:-.01em}
+.top p{margin:0;color:var(--mute);max-width:62ch}
+.game{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:12px max(4vw,16px) 28px;max-width:1240px;margin:0 auto;align-items:start}
+.boardwrap{background:linear-gradient(#2c2858,var(--hull));border:1px solid #3d3874;border-radius:22px;padding:10px;box-shadow:inset 0 -6px 0 var(--hull2)}
+#board{display:block;width:100%;height:auto;touch-action:manipulation;user-select:none}
+.status{margin:8px 6px 2px;font-weight:700;min-height:1.5em}
+.panel{background:var(--panel);border:1px solid #2e2960;border-radius:18px;padding:16px;display:grid;gap:14px}
+.panel h2{margin:0;font-size:19px}
+.score{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.score div{background:#100d2c;border-radius:12px;padding:8px 10px}
+.big{font-family:"Chakra Petch";font-size:28px;line-height:1.1;font-weight:700}
+.small{font-size:13px;color:var(--mute)}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.pal button{background:#100d2c;border:2px solid transparent;border-radius:12px;padding:6px;color:var(--ink);font:700 13px Nunito;cursor:pointer;display:grid;justify-items:center;gap:2px;min-height:76px}
+.pal button[aria-pressed=true]{border-color:var(--acc);background:#221c52}
+.pal button.placed{opacity:.5}
+.pal svg{width:56px;height:44px}
+.tools,.actions{display:flex;gap:8px;flex-wrap:wrap}
+button{font:700 15px Nunito,sans-serif}
+.btn{min-height:44px;padding:0 14px;border-radius:12px;border:2px solid #3d3874;background:#100d2c;color:var(--ink);cursor:pointer;flex:1}
+.btn:hover,.pal button:hover{border-color:#8d86c9}
+.btn[aria-pressed=true]{background:#3b2f7a;border-color:#a99cf0}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#2b1209}
+.btn:disabled{opacity:.4;cursor:default}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #c9c2ff;outline-offset:2px}
+#log{list-style:none;margin:0;padding:0;display:grid;gap:3px;max-height:320px;overflow:auto}
+#log li button{width:100%;display:grid;grid-template-columns:2em 1fr auto 1.2em;gap:8px;align-items:center;text-align:left;background:transparent;border:0;border-radius:8px;color:var(--ink);padding:5px 6px;cursor:pointer;font:600 14px Nunito}
+#log li button:hover,#log li button.on{background:#241e56}
+.chip{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px;border:1px solid #ffffff66}
+.chip.none{background:repeating-linear-gradient(45deg,#ffffff40 0 2px,transparent 2px 5px)}
+.mk{font-weight:800}.mk.y{color:var(--ok)}.mk.n{color:var(--bad)}
+.empty{color:var(--mute);font-size:14px}
+details{border-top:1px solid #2e2960;padding-top:10px}
+summary{cursor:pointer;font-weight:600;font-size:17px;min-height:32px}
+.diff{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input{font:16px Nunito;min-height:44px;border-radius:10px;border:2px solid #3d3874;background:#0b0920;color:var(--ink);padding:0 10px;width:9em;text-transform:uppercase}
+.rules p,.rules li{font-size:15px;color:#d6d3ec}
+.rules ul{padding-left:1.1em;margin:6px 0}
+.mix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;font-size:14px}
+.overlay{position:fixed;inset:0;background:#05041acc;display:none;place-items:center;padding:16px;z-index:5}
+.overlay.on{display:grid}
+.card{background:#efedf9;color:#1b1838;border-radius:20px;padding:24px;max-width:420px;width:100%}
+.card h2{margin:0 0 6px;font:700 30px "Chakra Petch"}
+.card .btn{color:var(--ink)}
+.port{cursor:pointer}
+.port:hover circle.base{stroke:var(--acc);stroke-width:4}
+.flash{animation:fl .9s ease-out}
+@keyframes fl{0%{opacity:1;r:34}100%{opacity:0;r:20}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none;opacity:0}}
+[hidden]{display:none!important}
+.modes{display:flex;gap:8px;padding:4px max(4vw,16px) 0;max-width:1240px;margin:0 auto}
+.modes .btn{flex:0 0 auto;min-width:130px}
+.mp{display:grid;gap:10px}
+.mp .code{font:700 30px "Chakra Petch";letter-spacing:.06em}
+.mp ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.mp li{display:flex;justify-content:space-between;gap:8px;background:#100d2c;border-radius:10px;padding:8px 10px}
+.turn{background:#2b2366;border-radius:12px;padding:10px 12px;font-weight:700}
+.turn.me{background:var(--acc);color:#2b1209}
+.mini{width:100%;height:auto;display:block;border-radius:10px}
+@media(max-width:860px){.game{grid-template-columns:minmax(0,1fr)}#log{max-height:none}}
+@media(max-width:600px){.boardwrap{padding:6px;border-radius:16px}.top p{font-size:15px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Écho stellaire</h1>
+  <p>Des corps célestes se cachent dans ce secteur de la nébuleuse. Envoyez des signaux depuis les balises, notez où ils ressortent et de quelle couleur, puis dressez la carte du secteur.</p>
+</header>
+<nav class="modes" aria-label="Mode de jeu">
+  <button class="btn" data-view="solo" aria-pressed="true">Solo</button>
+  <button class="btn" data-view="multi" aria-pressed="false">Multijoueur</button>
+</nav>
+<main class="game">
+  <section class="boardwrap">
+    <svg id="board" role="img" aria-label="Secteur de nébuleuse avec ses balises"></svg>
+    <div class="status" id="status" aria-live="polite"></div>
+  </section>
+  <aside class="panel">
+    <div class="score" data-only="solo">
+      <div><div class="big" id="count">0</div><div class="small">questions</div></div>
+      <div><div class="big" id="tries">2</div><div class="small">tentatives</div></div>
+      <div><div class="big" id="code" style="font-size:18px;padding-top:6px;white-space:nowrap"></div><div class="small">code du secteur</div></div>
+    </div>
+    <div data-only="multi" id="mp" class="mp"></div>
+    <div data-game>
+      <h2 id="palh">Votre carte</h2>
+      <p class="small" style="margin:2px 0 8px">Choisissez un corps puis touchez une case pour le poser. Touchez un corps posé pour le reprendre.</p>
+      <div class="pal" id="pal"></div>
+    </div>
+    <div class="tools" data-game>
+      <button class="btn" id="rot">Tourner (R)</button>
+      <button class="btn" id="flip">Retourner (F)</button>
+      <button class="btn" id="clear">Tout reprendre</button>
+    </div>
+    <div class="tools" data-game>
+      <button class="btn" id="probe" aria-pressed="false">Sonder une case</button>
+      <button class="btn primary" id="check">Soumettre ma carte</button>
+    </div>
+    <div data-game id="logbox">
+      <h2>Journal de bord</h2>
+      <p class="small" style="margin:2px 0 6px">✓ ou ✗ : votre carte donne-t-elle la même réponse ?</p>
+      <ol id="log"></ol>
+    </div>
+    <details id="newd" data-only="solo">
+      <summary>Nouvelle partie</summary>
+      <div class="diff">
+        <button class="btn" data-new="B">Base, 5 corps</button>
+        <button class="btn" data-new="E">Expert, + prisme et trou noir</button>
+      </div>
+      <form class="row" id="codeform">
+        <input id="codein" aria-label="Code de secteur" placeholder="ABCD-B" maxlength="8">
+        <button class="btn" type="submit">Charger ce code</button>
+      </form>
+      <p class="small">Deux joueurs qui chargent le même code explorent le même secteur : celui qui trouve avec le moins de questions gagne.</p>
+      <button class="btn" id="give" style="width:100%;margin-top:6px">Abandonner et révéler</button>
+    </details>
+    <details class="rules">
+      <summary>Règles</summary>
+      <p>Le secteur fait 10 × 8 cases. Les balises 1 à 18 et A à R l'entourent. Touchez une balise : son signal file tout droit.</p>
+      <ul>
+        <li>Contre une face plate, le signal fait demi-tour. Contre une face en biais, il tourne d'un quart de tour.</li>
+        <li>Le signal prend la couleur de chaque corps touché, et les couleurs se mélangent. Le blanc éclaircit le mélange.</li>
+        <li>Le prisme (expert) renvoie le signal sans le colorer. Le trou noir (expert) l'absorbe : il ne ressort pas.</li>
+        <li>Vous pouvez aussi sonder une case pour savoir ce qu'elle contient. Cela compte comme une question.</li>
+        <li>Reposer une question déjà posée est gratuit.</li>
+      </ul>
+      <p>Les corps ne se touchent jamais par un côté, seulement par un coin, et aucun n'est entièrement caché aux balises. Ils peuvent être tournés ou retournés. Votre carte est juste si chaque balise donne la même réponse que le vrai secteur. Vous avez 2 tentatives : après deux erreurs, la mission échoue.</p>
+      <p><b>Multijoueur à 2 :</b> chacun cache ses 5 corps dans son propre secteur, puis on joue chacun son tour : une question (signal ou case sondée) ou une carte soumise. Le jeu répond à la place de l'adversaire. Une carte fausse fait perdre. Si le premier joueur trouve, le second a une dernière chance : s'il trouve aussi, c'est l'égalité.</p>
+      <div class="mix" id="mix"></div>
+    </details>
+  </aside>
+</main>
+<div class="overlay" id="ov"><div class="card"><h2 id="ovt"></h2><p id="ovp"></p><div class="row"><button class="btn" id="ovclose">Voir le secteur</button><button class="btn primary" data-new="again">Nouveau secteur</button></div></div></div>
+<script>
+{
+/* ===== Moteur pur (aucun DOM) : réutilisable côté serveur pour un futur mode multijoueur ===== */
+const W = 10, H = 8;
+const DIRS = [[0,-1],[1,0],[0,1],[-1,0]];
+const OPEN = {tl:[1,2], tr:[3,2], br:[0,3], bl:[0,1]};
+const ROT = {tl:'tr',tr:'br',br:'bl',bl:'tl',S:'S'}, MIR = {tl:'tr',tr:'tl',bl:'br',br:'bl',S:'S'};
+const PIECES = [
+  {id:'w', name:'Lune', col:'W', cells:[[0,0,'S'],[1,0,'S'],[0,1,'S'],[1,1,'S']]},
+  {id:'y', name:'Soleil', col:'Y', cells:[[0,0,'bl'],[0,1,'S'],[1,1,'bl']]},
+  {id:'r', name:'Nova', col:'R', cells:[[0,0,'br'],[1,0,'tl']]},
+  {id:'v', name:'Pulsar', col:'W', cells:[[1,0,'br'],[2,0,'bl'],[0,1,'br'],[1,1,'S'],[2,1,'S'],[3,1,'bl']]},
+  {id:'b', name:'Comète', col:'B', cells:[[1,0,'br'],[2,0,'bl'],[0,1,'br'],[1,1,'S'],[2,1,'S'],[3,1,'bl']]},
+  {id:'t', name:'Prisme', col:'T', cells:[[0,0,'tr'],[1,0,'tl']], expert:true},
+  {id:'k', name:'Trou noir', col:'K', cells:[[0,0,'br'],[1,0,'bl']], expert:true}
+];
+const MIXES = {'':['sans couleur','none'],W:['blanc','#f2f2f7'],R:['rouge','#e5484d'],Y:['jaune','#f5c542'],B:['bleu','#3e7bfa'],
+  RW:['rose','#f49ac1'],WY:['citron','#f2ea7a'],BW:['bleu ciel','#8cc8f2'],RY:['orange','#f28c28'],BR:['violet','#9351c7'],BY:['vert','#3aa655'],
+  BRY:['noir','#141218'],RWY:['orange clair','#f8c08a'],BRW:['violet clair','#c7a3e6'],BWY:['vert clair','#9be29b'],BRWY:['gris','#9a9aa0'],
+  X:['absorbé','#000']};
+const GLASS = {R:'#e5484d',Y:'#f5c542',B:'#3e7bfa',W:'#f2f2f7',T:'#cfe9ff',K:'#050508'};
+const PORTS = [];
+for (let x=0;x<W;x++) PORTS.push({o:[x,-1],d:2,label:String(x+1)});
+for (let y=0;y<H;y++) PORTS.push({o:[W,y],d:3,label:String(11+y)});
+for (let x=W-1;x>=0;x--) PORTS.push({o:[x,H],d:0,label:'ABCDEFGHIJ'[x]});
+for (let y=H-1;y>=0;y--) PORTS.push({o:[-1,y],d:1,label:'KLMNOPQR'[y]});
+PORTS.forEach((p,i)=>p.id=i+1);
+const portAt = new Map(PORTS.map(p=>[p.o.join(','),p.id]));
+const lab = id=>id?PORTS[id-1].label:'';
+const inside = (x,y)=>x>=0&&y>=0&&x<W&&y<H;
+const key = s=>[...s].sort().join('');
+
+function rng(seedStr){ let h=1779033703^seedStr.length; for(const ch of seedStr){h=Math.imul(h^ch.charCodeAt(0),3432918353);h=h<<13|h>>>19}
+  return ()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return (h>>>0)/4294967296}; }
+function orient(cells,rot,flip){
+  let c = cells.map(([x,y,t])=>flip?[-x,y,MIR[t]]:[x,y,t]);
+  for(let i=0;i<rot;i++) c = c.map(([x,y,t])=>[-y,x,ROT[t]]);
+  const mx=Math.min(...c.map(a=>a[0])), my=Math.min(...c.map(a=>a[1]));
+  return c.map(([x,y,t])=>[x-mx,y-my,t]);
+}
+const piecesFor = mode => PIECES.filter(p=>mode==='E'||!p.expert);
+function boardMap(pieces){
+  const m = new Map();
+  for(const pc of pieces){ const col = PIECES.find(p=>p.id===pc.id).col; for(const [x,y,t] of pc.cells) m.set(x+','+y,{t,col,id:pc.id}); }
+  return m;
+}
+function trace(map, portId){
+  const p = PORTS[portId-1]; let [cx,cy]=p.o, d=p.d; const cols=new Set(), hit=new Set(), path=[[cx,cy]];
+  const done=(exit,mix)=>({exit,mix,path,hit});
+  for(let step=0;step<1000;step++){
+    const tx=cx+DIRS[d][0], ty=cy+DIRS[d][1];
+    if(!inside(tx,ty)){ path.push([tx,ty]); return done(portAt.get(tx+','+ty), key(cols)); }
+    const c = map.get(tx+','+ty);
+    if(!c){ cx=tx; cy=ty; path.push([cx,cy]); continue; }
+    hit.add(c.id);
+    if(c.col==='K'){ path.push([tx,ty]); return done(null,'X'); }
+    if(c.col!=='T') cols.add(c.col);
+    const side=(d+2)%4;
+    if(c.t!=='S' && OPEN[c.t].includes(side)){ d = OPEN[c.t].find(s=>s!==side); cx=tx; cy=ty; path.push([cx,cy]); }
+    else {
+      path.push([(cx+tx)/2,(cy+ty)/2]); d=(d+2)%4;
+      if(!inside(cx,cy)) return done(portAt.get(cx+','+cy), key(cols));
+      path.push([cx,cy]);
+    }
+  }
+  return done(null,'X');
+}
+function generate(seed,mode){
+  const r = rng(seed+':'+mode);
+  for(let attempt=0;attempt<500;attempt++){
+    const occ = new Set(), out = []; let ok = true;
+    for(const p of piecesFor(mode)){
+      let placed=false;
+      for(let k=0;k<300&&!placed;k++){
+        const cells = orient(p.cells, Math.floor(r()*4), r()<.5);
+        const w=Math.max(...cells.map(c=>c[0]))+1, h=Math.max(...cells.map(c=>c[1]))+1;
+        const ox=Math.floor(r()*(W-w+1)), oy=Math.floor(r()*(H-h+1));
+        const abs = cells.map(([x,y,t])=>[x+ox,y+oy,t]);
+        if(abs.some(([x,y])=>[[0,0],...DIRS].some(([dx,dy])=>occ.has((x+dx)+','+(y+dy))))) continue;
+        abs.forEach(([x,y])=>occ.add(x+','+y)); out.push({id:p.id,cells:abs}); placed=true;
+      }
+      if(!placed){ok=false;break;}
+    }
+    if(!ok) continue;
+    const m=boardMap(out), seen=new Set();
+    PORTS.forEach(pt=>trace(m,pt.id).hit.forEach(i=>seen.add(i)));
+    if(out.every(pc=>seen.has(pc.id))) return out;   // aucun corps entièrement caché
+  }
+  throw new Error('génération impossible');
+}
+window.EchoEngine = {W,H,PORTS,PIECES,MIXES,generate,boardMap,trace,orient,piecesFor};
+
+/* ===== État de partie : actions sérialisables (prêtes à transiter par le réseau plus tard) ===== */
+const AL='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode=m=>Array.from({length:4},()=>AL[Math.floor(Math.random()*AL.length)]).join('')+'-'+m;
+let S, SOL, SMAP;
+function fresh(code){ return {code, mode:code.slice(-1), shots:[], hypo:{}, tries:2, status:'play', sel:null, rot:0, flip:false, focus:null, probe:false}; }
+function load(st){ S=st; SOL=generate(S.code.split('-')[0], S.mode); SMAP=boardMap(SOL); }
+const pname = id=>PIECES.find(p=>p.id===id);
+function reduce(a){
+  if(a.type==='fire'){
+    if(S.status!=='play') return;
+    const used = S.shots.findIndex(s=>!s.cell&&(s.port===a.port||s.exit===a.port));
+    if(used>=0){ S.focus=used; msg(`La balise ${lab(a.port)} est déjà dans le journal (question ${used+1}), sans frais.`); return save(),render(); }
+    const r = trace(SMAP,a.port); S.shots.push({port:a.port,exit:r.exit,mix:r.mix}); S.focus=S.shots.length-1; S.flash=[a.port,r.exit].filter(Boolean);
+    msg(r.mix==='X' ? `Le signal ${lab(a.port)} a été absorbé.` : r.exit===a.port ? `Le signal ${lab(a.port)} revient à sa balise, ${MIXES[r.mix][0]}.` : `Signal ${lab(a.port)} → ressort en ${lab(r.exit)}, ${MIXES[r.mix][0]}.`);
+  }
+  if(a.type==='ask'){
+    if(S.status!=='play') return;
+    const k=a.x+','+a.y, used=S.shots.findIndex(s=>s.cell===k);
+    if(used>=0){ S.focus=used; msg('Case déjà sondée, sans frais.'); }
+    else { const c=SMAP.get(k); S.shots.push({cell:k,col:c?c.col:null}); S.focus=S.shots.length-1; msg(c?`Il y a ${art(c.col)} en ${cellName(a.x,a.y)}.`:`Rien en ${cellName(a.x,a.y)}.`); }
+    S.probe=false;
+  }
+  if(a.type==='probe'){ S.probe=!S.probe; msg(S.probe?'Touchez la case à sonder.':''); }
+  if(a.type==='select'){ S.probe=false; if(tgt()[a.id]) delete tgt()[a.id]; S.sel = S.sel===a.id && !a.keep ? null : a.id; }
+  if(a.type==='place'){ tgt()[S.sel]={cells:a.cells}; const nx=piecesFor(S.mode).find(p=>!tgt()[p.id]); S.sel = nx?nx.id:null; S.rot=0; S.flip=false; }
+  if(a.type==='rot') S.rot=(S.rot+1)%4;
+  if(a.type==='flip') S.flip=!S.flip;
+  if(a.type==='clear'){ if(S.multi&&S.phase==='setup') S.mine={}; else S.hypo={}; }
+  if(a.type==='check'){
+    if(piecesFor(S.mode).some(p=>!S.hypo[p.id])){ msg('Placez tous les corps avant de soumettre votre carte.'); return save(),render(); }
+    const hm = hypoMap(); let diff=0;
+    for(const p of PORTS){ const a1=trace(SMAP,p.id), b1=trace(hm,p.id); if(a1.exit!==b1.exit||a1.mix!==b1.mix) diff++; }
+    if(diff===0){ S.status='won'; saveBest(); showOv('Secteur cartographié !', `Carte exacte en ${S.shots.length} question${S.shots.length>1?'s':''}. ${bestTxt()}`); }
+    else { S.tries--; if(S.tries<=0){ S.status='lost'; showOv('Mission échouée', `Deux cartes fausses : voici le vrai secteur. La dernière différait sur ${diff} balise${diff>1?'s':''}.`); }
+      else msg(`Carte fausse : ${diff} balise${diff>1?'s donnent':' donne'} une autre réponse. Plus qu'une tentative.`); }
+  }
+  if(a.type==='give'){ S.status='lost'; showOv('Secteur révélé', 'Les vrais corps sont visibles. Touchez une ligne du journal pour voir le trajet du signal.'); }
+  if(a.type==='focus') S.focus = S.focus===a.i?null:a.i;
+  save(); render();
+}
+const cellName=(x,y)=>`colonne ${x+1}, ligne ${y+1}`;
+const art=col=>({R:'un corps rouge',Y:'un corps jaune',B:'un corps bleu',W:'un corps blanc',T:'un prisme',K:'un trou noir'})[col];
+function hypoMap(){ return boardMap(Object.entries(S.hypo).map(([id,h])=>({id,cells:h.cells}))); }
+function msg(t){ S.msg=t; }
+function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v);}catch(e){return null} }
+function save(){ if(S.lobby) return; ls(S.multi?'echo2.multi':'echo2.state', JSON.stringify(S)); }
+function saveBest(){ const k='echo.best'+S.mode, b=+ls(k)||0; if(!b||S.shots.length<b) ls(k,String(S.shots.length)); }
+function bestTxt(){ const b=+ls('echo.best'+S.mode); return b?`Votre record en mode ${S.mode==='E'?'expert':'base'} : ${b}.`:''; }
+
+/* ===== Rendu ===== */
+const C=60, M=54, BW=W*C+2*M, BH=H*C+2*M;
+const svg=document.getElementById('board'); svg.setAttribute('viewBox',`0 0 ${BW} ${BH}`);
+const px=([x,y])=>[x<0?M/2:x>=W?BW-M/2:M+(x+.5)*C, y<0?M/2:y>=H?BH-M/2:M+(y+.5)*C];
+const TRI={S:'0,0 1,0 1,1 0,1',tl:'0,0 1,0 0,1',tr:'0,0 1,0 1,1',br:'1,0 1,1 0,1',bl:'0,0 1,1 0,1'};
+const poly=(x,y,t,s,ox,oy)=>TRI[t].split(' ').map(q=>{const [a,b]=q.split(',');return `${ox+(x+ +a)*s},${oy+(y+ +b)*s}`}).join(' ');
+function body(cells,col,s,ox,oy,op,extra=''){
+  const f=GLASS[col], st=col==='K'?'#a78bfa':col==='T'?'#e8f4ff':f, fo=col==='T'?Math.min(op,.25):col==='K'?Math.max(op,.8):op;
+  return cells.map(([x,y,t])=>`<polygon points="${poly(x,y,t,s,ox,oy)}" fill="${f}" fill-opacity="${fo}" stroke="${st}" stroke-width="2" stroke-linejoin="round" ${extra}/>`).join('');
+}
+const chipBg=m=>MIXES[m][1]==='none'?'':`background:${MIXES[m][1]}`;
+const txtOn=hex=>['#f2f2f7','#f5c542','#f28c28','#f49ac1','#f2ea7a','#8cc8f2','#f8c08a','#c7a3e6','#9be29b','#9a9aa0'].includes(hex)?'#1b1838':'#fff';
+let stars=''; { const r=rng('ciel'); for(let i=0;i<110;i++){ stars+=`<circle cx="${(M+r()*W*C).toFixed(1)}" cy="${(M+r()*H*C).toFixed(1)}" r="${(r()*1.4+.3).toFixed(2)}" fill="#fff" opacity="${(r()*.6+.2).toFixed(2)}"/>`; } }
+let hover=null;
+function render(){
+  const shotOf = new Map(); S.shots.forEach((s,i)=>{ if(s.port&&!s.pending){ shotOf.set(s.port,i); if(s.exit) shotOf.set(s.exit,i);} });
+  let g=`<defs><radialGradient id="neb" cx=".3" cy=".35" r=".8"><stop offset="0" stop-color="#4a2370"/><stop offset=".55" stop-color="#1f1650"/><stop offset="1" stop-color="#0d0b26"/></radialGradient><radialGradient id="neb2" cx=".78" cy=".75" r=".45"><stop offset="0" stop-color="#b0306e" stop-opacity=".45"/><stop offset="1" stop-color="#b0306e" stop-opacity="0"/></radialGradient><clipPath id="clip"><rect x="${M}" y="${M}" width="${W*C}" height="${H*C}" rx="8"/></clipPath></defs>`;
+  g+=`<g clip-path="url(#clip)"><rect x="${M}" y="${M}" width="${W*C}" height="${H*C}" fill="url(#neb)"/><rect x="${M}" y="${M}" width="${W*C}" height="${H*C}" fill="url(#neb2)"/>${stars}</g>`;
+  for(let x=0;x<=W;x++) g+=`<line x1="${M+x*C}" y1="${M}" x2="${M+x*C}" y2="${M+H*C}" stroke="#8f84d8" stroke-opacity=".22"/>`;
+  for(let y=0;y<=H;y++) g+=`<line x1="${M}" y1="${M+y*C}" x2="${M+W*C}" y2="${M+y*C}" stroke="#8f84d8" stroke-opacity=".22"/>`;
+  const reveal = S.status!=='play';
+  const setup = S.multi && S.phase==='setup';
+  if(reveal) for(const pc of revealPieces()) g+=body(pc.cells,pname(pc.id).col,C,M,M,.9,'pointer-events="none"');
+  for(const [id,h] of Object.entries(tgt())) g+=`<g class="hp" style="cursor:pointer">${body(h.cells,pname(id).col,C,M,M,setup?.9:reveal?.25:.65, reveal?'stroke-dasharray="6 5"':'')}</g>`;
+  if(setup && S.strace){ const r=trace(mineMap(),S.strace); g+=`<polyline points="${r.path.map(q=>px(q).join(',')).join(' ')}" fill="none" stroke="#ff8a65" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>`; }
+  S.shots.forEach((s,i)=>{ if(!s.cell||s.pending) return; const [x,y]=s.cell.split(',').map(Number), cx=M+(x+.5)*C, cy=M+(y+.5)*C;
+    g+=`<g pointer-events="none"><circle cx="${cx}" cy="${cy}" r="11" fill="${s.col?GLASS[s.col]:'none'}" stroke="${S.focus===i?'#ff8a65':'#e9e6f7'}" stroke-width="${S.focus===i?4:2}"/>${s.col?'':`<line x1="${cx-6}" y1="${cy+6}" x2="${cx+6}" y2="${cy-6}" stroke="#e9e6f7" stroke-width="2"/>`}</g>`; });
+  const fs=S.focus!=null?S.shots[S.focus]:null;
+  if(reveal && fs && fs.port && !fs.pending){ const r=trace(revealMap(),fs.port), c=fs.mix==='X'?'#a78bfa':MIXES[fs.mix][1]==='none'?'#e9e6f7':MIXES[fs.mix][1];
+    g+=`<polyline points="${r.path.map(q=>px(q).join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>`; }
+  g+='<g id="ghost" pointer-events="none"></g>';
+  for(const p of PORTS){
+    const [x,y]=px(p.o), i=shotOf.get(p.id), s=i!=null?S.shots[i]:null, hex=s?(s.mix==='X'?'#000':MIXES[s.mix][1]):null, fill=!s||hex==='none'?'#1a1640':hex, on=fs&&i===S.focus&&!setup;
+    g+=`<g class="port" data-port="${p.id}" role="button" aria-label="Balise ${p.label}">${on?`<circle cx="${x}" cy="${y}" r="27" fill="none" stroke="#ff8a65" stroke-width="4"/>`:''}<circle class="base" cx="${x}" cy="${y}" r="23" fill="${fill}" stroke="${s?'#ffffff':'#5d57a0'}" stroke-width="${s?3:2}" ${s&&hex==='none'?'stroke-dasharray="4 3"':''}/><text x="${x}" y="${y+8}" text-anchor="middle" font-family="Chakra Petch" font-weight="700" font-size="22" fill="${!s?'#c9c4ee':hex==='none'?'#fff':txtOn(hex)}">${p.label}</text></g>`;
+  }
+  if(S.flash){ for(const id of S.flash){ const [x,y]=px(PORTS[id-1].o); g+=`<circle class="flash" cx="${x}" cy="${y}" r="20" fill="none" stroke="#fff" stroke-width="5" pointer-events="none"/>`; } S.flash=null; }
+  svg.innerHTML=g; drawGhost();
+  document.getElementById('count').textContent=S.shots.length;
+  document.getElementById('tries').textContent=S.tries;
+  document.getElementById('code').textContent=S.code;
+  document.getElementById('status').textContent = S.multi ? (S.msg || multiStatus()) : (S.msg || (S.shots.length?'':'Touchez une balise pour envoyer un premier signal.'));
+  document.querySelectorAll('[data-only]').forEach(el=>el.hidden = el.dataset.only!==(S.multi?'multi':'solo'));
+  document.querySelectorAll('[data-game]').forEach(el=>el.hidden = !!S.lobby);
+  document.getElementById('logbox').hidden = !!S.lobby || setup;
+  document.getElementById('probe').hidden = setup;
+  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===(S.multi?'multi':'solo'))));
+  document.getElementById('palh').textContent = setup ? 'Cachez vos corps' : 'Votre carte';
+  document.getElementById('check').textContent = setup ? (S.ready?'Prêt, en attente…':'Je suis prêt') : 'Soumettre ma carte';
+  if(S.multi) renderMP();
+  const ps=piecesFor(S.mode);
+  document.getElementById('pal').innerHTML = ps.map(p=>{
+    const c=p.id===S.sel?orient(p.cells,S.rot,S.flip):p.cells, w=Math.max(...c.map(a=>a[0]))+1, h=Math.max(...c.map(a=>a[1]))+1, s=Math.min(52/w,40/h);
+    return `<button data-pick="${p.id}" aria-pressed="${p.id===S.sel}" class="${tgt()[p.id]?'placed':''}"><svg viewBox="0 0 56 44">${body(c,p.col,s,(56-w*s)/2,(44-h*s)/2,.85)}</svg>${p.name}${tgt()[p.id]?' · posé':''}</button>`;
+  }).join('');
+  const hm = hypoMap();
+  document.getElementById('log').innerHTML = S.shots.length ? S.shots.map((s,i)=>{
+    let what, ans, same;
+    if(s.sub){ return `<li><button data-focus="${i}"><span class="num">${i+1}</span><span>Carte soumise</span><span>${s.ok==null?'vérification…':s.ok?'juste':'fausse'}</span><span class="mk ${s.ok?'y':'n'}">${s.ok==null?'…':s.ok?'✓':'✗'}</span></button></li>`; }
+    if(s.give){ return `<li><button data-focus="${i}"><span class="num">${i+1}</span><span>Abandon</span><span></span><span></span></button></li>`; }
+    if(s.pending){ return `<li><button data-focus="${i}"><span class="num">${i+1}</span><span>${s.cell?'case '+s.cell.split(',').map(n=>+n+1).join('-'):lab(s.port)+' → ?'}</span><span>en attente…</span><span class="mk">…</span></button></li>`; }
+    if(s.cell){ const [x,y]=s.cell.split(',').map(Number), hc=hm.get(s.cell); what=`case ${x+1}-${y+1}`; ans=s.col?`<i class="chip" style="background:${GLASS[s.col]}"></i>${art(s.col).replace(/^un /,'')}`:'rien'; same=(hc?hc.col:null)===s.col; }
+    else { const h=trace(hm,s.port); same=h.exit===s.exit&&h.mix===s.mix; what=`${lab(s.port)} → ${s.mix==='X'?'—':s.exit===s.port?'retour':lab(s.exit)}`;
+      ans=`<i class="chip ${MIXES[s.mix][1]==='none'?'none':''}" style="${chipBg(s.mix)}"></i>${MIXES[s.mix][0]}`; }
+    return `<li><button data-focus="${i}" class="${S.focus===i?'on':''}"><span class="num">${i+1}</span><span>${what}</span><span>${ans}</span><span class="mk ${same?'y':'n'}">${same?'✓':'✗'}</span></button></li>`;
+  }).join('') : '<li class="empty">Aucune question pour l\'instant.</li>';
+  const play=canEdit();
+  ['rot','flip','clear','check','probe','give'].forEach(id=>document.getElementById(id).disabled=!play);
+  if(S.multi&&S.phase==='play'){ const ti=turnInfo(); ['check','probe'].forEach(id=>document.getElementById(id).disabled=!play||!ti.t); if(ti.last) document.getElementById('probe').disabled=true; }
+  document.getElementById('probe').setAttribute('aria-pressed',String(!!S.probe));
+}
+function ghostCells(){
+  if(!hover||!S.sel||S.probe||!canEdit()) return null;
+  return orient(pname(S.sel).cells,S.rot,S.flip).map(([x,y,t])=>[x+hover[0],y+hover[1],t]);
+}
+function valid(cells){
+  const occ=new Set(); for(const [id,h] of Object.entries(tgt())) if(id!==S.sel) h.cells.forEach(([x,y])=>occ.add(x+','+y));
+  return cells.every(([x,y])=>inside(x,y)&&!occ.has(x+','+y));
+}
+function drawGhost(){
+  const gh=document.getElementById('ghost'); if(!gh) return;
+  if(S.probe&&hover&&canEdit()){ gh.innerHTML=`<rect x="${M+hover[0]*C+3}" y="${M+hover[1]*C+3}" width="${C-6}" height="${C-6}" rx="6" fill="none" stroke="#ff8a65" stroke-width="3" stroke-dasharray="6 4"/>`; return; }
+  const c=ghostCells(); if(!c){gh.innerHTML='';return;}
+  gh.innerHTML = valid(c) ? body(c,pname(S.sel).col,C,M,M,.4,'stroke-dasharray="5 4"') : c.filter(([x,y])=>inside(x,y)).map(([x,y,t])=>`<polygon points="${poly(x,y,t,C,M,M)}" fill="#ff5a6a" fill-opacity=".45"/>`).join('');
+}
+
+/* ===== Entrées ===== */
+const cellFrom=e=>{ const r=svg.getBoundingClientRect(),k=BW/r.width,x=Math.floor(((e.clientX-r.left)*k-M)/C),y=Math.floor(((e.clientY-r.top)*k-M)/C); return inside(x,y)?[x,y]:null; };
+svg.addEventListener('pointermove',e=>{ const c=cellFrom(e); if(String(c)!==String(hover)){hover=c; drawGhost();} });
+svg.addEventListener('pointerleave',()=>{hover=null;drawGhost();});
+svg.addEventListener('click',e=>{
+  if(S.lobby) return;
+  const port=e.target.closest('.port'); if(port){ S.msg=''; act({type:'fire',port:+port.dataset.port}); return; }
+  if(!canEdit()) return;
+  const c=cellFrom(e); if(!c) return;
+  if(S.probe){ act({type:'ask',x:c[0],y:c[1]}); return; }
+  const hit=Object.entries(tgt()).find(([,h])=>h.cells.some(([x,y])=>x===c[0]&&y===c[1]));
+  if(hit && !S.sel){ act({type:'select',id:hit[0],keep:true}); return; }
+  if(!S.sel){ msg('Choisissez d\'abord un corps dans la console.'); render(); return; }
+  hover=c; const cells=ghostCells();
+  if(cells && valid(cells)){ S.msg=''; act({type:'place',cells:cells.map(a=>a.slice())}); }
+  else { msg('Le corps sort du secteur ou chevauche un autre corps.'); render(); }
+});
+document.getElementById('pal').addEventListener('click',e=>{ const b=e.target.closest('[data-pick]'); if(b&&canEdit()) act({type:'select',id:b.dataset.pick}); });
+document.getElementById('log').addEventListener('click',e=>{ const b=e.target.closest('[data-focus]'); if(b) act({type:'focus',i:+b.dataset.focus}); });
+['rot','flip','clear','check','give','probe'].forEach(id=>document.getElementById(id).onclick=()=>act({type:id}));
+document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT')return; if(S.lobby)return; if(e.key==='r'||e.key==='R')act({type:'rot'}); if(e.key==='f'||e.key==='F')act({type:'flip'}); if(e.key==='Escape'){S.sel=null;S.probe=false;render();} });
+function start(code){ load(fresh(code)); SOLO=S; S.sel=piecesFor(S.mode)[0].id; S.msg=''; hideOv(); save(); render(); }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-new]'); if(!b) return; if(S.multi){ leaveRoom(); return; } start(newCode(b.dataset.new==='again'?S.mode:b.dataset.new)); document.getElementById('newd').open=false; });
+document.getElementById('codeform').addEventListener('submit',e=>{ e.preventDefault(); const v=document.getElementById('codein').value.trim().toUpperCase(); if(/^[A-Z0-9]{4}-[BE]$/.test(v)) start(v); else { msg('Code attendu sous la forme ABCD-B (base) ou ABCD-E (expert).'); render(); } });
+const ov=document.getElementById('ov');
+function showOv(t,p){ document.getElementById('ovt').textContent=t; document.getElementById('ovp').textContent=p; ov.classList.add('on'); }
+function hideOv(){ ov.classList.remove('on'); }
+document.getElementById('ovclose').onclick=hideOv;
+document.getElementById('mix').innerHTML=Object.entries(MIXES).map(([k,[n,c]])=>`<span><i class="chip ${c==='none'?'none':''}" style="${c==='none'?'':'background:'+c}"></i>${k&&k!=='X'?k.split('').map(l=>({R:'R',Y:'J',B:'B',W:'Bl'})[l]).join('+')+' : ':''}${n}</span>`).join('');
+
+
+/* ===== Multijoueur à 2 : chacun cache ses corps ; l'état de chaque joueur passe par sa « présence » dans un salon nommé.
+   Chaque appareil répond lui-même aux questions posées sur SON secteur : les corps cachés ne sont partagés qu'à la fin. ===== */
+let ROOMNS, ROOM=null, MULTI=null, SOLO=null, OPP=null, lastPres='';
+const LOBBY={multi:true, lobby:true, phase:'setup', ready:true, mine:{}, hypo:{}, qs:[], shots:[], status:'play', mode:'B', code:'', msg:''};
+const BASE=piecesFor('B');
+const SOLID={S:[0,1,2,3],tl:[0,3],tr:[0,1],br:[1,2],bl:[2,3]};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const rid=()=>Array.from({length:8},()=>AL[Math.floor(Math.random()*AL.length)]).join('');
+function freshM(code,nick){ return {multi:true, room:code, code, pid:rid(), nick, phase:'setup', ready:false, mine:{}, qs:[], hypo:{}, shots:[], sel:'w', rot:0, flip:false, probe:false, focus:null, status:'play', mode:'B', msg:'', tries:0}; }
+function tgt(){ return S.multi && S.phase==='setup' ? S.mine : S.hypo; }
+function canEdit(){ if(S.lobby||S.status!=='play') return false; if(!S.multi) return true; return S.phase==='setup' ? !S.ready : S.phase==='play'; }
+function mineMap(){ return boardMap(Object.entries(S.mine).map(([id,h])=>({id,cells:h.cells}))); }
+function revealPieces(){ if(!S.multi) return SOL; const r=OPP&&OPP.presence.reveal; return Array.isArray(r)?r.filter(okPiece):[]; }
+function revealMap(){ return S.multi ? boardMap(revealPieces()) : SMAP; }
+function withM(fn){ const k=S; S=MULTI; try{ return fn(); } finally { S=k; } }
+const arr=v=>Array.isArray(v)?v.slice(0,120):[];
+const T5=new Set(Object.keys(SOLID));
+const okCells=c=>Array.isArray(c)&&c.length>0&&c.length<=8&&c.every(a=>Array.isArray(a)&&Number.isInteger(a[0])&&Number.isInteger(a[1])&&inside(a[0],a[1])&&T5.has(a[2]));
+const okPiece=p=>!!p&&BASE.some(b=>b.id===p.id)&&okCells(p.cells);
+function okQ(q){ if(!q||typeof q!=='object') return false;
+  if(q.k==='p') return Number.isInteger(q.p)&&q.p>=1&&q.p<=PORTS.length;
+  if(q.k==='c') return Number.isInteger(q.x)&&Number.isInteger(q.y)&&inside(q.x,q.y);
+  if(q.k==='s') return Array.isArray(q.h)&&q.h.length===BASE.length&&q.h.every(okPiece);
+  return q.k==='g'; }
+const oppQs=()=>OPP?arr(OPP.presence.qs).map(q=>okQ(q)?q:{k:'g'}):[];
+const oppName=()=>OPP&&typeof OPP.presence.nick==='string'&&OPP.presence.nick.trim()?OPP.presence.nick.trim().slice(0,20):'Adversaire';
+function answer(q,m){
+  if(q.k==='p'){ const r=trace(m,q.p); return {e:r.exit||0,m:r.mix}; }
+  if(q.k==='c'){ const c=m.get(q.x+','+q.y); return {c:c?c.col:''}; }
+  if(q.k==='s'){ const hm=boardMap(q.h); let d=0; for(const p of PORTS){ const a=trace(m,p.id), b=trace(hm,p.id); if(a.exit!==b.exit||a.mix!==b.mix) d++; } return {ok:d===0,d}; }
+  return {};
+}
+function myAnswers(){ if(!S.ready) return []; const m=mineMap(); return oppQs().map(q=>answer(q,m)); }
+function outcome(){
+  if(!OPP||!S.ready||!OPP.presence.ready) return null;
+  const me={q:S.qs,a:arr(OPP.presence.ans),who:'me'}, op={q:oppQs(),a:myAnswers(),who:'opp'};
+  const [f,s2] = S.pid<OPP.presence.pid ? [me,op] : [op,me];
+  let fOK=false;
+  for(let i=0;i<Math.max(f.q.length,s2.q.length);i++){
+    for(const [x,isF] of [[f,true],[s2,false]]){
+      const q=x.q[i]; if(!q) return null; const a=x.a[i], other=x.who==='me'?'opp':'me';
+      if(q.k==='g') return {w:(!isF&&fOK)?f.who:other, why:'abandon', by:x.who};
+      if(q.k==='s'){
+        if(!a||typeof a.ok!=='boolean') return null;
+        if(isF){ if(a.ok) fOK=true; else return {w:other, why:'faux', by:x.who}; }
+        else return a.ok ? {w:fOK?'draw':x.who, why:'juste', by:x.who} : {w:other, why:'faux', by:x.who};
+      } else if(!isF&&fOK) return {w:f.who, why:'fin', by:x.who};
+    }
+  }
+  return null;
+}
+function turnInfo(){
+  if(!OPP) return {t:false,why:'wait'};
+  if(!S.ready||!OPP.presence.ready) return {t:false,why:'ready'};
+  const oc=outcome(); if(oc) return {t:false,why:'over',oc};
+  const mine=S.qs.length, oq=oppQs(), first=S.pid<OPP.presence.pid, lastQ=S.qs[mine-1];
+  if(lastQ&&lastQ.k!=='g'&&!arr(OPP.presence.ans)[mine-1]) return {t:false,why:'answer'};
+  const t = first ? mine<=oq.length : mine<oq.length;
+  const lq=oq[oq.length-1], last = !first && t && !!lq && lq.k==='s' && (myAnswers()[oq.length-1]||{}).ok===true;
+  return {t, why:t?'me':'them', last, first};
+}
+function multiStatus(){
+  if(S.lobby) return ROOMNS===null ? '' : (S.msg||'Créez une partie ou rejoignez celle d\'un ami avec son code.');
+  if(S.phase==='setup') return S.ready ? (OPP?`En attente que ${oppName()} soit prêt.`:'En attente d\'un adversaire.') : 'Cachez vos 5 corps (sans contact par un côté), puis touchez « Je suis prêt ». Touchez une balise pour tester un signal.';
+  const ti=turnInfo();
+  if(ti.why==='over') return resultText(ti.oc)[0];
+  if(!OPP) return 'Adversaire déconnecté : la partie reprendra à son retour.';
+  if(ti.why==='answer') return 'En attente de la réponse…';
+  if(!ti.t) return `Au tour de ${oppName()}.`;
+  return ti.last ? `${oppName()} a trouvé ! Dernière chance : soumettez votre carte.` : 'À vous : envoyez un signal, sondez une case ou soumettez votre carte.';
+}
+function resultText(oc){
+  const n=oppName();
+  if(oc.w==='draw') return ['Égalité !','Vous avez tous les deux trouvé. Les corps adverses sont maintenant visibles.'];
+  const win=oc.w==='me', why = oc.why==='abandon' ? (oc.by==='me'?'Vous avez abandonné.':`${n} a abandonné.`)
+    : oc.why==='faux' ? (oc.by==='me'?'Votre carte était fausse.':`La carte de ${n} était fausse.`)
+    : oc.why==='fin' ? 'La dernière chance n\'a pas été tentée.' : (oc.by==='me'?'Votre carte est juste.':`${n} a trouvé votre secteur.`);
+  return [win?'Victoire !':'Défaite', why+' Les corps adverses sont maintenant visibles.'];
+}
+function buildShots(){
+  const ans=arr(OPP?OPP.presence.ans:[]);
+  S.shots=S.qs.map((q,i)=>{ const a=ans[i];
+    if(q.k==='p') return a&&Number.isInteger(a.e)&&typeof a.m==='string'&&MIXES[a.m]?{port:q.p,exit:a.e||null,mix:a.m}:{port:q.p,pending:true};
+    if(q.k==='c') return a&&typeof a.c==='string'?{cell:q.x+','+q.y,col:['R','Y','B','W'].includes(a.c)?a.c:null}:{cell:q.x+','+q.y,pending:true};
+    if(q.k==='s') return {sub:true, ok:a&&typeof a.ok==='boolean'?a.ok:null};
+    return {give:true};
+  });
+}
+function push(){
+  if(!ROOM||!S||!S.multi||S.lobby) return;
+  const p={g:'echo', pid:S.pid, nick:String(S.nick||'').slice(0,20), ready:!!S.ready, qs:S.qs, ans:myAnswers()};
+  if(S.status==='over') p.reveal=Object.entries(S.mine).map(([id,h])=>({id,cells:h.cells}));
+  const j=JSON.stringify(p); if(j!==lastPres){ lastPres=j; ROOM.presence(p).catch(()=>{}); }
+}
+function sync(){
+  if(!MULTI) return;
+  withM(()=>{
+    const ps=(ROOM?ROOM.peers():[]).filter(p=>!p.sameTab&&p.presence&&p.presence.g==='echo'&&typeof p.presence.pid==='string'&&p.presence.pid!==S.pid);
+    ps.sort((a,b)=>a.presence.pid<b.presence.pid?-1:1); OPP=ps[0]||null;
+    if(S.ready&&OPP&&OPP.presence.ready&&S.phase==='setup'){ S.phase='play'; S.sel='w'; S.msg=''; }
+    buildShots();
+    const oc=outcome();
+    if(oc&&S.status==='play'){ S.status='over'; S.msg=''; const [t,p]=resultText(oc); setTimeout(()=>{ if(S===MULTI) showOv(t,p); },0); }
+    const sh=S.shots[S.shots.length-1];
+    if(sh&&!sh.pending&&S.waiting){ S.waiting=false; S.msg=''; S.flash=sh.port?[sh.port,sh.exit].filter(Boolean):null; }
+    push(); save();
+  });
+  if(S===MULTI) render();
+}
+async function joinRoom(code){
+  if(!ROOMNS) return;
+  try{ ROOM=await ROOMNS.join('echo-'+code.toLowerCase()); }
+  catch(e){ ROOM=null; withM(()=>S.msg='Impossible de rejoindre ce salon pour l\'instant.'); if(S===MULTI) render(); return; }
+  lastPres=''; ROOM.onPeers(()=>sync(), ()=>{}); sync();
+}
+function leaveRoom(){ if(ROOM){ ROOM.leave().catch(()=>{}); } ROOM=null; MULTI=null; OPP=null; lastPres=''; ls('echo2.multi',''); hideOv(); S=LOBBY; LOBBY.msg=''; render(); }
+function setupErr(){
+  if(BASE.some(p=>!S.mine[p.id])) return 'Placez vos 5 corps avant d\'être prêt.';
+  const m=mineMap();
+  for(const [k,c] of m){ const [x,y]=k.split(',').map(Number);
+    for(const d of SOLID[c.t]){ const o=m.get((x+DIRS[d][0])+','+(y+DIRS[d][1])); if(o&&o.id!==c.id&&SOLID[o.t].includes((d+2)%4)) return 'Deux corps se touchent par un côté : ils ne peuvent se toucher que par un coin.'; } }
+  const seen=new Set(); PORTS.forEach(p=>trace(m,p.id).hit.forEach(i=>seen.add(i)));
+  const hid=BASE.find(p=>!seen.has(p.id)); return hid ? `${hid.name} est entièrement caché aux balises : déplacez-le.` : '';
+}
+function reduceM(a){
+  const ti=turnInfo();
+  if(a.type==='fire'||a.type==='ask'){
+    if(S.phase==='setup'){ if(a.type==='fire'){ S.strace=S.strace===a.port?null:a.port; S.msg=''; } return render(); }
+    if(S.status!=='play') return;
+    const used = a.type==='fire' ? S.shots.findIndex(s=>s.port&&!s.pending&&(s.port===a.port||s.exit===a.port)) : S.shots.findIndex(s=>s.cell===a.x+','+a.y);
+    if(used>=0){ S.focus=used; S.probe=false; S.msg='Déjà demandé : c\'est dans le journal, sans frais.'; return render(); }
+    if(!ti.t){ S.msg=multiStatus(); return render(); }
+    if(ti.last){ S.msg='Dernière chance : vous ne pouvez plus que soumettre votre carte.'; return render(); }
+    S.qs.push(a.type==='fire'?{k:'p',p:a.port}:{k:'c',x:a.x,y:a.y}); S.probe=false; S.waiting=true; S.focus=S.qs.length-1;
+    S.msg = a.type==='fire' ? `Signal ${lab(a.port)} envoyé, en attente de la réponse…` : 'Sonde envoyée, en attente de la réponse…';
+  } else if(a.type==='check'){
+    if(S.phase==='setup'){ const err=setupErr(); if(err){ S.msg=err; return render(); } S.ready=true; S.sel=null; S.strace=null; S.msg=''; }
+    else { if(!ti.t){ S.msg=multiStatus(); return render(); }
+      if(BASE.some(p=>!S.hypo[p.id])){ S.msg='Placez tous les corps sur votre carte avant de la soumettre.'; return render(); }
+      S.qs.push({k:'s',h:Object.entries(S.hypo).map(([id,h])=>({id,cells:h.cells}))}); S.msg='Carte soumise, vérification…'; }
+  } else if(a.type==='give'){ if(S.phase==='play'&&S.status==='play') S.qs.push({k:'g'}); else return leaveRoom(); }
+  else if(a.type==='random'){ S.mine={}; generate(rid(),'B').forEach(p=>S.mine[p.id]={cells:p.cells}); S.sel=null; S.msg=''; }
+  else return reduce(a);
+  save(); push(); sync();
+}
+function act(a){ return S.multi ? (S.lobby ? null : reduceM(a)) : reduce(a); }
+function renderMP(){
+  const mp=document.getElementById('mp');
+  if(ROOMNS===undefined){ mp.innerHTML='<p class="small">Connexion au salon…</p>'; return; }
+  if(ROOMNS===null){ mp.innerHTML = window.ECHO_CONFIG ? '<h2>Multijoueur non configuré</h2><p class="small">Renseignez l\'adresse et la clé Supabase dans config.js (voir le README). Le mode solo reste disponible.</p>' : '<h2>Multijoueur indisponible ici</h2><p class="small">Le jeu à deux passe par claude.ai : ouvrez la page en étant connecté. Votre ami doit avoir été invité sur cette page (menu Partager). Le mode solo reste disponible.</p>'; return; }
+  if(S.lobby){
+    mp.innerHTML=`<h2>Jouer à deux</h2>
+      <label class="small" for="nick">Votre pseudo</label>
+      <input id="nick" maxlength="20" style="width:100%;text-transform:none" value="${esc(ls('echo.nick')||'')}" placeholder="Pseudo">
+      <button class="btn primary" data-act="create">Créer une partie</button>
+      <form class="row" id="joinform"><input id="joinin" aria-label="Code de la partie" placeholder="CODE" maxlength="4"><button class="btn" type="submit">Rejoindre</button></form>
+      <p class="small">Créez une partie et donnez le code à votre ami, ou entrez le sien.</p>`;
+    return;
+  }
+  const ti=turnInfo(), oq=oppQs(), lastO=oq[oq.length-1];
+  const lastTxt = !lastO ? '' : lastO.k==='p' ? `balise ${lab(lastO.p)}` : lastO.k==='c' ? `case ${lastO.x+1}-${lastO.y+1}` : lastO.k==='s' ? 'carte soumise' : 'abandon';
+  let mini='';
+  if(S.phase==='play'){
+    mini=`<svg class="mini" viewBox="0 0 ${W*C} ${H*C}" aria-label="Mon secteur caché"><rect width="${W*C}" height="${H*C}" fill="#1f1650"/>`;
+    for(const [id,h] of Object.entries(S.mine)) mini+=body(h.cells,pname(id).col,C,0,0,.9);
+    oq.forEach(q=>{ if(q.k==='c') mini+=`<circle cx="${(q.x+.5)*C}" cy="${(q.y+.5)*C}" r="12" fill="none" stroke="#ff8a65" stroke-width="5"/>`; });
+    mini+='</svg>';
+  }
+  mp.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center"><div><div class="small">Code de la partie</div><div class="code">${esc(S.room)}</div></div><button class="btn" data-act="leave" style="flex:0 0 auto">Quitter</button></div>
+    <ul><li><span>${esc(S.nick||'Vous')} (vous)</span><span>${S.ready?'prêt':'se prépare'} · ${S.qs.length} q.</span></li>
+    <li><span>${OPP?esc(oppName()):'En attente d\'un adversaire…'}</span><span>${OPP?(OPP.presence.ready?'prêt':'se prépare')+' · '+oq.length+' q.':''}</span></li></ul>
+    <div class="turn ${ti.t?'me':''}">${esc(multiStatus())}</div>
+    ${S.phase==='setup'&&!S.ready?'<button class="btn" data-act="random">Placement aléatoire</button>':''}
+    ${S.phase==='play'?`<div><h2>Mon secteur</h2><p class="small" style="margin:2px 0 6px">Ce que ${esc(oppName())} cherche.${lastTxt?' Sa dernière question : '+lastTxt+'.':''}</p>${mini}</div>`:''}
+    ${S.phase==='play'&&S.status==='play'?'<button class="btn" data-act="give">Abandonner</button>':''}`;
+}
+document.getElementById('mp').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]'); if(!b) return; const k=b.dataset.act;
+  if(k==='create'){ const nick=(document.getElementById('nick').value||'').trim().slice(0,20); ls('echo.nick',nick); const code=Array.from({length:4},()=>AL[Math.floor(Math.random()*AL.length)]).join(''); MULTI=freshM(code,nick); S=MULTI; save(); render(); joinRoom(code); }
+  if(k==='leave') leaveRoom();
+  if(k==='random') act({type:'random'});
+  if(k==='give') act({type:'give'});
+});
+document.getElementById('mp').addEventListener('submit',e=>{
+  if(e.target.id!=='joinform') return; e.preventDefault();
+  const code=(document.getElementById('joinin').value||'').trim().toUpperCase(), nick=(document.getElementById('nick').value||'').trim().slice(0,20);
+  if(!/^[A-Z0-9]{4}$/.test(code)){ LOBBY.msg='Le code fait 4 caractères.'; render(); return; }
+  ls('echo.nick',nick); MULTI=freshM(code,nick); S=MULTI; save(); render(); joinRoom(code);
+});
+document.querySelector('.modes').addEventListener('click',e=>{
+  const b=e.target.closest('[data-view]'); if(!b) return; hideOv();
+  S = b.dataset.view==='solo' ? SOLO : (MULTI||LOBBY); render();
+});
+/* Supabase Realtime (hébergement indépendant) : même interface que le salon claude.ai — join(nom) → presence / peers / onPeers / leave */
+function supabaseRooms(cfg){
+  const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey), me=rid()+rid();
+  return { join: name=>new Promise((res,rej)=>{
+    const ch=sb.channel(name,{config:{presence:{key:me}}}); let cur=[], subs=[], mine={}, done=false;
+    const rebuild=()=>{ const st=ch.presenceState(); cur=Object.entries(st).map(([k,a])=>{ const last=a[a.length-1]||{}; return {peer:k,sameTab:k===me,isMe:k===me,kind:'viewer',guest:false,by:null,presence:(last.p&&typeof last.p==='object')?last.p:{},updatedAt:Date.now()}; }); subs.forEach(f=>f({peers:cur})); };
+    ch.on('presence',{event:'sync'},rebuild);
+    ch.subscribe(st=>{
+      if(st==='SUBSCRIBED'){ if(done){ ch.track({p:mine}).catch(()=>{}); return; } done=true;
+        res({ name, peers:()=>cur, connected:()=>true,
+          presence:async p=>{ mine={...mine,...p}; await ch.track({p:mine}); },
+          onPeers:f=>{ subs.push(f); return ()=>{ subs=subs.filter(x=>x!==f); }; },
+          leave:async()=>{ await sb.removeChannel(ch); } }); }
+      else if((st==='CHANNEL_ERROR'||st==='TIMED_OUT')&&!done){ done=true; rej(new Error(st)); }
+    });
+  }) };
+}
+async function initRoom(){
+  const cfg=window.ECHO_CONFIG;
+  if(cfg&&cfg.supabaseUrl&&cfg.supabaseKey&&window.supabase){ try{ ROOMNS=supabaseRooms(cfg); }catch(e){ ROOMNS=null; } }
+  else try{ ROOMNS = window.claude && window.claude.use ? await window.claude.use('room') : null; }catch(e){ ROOMNS=null; }
+  if(MULTI&&ROOMNS) joinRoom(MULTI.room);
+  if(S&&S.multi) render();
+}
+
+/* ===== Démarrage : reprise de la partie en cours si possible ===== */
+function boot(data){
+  let st=data&&data.code&&!data.multi?data:null;
+  if(!st){ try{ st=JSON.parse(ls('echo2.state')||'null'); }catch(e){ st=null; } }
+  if(st&&st.code&&/-[BE]$/.test(st.code)){ load(st); S.flash=null; render(); }
+  else {
+    load(fresh(newCode('B')));
+    [3,14,22,31,7].forEach(p=>{ if(!S.shots.some(s=>s.port===p||s.exit===p)){ const r=trace(SMAP,p); S.shots.push({port:p,exit:r.exit,mix:r.mix}); } });
+    S.sel='w'; S.msg='Quelques signaux sont déjà partis : à vous de jouer.'; save(); render();
+  }
+  SOLO=S;
+  try{ const m=JSON.parse(ls('echo2.multi')||'null'); if(m&&m.multi&&typeof m.room==='string'&&/^[A-Z0-9]{4}$/.test(m.room)){ MULTI=m; } }catch(e){}
+  initRoom();
+}
+window.claude?.hot?.snapshot?.(()=>SOLO||S);
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
