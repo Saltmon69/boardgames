@@ -237,7 +237,11 @@ function trace(map, portId){
     const side=(d+2)%4;
     if(c.t!=='S' && OPEN[c.t].includes(side)){ d = OPEN[c.t].find(s=>s!==side); cx=tx; cy=ty; path.push([cx,cy]); }
     else {
-      path.push([(cx+tx)/2,(cy+ty)/2]); d=(d+2)%4;
+      path.push([(cx+tx)/2,(cy+ty)/2]);
+      // Le laser repart dans la case d'où il vient. Si c'est la moitié vide d'une case en diagonale,
+      // il retouche la diagonale et ressort par l'autre côté ouvert (sinon il traverserait la diagonale).
+      const here = map.get(cx+','+cy);
+      d = here && here.t!=='S' && OPEN[here.t].includes(d) ? OPEN[here.t].find(s=>s!==d) : (d+2)%4;
       if(!inside(cx,cy)) return done(portAt.get(cx+','+cy), key(cols));
       path.push([cx,cy]);
     }
