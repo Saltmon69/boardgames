@@ -3,5 +3,5 @@
 // La clé anon est faite pour être publique : elle peut être commitée sans risque.
 window.ECHO_CONFIG = {
   supabaseUrl: "",
-  supabaseKey: ""
+  supabaseKey: "sb_publishable_KckOLI5PpxsYs6uZlh_ouQ_6hsxbJlK"
 };
