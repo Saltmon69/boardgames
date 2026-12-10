@@ -6,6 +6,7 @@ Des jeux de société à jouer dans le navigateur, seul ou entre amis. La page d
 | --- | --- | --- |
 | Écho stellaire | [`echo-stellaire/`](echo-stellaire/) | solo, multijoueur à 2 |
 | Expédition | [`expedition/`](expedition/) | solo contre des bots, 2 à 6 joueurs en ligne |
+| Néocité | [`neocite/`](neocite/) | solo contre des bots, 2 à 6 joueurs en ligne |
 
 ## Organisation
 

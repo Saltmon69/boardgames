@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Néocité · Tablée</title>
+<meta name="description" content="Néocité : achetez les secteurs d'une mégapole sous les néons, équipez-les d'antennes et de tours, encaissez les loyers. Seul contre des bots ou entre amis.">
+<script src="../shared/config.js"></script>
+<script src="../shared/vendor/supabase.js"></script>
+<script src="engine.js"></script>
+<script src="sound.js"></script>
+<script src="fx.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Néocité : une mégapole la nuit, pluie et enseignes au néon.
+   COULEURS nuit #0b0614, béton #140c24, câble #2e1f4a, magenta #ff3df2, cyan #3df2ff, jaune #ffe03d
+   TYPE Orbitron (titres, chiffres) + Chakra Petch (texte) */
+:root{color-scheme:dark;--bg:#0b0614;--panel:#140c24;--panel2:#1b1130;--line:#2e1f4a;--ink:#f2eaff;--mute:#a497c2;--acc:#ff3df2;--cy:#3df2ff;--gold:#ffe03d;--ok:#7dff9a;--bad:#ff6b6b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:
+  radial-gradient(900px 500px at 15% -120px,#3a0f4a 0,transparent 70%),
+  radial-gradient(800px 500px at 100% 0,#0d2a4a 0,transparent 70%),
+  repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 4px),var(--bg);
+  color:var(--ink);font:16px/1.45 'Chakra Petch',system-ui,sans-serif;min-height:100vh}
+h1,h2,h3{font-family:Orbitron,'Chakra Petch',sans-serif;margin:0;line-height:1.1;letter-spacing:.02em}
+a{color:var(--cy)}
+.wrap{max-width:1280px;margin:0 auto;padding:0 max(2.5vw,10px) 40px}
+header.top{display:flex;align-items:center;gap:14px;padding:14px 0 10px;flex-wrap:wrap}
+header.top .back{color:var(--mute);text-decoration:none;font-weight:700;font-size:15px}
+header.top .back:hover{color:var(--cy)}
+header.top h1{font-size:clamp(22px,3vw,30px);font-weight:900;display:flex;align-items:center;gap:10px}
+.neon{color:#fff;text-shadow:0 0 6px var(--acc),0 0 18px var(--acc),0 0 36px #ff3df288}
+.neon.cy{text-shadow:0 0 6px var(--cy),0 0 18px var(--cy),0 0 36px #3df2ff88}
+header.top .sp{flex:1}
+.btn{font:inherit;font-weight:700;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:8px;padding:9px 14px;cursor:pointer;transition:border-color .12s,box-shadow .12s,transform .08s}
+.btn:hover:not(:disabled){border-color:var(--cy);box-shadow:0 0 10px #3df2ff55}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn.primary{background:linear-gradient(135deg,#ff3df2,#a23dff);border-color:#ff7bf6;color:#fff;box-shadow:0 0 14px #ff3df266;text-shadow:0 1px 0 #0006}
+.btn.cyan{background:linear-gradient(135deg,#3df2ff,#3d8bff);border-color:#9ff8ff;color:#06101e;box-shadow:0 0 14px #3df2ff55}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+.btn.small{padding:5px 10px;font-size:14px}
+.btn.tiny{padding:2px 8px;font-size:13px;border-radius:6px}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:focus-visible,.cell:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:10px 0 4px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+.small{font-size:14px;color:var(--mute)}
+.msg{font-size:14px;margin:10px 0 0}.msg.err{color:var(--bad)}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.hidden{display:none!important}
+.num{font-family:Orbitron,sans-serif;font-variant-numeric:tabular-nums}
+
+/* ----- Menu ----- */
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;margin:10px 0 24px}
+.hero p{color:var(--mute);max-width:56ch}
+.hero .sky{display:flex;justify-content:center}
+@media (max-width:760px){.hero{grid-template-columns:1fr}.hero .sky{order:-1}}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.modes h2{font-size:20px;margin-bottom:4px}
+.row{display:flex;gap:8px;align-items:center}
+.row > *{flex:1}
+.full{width:100%;margin-top:12px}
+
+/* ----- Plateau ----- */
+.layout{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.boardwrap{flex:1 1 560px;max-width:min(100%,calc(100vh - 90px),820px);container-type:inline-size}
+@media (max-width:700px){.boardwrap{max-width:100%}}
+.side{flex:1 1 300px;display:flex;flex-direction:column;gap:12px;max-width:100%}
+.board{position:relative;aspect-ratio:1;display:grid;grid-template-columns:1.35fr repeat(7,1fr) 1.35fr;grid-template-rows:1.35fr repeat(7,1fr) 1.35fr;gap:2px;
+  background:#05020c;border:2px solid var(--line);border-radius:12px;padding:2px;box-shadow:0 0 0 1px #000,0 0 40px #ff3df222,0 0 80px #3df2ff11}
+.cell{position:relative;background:#120a20;border:0;border-radius:4px;color:var(--ink);font:inherit;padding:0;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  font-size:1.35cqw;line-height:1.1;--g:transparent}
+.cell:hover{background:#1c1131}
+.cell .strip{position:absolute;background:var(--g);box-shadow:0 0 6px var(--g)}
+.cell.b .strip{left:0;right:0;top:0;height:18%}
+.cell.t .strip{left:0;right:0;bottom:0;height:18%}
+.cell.l .strip{top:0;bottom:0;right:0;width:15%}
+.cell.r .strip{top:0;bottom:0;left:0;width:15%}
+.cell .nm{font-weight:600;padding:0 3px;max-width:100%;overflow-wrap:anywhere}
+.cell .pr{font-family:Orbitron,sans-serif;font-size:1.15cqw;color:var(--mute);margin-top:2px}
+.cell.b .in,.cell.t .in{padding-top:14%;padding-bottom:4%}.cell.t .in{padding-top:2%;padding-bottom:16%}
+.cell.l .in{padding-right:14%}.cell.r .in{padding-left:14%}
+.cell .in{display:flex;flex-direction:column;align-items:center;gap:1px;width:100%}
+.cell .ico{width:3.4cqw;height:3.4cqw;color:var(--cy);filter:drop-shadow(0 0 4px currentColor)}
+.cell .ico svg{width:100%;height:100%;display:block}
+.cell.corner{background:#170c2a}
+.cell.corner .ico{width:5.6cqw;height:5.6cqw}
+.cell.corner .nm{font-family:Orbitron,sans-serif;font-size:1.3cqw;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
+.cell.owned{box-shadow:inset 0 0 0 2px var(--own),inset 0 0 12px color-mix(in srgb,var(--own) 45%,transparent)}
+.cell.mort{background:repeating-linear-gradient(135deg,#120a20 0 6px,#1e1030 6px 12px)}
+.cell.mort .nm,.cell.mort .pr{opacity:.55}
+.cell .hyp{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-18deg);font:800 1.1cqw Orbitron,sans-serif;color:var(--bad);border:1px solid var(--bad);padding:1px 3px;border-radius:3px;background:#0b0614cc}
+.cell .bld{display:flex;gap:1px;justify-content:center;align-items:flex-end;height:1.8cqw}
+.cell .bld i{width:.75cqw;height:1.5cqw;background:var(--cy);box-shadow:0 0 5px var(--cy);border-radius:1px}
+.cell .bld b{width:1.6cqw;height:1.9cqw;background:linear-gradient(var(--gold),#ff8a3d);clip-path:polygon(30% 0,70% 0,100% 100%,0 100%);box-shadow:0 0 6px var(--gold)}
+.cell .pawns{position:absolute;left:3%;right:3%;bottom:4%;display:flex;flex-wrap:wrap;justify-content:center;gap:2px;pointer-events:none}
+.cell.t .pawns{bottom:auto;top:4%}
+.pawn{width:2.1cqw;height:2.1cqw;min-width:9px;min-height:9px;border-radius:50%;background:var(--pc);box-shadow:0 0 0 1.5px #05020c,0 0 8px var(--pc)}
+.pawn.turn{animation:blink 1s infinite alternate}
+@keyframes blink{to{box-shadow:0 0 0 1.5px #fff,0 0 14px var(--pc)}}
+.cell.here{outline:2px solid var(--gold);outline-offset:-2px}
+@container (max-width:560px){
+  .cell .nm{display:none}
+  .cell.corner .nm{display:block;font-size:1.7cqw}
+  .cell .pr{font-size:1.9cqw}
+  .cell .ico{width:4.6cqw;height:4.6cqw}
+  .cell .hyp{font-size:1.8cqw}
+}
+.center{grid-row:2/9;grid-column:2/9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4cqw;padding:2cqw;text-align:center;
+  background:radial-gradient(circle at 50% 40%,#2a0f3d 0,#0e0619 70%);border-radius:6px;position:relative;overflow:hidden}
+.center::before{content:'';position:absolute;inset:0;background:linear-gradient(transparent 60%,#3df2ff10),repeating-linear-gradient(90deg,#3df2ff08 0 1px,transparent 1px 7cqw),repeating-linear-gradient(0deg,#3df2ff08 0 1px,transparent 1px 7cqw);pointer-events:none}
+.center > *{position:relative}
+.logo{font:900 4.6cqw Orbitron,sans-serif;letter-spacing:.12em}
+.dice{display:flex;gap:1.6cqw}
+.die{width:7cqw;height:7cqw;min-width:30px;min-height:30px;border-radius:18%;background:#f2eaff;box-shadow:0 0 12px #3df2ff88,inset 0 -3px 0 #c9b8ef;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%}
+.die i{width:70%;height:70%;border-radius:50%;background:#1b0b2e;place-self:center;visibility:hidden}
+.die i.on{visibility:visible}
+.die.rolling{animation:tumble .45s cubic-bezier(.3,.7,.4,1)}
+@keyframes tumble{0%{transform:translateY(-30%) rotate(-200deg) scale(.6);opacity:.3}60%{transform:translateY(6%) rotate(20deg) scale(1.08)}100%{transform:none}}
+.die.dbl{box-shadow:0 0 16px var(--gold),inset 0 -3px 0 #c9b8ef}
+.status .big{font:700 clamp(15px,2.3cqw,22px)/1.2 'Chakra Petch',sans-serif}
+.status .hint{color:var(--cy);font-weight:600;font-size:clamp(13px,1.8cqw,16px);margin-top:3px}
+.flash{color:var(--bad);font-weight:700;font-size:14px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+@container (max-width:560px){.acts .btn{padding:6px 10px;font-size:14px}.logo{display:none}}
+.gcard{max-width:min(92%,360px);background:linear-gradient(135deg,#25103a,#0f1d33);border:1px solid var(--acc);border-radius:10px;padding:8px 12px;box-shadow:0 0 18px #ff3df255;font-size:clamp(13px,1.8cqw,15px);text-align:left}
+.gcard b{font-family:Orbitron,sans-serif;font-size:12px;letter-spacing:.12em;color:var(--acc);display:block;margin-bottom:2px}
+.offer-card{max-width:min(94%,380px)}
+
+/* ----- Panneau latéral ----- */
+.players{display:flex;flex-direction:column;gap:6px}
+.pl{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+.pl.turn{border-color:var(--pc);box-shadow:0 0 0 1px var(--pc),0 0 14px color-mix(in srgb,var(--pc) 45%,transparent)}
+.pl.out{opacity:.45}
+.pl .dot{width:14px;height:14px;border-radius:50%;background:var(--pc);box-shadow:0 0 8px var(--pc);flex:0 0 auto}
+.pl .nm{font-weight:700;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .cash{font:800 15px Orbitron,sans-serif;color:var(--gold)}
+.pl .chips{display:flex;gap:2px;flex-wrap:wrap;max-width:100px}
+.pl .chips i{width:7px;height:7px;border-radius:2px;background:var(--g)}
+.badge{font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px;background:var(--line);color:var(--mute);white-space:nowrap;text-transform:uppercase;letter-spacing:.04em}
+.badge.acc{background:#ff3df233;color:#ff9cf7}.badge.cy{background:#3df2ff22;color:var(--cy)}.badge.off{background:#ff6b6b22;color:var(--bad)}
+.side h3{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.mine ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.mine li{display:flex;align-items:center;gap:6px;font-size:14px}
+.mine li .sw{width:10px;height:22px;border-radius:2px;background:var(--g);box-shadow:0 0 5px var(--g);flex:0 0 auto}
+.mine li .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mine li .lv{color:var(--cy);font-family:Orbitron,sans-serif;font-size:12px}
+.mine li.mort .n{text-decoration:line-through;color:var(--mute)}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:3px;max-height:180px;overflow:auto}
+.log li:first-child{color:var(--ink)}
+
+/* ----- Salon ----- */
+.lobby{max-width:640px;margin:10px auto}
+.code{font:900 42px Orbitron,sans-serif;letter-spacing:.16em}
+ul.seats{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.seats li{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:8px;padding:8px 12px}
+ul.seats li span:first-child{flex:1;font-weight:700}
+
+/* ----- Fenêtres ----- */
+.ov{position:fixed;inset:0;background:#05020ccc;backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:14px;z-index:10}
+.ov .box{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:18px 20px;max-width:640px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 0 40px #ff3df233}
+.ov h2{font-size:22px;margin-bottom:10px}
+.deed{border-top:8px solid var(--g);box-shadow:0 0 30px color-mix(in srgb,var(--g) 30%,transparent)!important}
+table.t{width:100%;border-collapse:collapse;margin:8px 0}
+table.t th,table.t td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:15px}
+table.t th{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+table.t td.r,table.t th.r{text-align:right}
+table.t tr.cur td{color:var(--gold);font-weight:700}
+.tradecols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:520px){.tradecols{grid-template-columns:1fr}}
+.tradecols ul{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:3px;max-height:220px;overflow:auto}
+.tradecols li label{display:flex;gap:8px;align-items:center;margin:0;color:var(--ink);font-weight:500;cursor:pointer}
+.tradecols li input{width:auto}
+.tradecols .sw{width:8px;height:16px;border-radius:2px;background:var(--g);flex:0 0 auto}
+.rules h3{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--cy);margin:14px 0 4px}
+.rules p,.rules li{font-size:15px}
+.rules ol,.rules ul{padding-left:22px;margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="../">← Tablée</a>
+    <h1><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M4 27V13h5v14M11 27V5h6v22M19 27V10h7v17" fill="none" stroke="#ff3df2" stroke-width="2" style="filter:drop-shadow(0 0 4px #ff3df2)"/><path d="M14 2v3" stroke="#3df2ff" stroke-width="2"/></svg><span class="neon">Néocité</span></h1>
+    <span class="sp"></span>
+    <span class="small" id="roundinfo"></span>
+    <button class="btn small" id="snd" data-act="sound"></button>
+    <button class="btn small" data-act="rules">Règles</button>
+    <button class="btn small hidden" id="quit" data-act="quit">Quitter</button>
+  </header>
+  <main id="app"></main>
+</div>
+<div id="ov"></div>
+
+<script>
+(function(){
+'use strict';
+const E = window.NeociteEngine;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ return null; } }
+function ss(k,v){ try{ if(v===undefined) return sessionStorage.getItem(k); if(v===null) sessionStorage.removeItem(k); else sessionStorage.setItem(k,v); }catch(e){ return null; } }
+const AL = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const rid = () => Math.random().toString(36).slice(2, 10);
+const newCode = () => Array.from({length:4}, () => AL[Math.floor(Math.random()*AL.length)]).join('');
+const BOTS = ['Spectre','Kobra','Vega','Nyx','Rook'];
+const PCOL = ['#ff3df2','#3df2ff','#ffe03d','#7dff3d','#ff8a3d','#b18bff'];
+const DURS = [[15,'Courte (15 tours)'],[30,'Normale (30 tours)'],[0,'Sans limite']];
+const NICK = 'neocite.nick';
+const nick = () => (ls(NICK) || '').trim().slice(0, 20);
+const M = n => E.money(n);
+const B = E.BOARD, GR = E.GROUPS;
+
+/* ===== Icônes ===== */
+const ICO = {
+  start:'<svg viewBox="0 0 24 24"><path d="M12 3v14M6 9l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4 21h16" stroke="currentColor" stroke-width="2.2"/></svg>',
+  jail:'<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M8 14v3M12 14v3M16 14v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  free:'<svg viewBox="0 0 24 24"><path d="M5 9h14l-1.5 11h-11z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 9V6a3 3 0 0 1 6 0v3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 12v5M10.5 13.5h3" stroke="currentColor" stroke-width="1.6"/></svg>',
+  trace:'<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>',
+  glitch:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 10h5M13 10h5M8 14h8" stroke="currentColor" stroke-width="2"/><path d="M15 3l-3 4" stroke="#ff3df2" stroke-width="2"/></svg>',
+  tax:'<svg viewBox="0 0 24 24"><path d="M5 19 19 5" stroke="currentColor" stroke-width="2.2"/><circle cx="7" cy="7" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  rail:'<svg viewBox="0 0 24 24"><path d="M3 6h18" stroke="currentColor" stroke-width="2"/><rect x="5" y="8" width="14" height="9" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11h3M13 11h3" stroke="currentColor" stroke-width="2"/><path d="M8 20l2-3M16 20l-2-3" stroke="currentColor" stroke-width="1.8"/></svg>'
+};
+const ICOCOL = { start:'#7dff9a', jail:'#ff6b6b', free:'#ffe03d', trace:'#ff3df2', glitch:'#3df2ff', tax:'#ff8a3d', rail:'#b18bff' };
+
+/* ===== Disposition : 9 cases par côté (coins compris), départ en bas à droite ===== */
+function gridPos(i){
+  if(i<=8) return { r:9, c:9-i, s:i===0||i===8 ? 'c' : 'b' };
+  if(i<=16) return { r:9-(i-8), c:1, s:i===16 ? 'c' : 'l' };
+  if(i<=24) return { r:1, c:1+(i-16), s:i===24 ? 'c' : 't' };
+  return { r:1+(i-24), c:9, s:'r' };
+}
+
+/* ===== État de la page ===== */
+let MODE = 'menu';           // menu | solo | lobby | multi
+let G = null;                // état complet de la partie (solo et hôte)
+let V = null;                // vue reçue de l'hôte (invité)
+let NET = null;              // salon en ligne
+let botT = null;
+const UI = { flash:'', ov:null, cell:null, trade:null, menuMsg:'', confirmBk:false, hide:{},
+  soloBots:+(ls('neocite.bots')||3), dur:+(ls('neocite.dur') ?? 30) };
+if(!DURS.some(d => d[0]===UI.dur)) UI.dur = 30;
+
+const isLocal = () => MODE==='solo' || (NET && NET.host);
+function view(){
+  if(isLocal()) return G ? E.view(G, 0) : null;
+  return V;
+}
+
+/* ===== Actions de jeu ===== */
+function act(a){
+  UI.flash = '';
+  if(isLocal()){
+    if(!G) return;
+    const err = E.apply(G, 0, a);
+    if(err){ UI.flash = err; render(); return; }
+    changed();
+  } else if(NET && V){
+    NET.pending = { a, ver:V.ver, at:Date.now() };
+    sendAct(); render();
+  }
+}
+function changed(){
+  const v = view();
+  if(UI.trade && v && (v.offer || v.turn!==v.me)) UI.trade = null;
+  UI.confirmBk = false;
+  save();
+  if(NET && NET.host) broadcastViews();
+  render();
+  scheduleBot();
+}
+/* Durée des animations de la dernière action, pour que les bots attendent la fin. */
+function animTime(ev){
+  let t = 0;
+  (ev || []).forEach(e => {
+    if(e.t==='roll') t += 480;
+    else if(e.t==='move'){ const d = (e.to - e.from + E.N) % E.N; t += e.warp ? 650 : d===0 ? 0 : d*stepMs(d) + 120; }
+    else if(e.t==='jail') t += 650;
+    else if(e.t==='card') t += 900;
+  });
+  return t;
+}
+const stepMs = d => d <= 12 ? 120 : Math.min(60, 1400 / d);
+function scheduleBot(){
+  clearTimeout(botT);
+  if(!isLocal() || !G || G.phase!=='play') return;
+  const k = E.actor(G);
+  if(k < 0 || !G.players[k].bot) return;
+  const last = G.ev && G.ev[0] ? G.ev[0].t : '';
+  const quick = ['build','sell','mort','unmort'].includes(last);
+  const wait = (quick ? 380 : 750) + animTime(G.ev) + (G.ev.some(e => e.t==='card') ? 1100 : 0);
+  botT = setTimeout(() => {
+    if(!G || G.phase!=='play') return;
+    const i = E.actor(G);
+    if(i < 0 || !G.players[i].bot) return;
+    let a = E.botAction(G, i), err = a ? E.apply(G, i, a) : 'aucune action';
+    if(err){ // filet de sécurité : jamais bloquer la partie
+      console.warn('bot', err, a);
+      const fb = G.offer ? { t:'refuse' } : G.step==='roll' ? { t:'roll' } : G.step==='buy' ? { t:'pass' } : G.step==='debt' ? { t:'bankrupt' } : { t:'end' };
+      E.apply(G, i, fb);
+    }
+    changed();
+  }, wait);
+}
+
+function save(){
+  if(MODE==='solo' && G) ls('neocite.solo', JSON.stringify(G));
+  if(NET) ss('neocite.multi', JSON.stringify({ code:NET.code, pid:NET.pid, nick:NET.nick, host:NET.host, bots:NET.bots, dur:NET.dur, G:NET.host ? G : null }));
+}
+
+/* ===== Solo ===== */
+function startSolo(){
+  const n = Math.max(1, Math.min(5, UI.soloBots));
+  ls('neocite.bots', String(n)); ls('neocite.dur', String(UI.dur));
+  const players = [{ name:nick() || 'Runner' }].concat(BOTS.slice(0, n).map(b => ({ name:b, bot:true })));
+  G = E.newGame(players, { maxRounds:UI.dur }); G.gid = rid();
+  MODE = 'solo'; UI.ov = null; UI.cell = null; UI.trade = null;
+  changed();
+}
+
+/* ===== En ligne (Supabase Realtime) =====
+   L'hôte (celui qui crée la partie) garde l'état complet dans son navigateur et fait jouer les bots.
+   Il envoie à chaque joueur la vue de la partie ; les invités envoient leurs actions.
+   Rien n'est stocké en base : seulement un canal temps réel. */
+const CFG = window.TABLEE_CONFIG;
+const ONLINE = !!(CFG && CFG.supabaseUrl && CFG.supabaseKey && window.supabase);
+
+function openRoom(rec){
+  NET = { code:rec.code, pid:rec.pid || rid()+rid(), nick:rec.nick || 'Joueur', host:!!rec.host, bots:rec.bots ?? 0, dur:rec.dur ?? 30,
+          sb:null, ch:null, peers:[], seen:[], pending:null, lastPres:'', status:'connexion' };
+  G = rec.host ? (rec.G || null) : null; V = null;
+  MODE = G ? 'multi' : 'lobby';
+  save();
+  const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth:{ persistSession:false, autoRefreshToken:false, detectSessionInUrl:false, storageKey:'neocite-rt-'+NET.pid } });
+  const ch = sb.channel('neocite-'+NET.code.toLowerCase(), { config:{ presence:{ key:NET.pid }, broadcast:{ self:false } } });
+  NET.sb = sb; NET.ch = ch;
+  const me = NET;
+  ch.on('presence', { event:'sync' }, () => { if(NET===me) onPresence(); });
+  ch.on('broadcast', { event:'view' }, ({ payload }) => { if(NET===me) onView(payload); });
+  ch.on('broadcast', { event:'act' }, ({ payload }) => { if(NET===me) onAct(payload); });
+  ch.on('broadcast', { event:'hello' }, ({ payload }) => { if(NET===me && NET.host && payload) sendView(payload.from); });
+  ch.subscribe(s => {
+    if(NET!==me) return;
+    if(s==='SUBSCRIBED'){ NET.status = 'ok'; NET.lastPres = ''; pushPresence(true); if(!NET.host) send('hello', { from:NET.pid }); if(NET.host) broadcastViews(); }
+    else if(s==='CHANNEL_ERROR' || s==='TIMED_OUT'){ NET.status = 'erreur'; }
+    render();
+  });
+  render();
+  if(G) scheduleBot();
+}
+function leaveRoom(){
+  if(NET){ const { sb, ch } = NET; try{ ch.untrack(); }catch(e){} sb.removeChannel(ch).catch(()=>{}); try{ sb.realtime.disconnect(); }catch(e){} }
+  clearTimeout(botT);
+  NET = null; G = null; V = null; ss('neocite.multi', null);
+  MODE = 'menu'; UI.ov = null; UI.cell = null; UI.trade = null;
+  render();
+}
+function send(event, payload){ if(NET && NET.ch && NET.status==='ok') NET.ch.send({ type:'broadcast', event, payload }).catch(()=>{}); }
+function sendAct(){ if(NET && NET.pending) send('act', { from:NET.pid, a:NET.pending.a, ver:NET.pending.ver }); }
+function pushPresence(force){
+  if(!NET || NET.status!=='ok') return;
+  const p = { g:'neocite', pid:NET.pid, nick:NET.nick, host:NET.host };
+  if(NET.host){ p.gid = G ? G.gid : null; p.lobby = lobbySeats().map(s => s.name); p.dur = NET.dur; }
+  const j = JSON.stringify(p);
+  if(!force && j===NET.lastPres) return;
+  NET.lastPres = j; NET.ch.track({ p }).catch(()=>{});
+}
+const present = pid => !!NET && (pid===NET.pid || NET.peers.some(x => x.pid===pid));
+function onPresence(){
+  const st = NET.ch.presenceState();
+  NET.peers = Object.values(st).map(a => (a[a.length-1] || {}).p).filter(p => p && p.g==='neocite' && typeof p.pid==='string');
+  NET.peers.forEach(p => { if(!NET.seen.includes(p.pid)) NET.seen.push(p.pid); });
+  if(NET.host){
+    if(G){ // un joueur remplacé par un bot qui revient reprend sa place
+      let ch = false;
+      G.players.forEach(p => { if(p.sub && !p.out && present(p.pid)){ p.bot = false; p.sub = false; ch = true; } });
+      if(ch){ changed(); return; }
+    }
+    pushPresence(); broadcastViews();
+  } else {
+    const h = hostPeer();
+    if(h && V && h.gid!==V.gid){ V = null; MODE = 'lobby'; UI.ov = null; }
+    if(h && h.gid && !V) send('hello', { from:NET.pid });
+  }
+  render();
+}
+const hostPeer = () => NET && NET.peers.filter(p => p.host).sort((a,b) => a.pid<b.pid?-1:1)[0];
+function lobbySeats(){
+  if(!NET) return [];
+  const humans = [{ name:NET.nick, pid:NET.pid }].concat(
+    NET.seen.filter(pid => pid!==NET.pid).map(pid => NET.peers.find(p => p.pid===pid && !p.host)).filter(Boolean).map(p => ({ name:String(p.nick||'Joueur').slice(0,20), pid:p.pid })));
+  const h = humans.slice(0, 6);
+  const nb = Math.max(0, Math.min(NET.bots, 6 - h.length));
+  return h.concat(BOTS.slice(0, nb).map(b => ({ name:b, bot:true })));
+}
+function startOnline(){
+  const seats = lobbySeats();
+  if(seats.length < 2) return;
+  G = E.newGame(seats, { maxRounds:NET.dur }); G.gid = rid();
+  MODE = 'multi'; UI.ov = null; UI.cell = null; UI.trade = null;
+  pushPresence(); changed();
+}
+function sendView(pid, err){
+  if(!NET || !NET.host || !G) return;
+  const i = G.players.findIndex(p => p.pid===pid);
+  send('view', { to:pid, gid:G.gid, v:i>=0 ? E.view(G, i) : null, err:err || null });
+}
+function broadcastViews(){
+  if(!G) return;
+  G.players.forEach(p => { if(p.pid && p.pid!==NET.pid && present(p.pid)) sendView(p.pid); });
+}
+function onView(m){
+  if(!m || m.to!==NET.pid) return;
+  if(!m.v){ NET.full = true; render(); return; }
+  if(V && V.gid===m.gid && m.v.ver < V.ver) return;
+  if(!V || V.gid!==m.gid || m.v.ver!==V.ver) NET.pending = null;
+  V = Object.assign(m.v, { gid:m.gid });
+  MODE = 'multi';
+  if(m.err) UI.flash = m.err;
+  changed();
+}
+function onAct(m){
+  if(!NET.host || !G || !m) return;
+  const i = G.players.findIndex(p => p.pid===m.from && !p.bot);
+  if(i < 0 || !m.a) return;
+  if(m.ver!==G.ver){ sendView(m.from); return; }
+  const err = E.apply(G, i, m.a);
+  if(err){ sendView(m.from, err); return; }
+  changed();
+}
+setInterval(() => { // renvoi d'une action restée sans réponse
+  if(NET && !NET.host && NET.pending && V){
+    if(V.ver!==NET.pending.ver){ NET.pending = null; return; }
+    if(Date.now() - NET.pending.at > 2500){ NET.pending.at = Date.now(); sendAct(); }
+  }
+}, 800);
+function botify(i){
+  if(!G || !G.players[i] || G.players[i].bot) return;
+  G.players[i].bot = true; G.players[i].sub = true;
+  changed();
+}
+
+/* ===== Affichage ===== */
+let shown = null;   // dernière version affichée, pour rejouer les effets une seule fois
+function render(){
+  $('quit').classList.toggle('hidden', MODE==='menu');
+  $('quit').textContent = MODE==='solo' ? 'Menu' : 'Quitter';
+  const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  $('roundinfo').textContent = v ? 'Tour ' + Math.min(v.round, v.maxRounds || v.round) + (v.maxRounds ? ' / ' + v.maxRounds : '') : '';
+  const SFX = window.NeociteSound;
+  if(SFX){ $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted)); $('snd').title = SFX.muted ? 'Activer le son' : 'Couper le son'; } else $('snd').classList.add('hidden');
+  const prev = shown;
+  const fresh = v && prev && prev.gid===v.gid && prev.ver!==v.ver;
+  const isNew = v && (!prev || prev.gid!==v.gid);
+  if(fresh) planHides(v);
+  if(MODE==='menu') renderMenu();
+  else if(MODE==='lobby') renderLobby();
+  else if(v) renderGame(v, fresh);
+  else $('app').innerHTML = '<p class="small">Chargement de la partie…</p>';
+  renderOverlay(v);
+  if(v){
+    if(fresh) try{ effects(v, prev); }catch(e){ console.warn(e); }
+    else if(isNew && SFX && v.ver===0) SFX.play('turn');
+    shown = { gid:v.gid, ver:v.ver, turn:v.turn, step:v.step, phase:v.phase };
+  } else shown = null;
+}
+
+function dieHTML(n, cls){
+  const on = { 1:[4], 2:[0,8], 3:[0,4,8], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8] }[n] || [];
+  return `<div class="die ${cls||''}" role="img" aria-label="${n}">${Array.from({length:9}, (_, j) => `<i class="${on.includes(j)?'on':''}"></i>`).join('')}</div>`;
+}
+
+function cellHTML(v, i){
+  const c = B[i], gp = gridPos(i), o = v.owner[i];
+  const cls = ['cell', gp.s];
+  if(gp.s==='c') cls.push('corner');
+  if(o >= 0) cls.push('owned');
+  if(v.mort[i]) cls.push('mort');
+  let st = `grid-row:${gp.r};grid-column:${gp.c};`;
+  if(c.type==='prop') st += `--g:${GR[c.g].color};`;
+  if(o >= 0) st += `--own:${PCOL[o]};`;
+  let inner = '';
+  if(c.type==='prop'){
+    const l = v.lvl[i];
+    const bld = l ? `<span class="bld" aria-hidden="true">${l===E.MAX_LVL ? '<b></b>' : '<i></i>'.repeat(l)}</span>` : '';
+    inner = `<span class="strip"></span><span class="in"><span class="nm">${esc(c.name)}</span>${bld}<span class="pr">${o>=0 ? (v.mort[i] ? '' : E.rent(v, i)) : c.price}</span></span>`;
+  } else {
+    const ic = ICO[c.type] || '';
+    const sub = c.type==='rail' ? `<span class="pr">${o>=0 ? (v.mort[i] ? '' : E.rent(v, i)) : c.price}</span>` : c.type==='tax' ? `<span class="pr">${c.amount}</span>` : '';
+    inner = `<span class="in"><span class="ico" style="color:${ICOCOL[c.type]}">${ic}</span><span class="nm">${esc(c.name)}</span>${sub}</span>`;
+  }
+  const pawns = v.players.map((p, k) => (!p.out && p.pos===i) ? `<span class="pawn${v.turn===k && v.phase==='play' ? ' turn' : ''}" data-p="${k}" style="--pc:${PCOL[k]}${UI.hide[k] > Date.now() ? ';visibility:hidden' : ''}" title="${esc(p.name)}"></span>` : '').join('');
+  const lab = c.name + (o>=0 ? ', à ' + v.players[o].name : c.price ? ', ' + c.price + ' crédits' : '') + (v.mort[i] ? ', hypothéqué' : '');
+  return `<button type="button" class="${cls.join(' ')}" style="${st}" data-cell="${i}" aria-label="${esc(lab)}">${inner}${v.mort[i] ? '<span class="hyp">HYP</span>' : ''}<span class="pawns">${pawns}</span></button>`;
+}
+
+function myState(v){
+  const me = v.players[v.me];
+  const waiting = !!(NET && NET.pending);
+  const myTurn = v.phase==='play' && v.turn===v.me && !me.out && !waiting;
+  return { me, myTurn, waiting };
+}
+
+function centerHTML(v, fresh){
+  const { me, myTurn, waiting } = myState(v);
+  const cur = v.players[v.turn];
+  const rolled = fresh && v.ev && v.ev.some(e => e.t==='roll');
+  const dice = v.dice ? `<div class="dice">${dieHTML(v.dice[0], (rolled?'rolling ':'') + (v.dice[0]===v.dice[1]?'dbl':''))}${dieHTML(v.dice[1], (rolled?'rolling ':'') + (v.dice[0]===v.dice[1]?'dbl':''))}</div>` : '';
+  const card = v.card && v.card.who===v.turn ? `<div class="gcard" id="gcard"><b>GLITCH</b>${esc(E.CARDS[v.card.id].text)}</div>` : '';
+  let big = '', hint = '', acts = '';
+  if(v.phase!=='play'){
+    big = 'Partie terminée';
+  } else if(v.offer){
+    const o = v.offer;
+    if(o.to===v.me) { big = v.players[o.from].name + ' vous propose un échange'; acts = `<button class="btn primary" data-act="seeoffer">Voir l'offre</button>`; }
+    else if(o.from===v.me) { big = 'Offre envoyée à ' + v.players[o.to].name; hint = 'En attente de sa réponse…'; acts = `<button class="btn" data-act="canceloffer">Retirer l'offre</button>`; }
+    else { big = v.players[o.from].name + ' propose un échange à ' + v.players[o.to].name; hint = 'En attente de la réponse…'; }
+  } else if(me.out){
+    big = 'Vous avez fait faillite'; hint = 'Tour de ' + cur.name;
+  } else if(!myTurn){
+    big = waiting ? '…' : 'Tour de ' + cur.name + (cur.bot ? ' (bot)' : '');
+    if(v.step==='buy' && !waiting) hint = 'Réfléchit à acheter ' + B[cur.pos].name + '.';
+    if(v.step==='debt' && !waiting) hint = 'Cherche des crédits pour payer sa dette.';
+  } else {
+    const trade = `<button class="btn" data-act="trade">Échanger</button>`;
+    if(v.step==='roll'){
+      if(me.jail){
+        big = 'Vous êtes à l\'Isolement';
+        hint = 'Faites un double pour sortir (essai ' + me.jail + ' sur 3), payez ' + M(E.JAIL_FINE) + ' ou utilisez un passe-droit.';
+        acts = `<button class="btn primary" data-act="roll">Tenter un double</button><button class="btn" data-act="payjail" ${me.cash < E.JAIL_FINE ? 'disabled' : ''}>Payer ${E.JAIL_FINE} ₵</button>${me.free ? '<button class="btn cyan" data-act="usefree">Passe-droit</button>' : ''}${trade}`;
+      } else {
+        big = v.again ? 'Double ! Relancez les dés' : 'À vous de jouer';
+        hint = 'Vous pouvez aussi construire ou échanger avant de lancer.';
+        acts = `<button class="btn primary" data-act="roll">Lancer les dés</button>${trade}`;
+      }
+    } else if(v.step==='buy'){
+      const c = B[me.pos];
+      big = c.name + ' est à vendre';
+      hint = me.cash >= c.price ? 'Prix : ' + M(c.price) + '. Vous avez ' + M(me.cash) + '.' : 'Prix : ' + M(c.price) + '. Il vous manque ' + M(c.price - me.cash) + ' : hypothéquez un secteur pour l\'acheter.';
+      acts = `<button class="btn primary" data-act="buy" ${me.cash < c.price ? 'disabled' : ''}>Acheter ${c.price} ₵</button><button class="btn" data-act="pass">Ne pas acheter</button><button class="btn small" data-cell="${me.pos}">Détails</button>`;
+    } else if(v.step==='debt'){
+      const d = v.debt;
+      big = 'Vous devez ' + M(d.n) + (d.to >= 0 ? ' à ' + v.players[d.to].name : '');
+      hint = me.cash >= d.n ? 'Vous avez assez de crédits.' : 'Il vous manque ' + M(d.n - me.cash) + '. Démontez des constructions ou hypothéquez des secteurs (liste à droite).';
+      acts = `<button class="btn primary" data-act="paydebt" ${me.cash < d.n ? 'disabled' : ''}>Payer</button>` +
+        (UI.confirmBk ? `<button class="btn danger" data-act="bankrupt">Confirmer la faillite</button><button class="btn" data-act="nobk">Annuler</button>` : `<button class="btn danger" data-act="askbk">Déclarer faillite</button>`);
+    } else {
+      big = v.again && !me.jail ? 'Double : vous rejouez' : 'Fin de votre tour ?';
+      hint = 'Construisez, hypothéquez ou échangez si vous voulez.';
+      acts = `<button class="btn primary" data-act="end">${v.again && !me.jail ? 'Relancer les dés' : 'Fin du tour'}</button>${trade}`;
+    }
+  }
+  return `<div class="center" aria-live="polite">
+    <div class="logo neon">NÉOCITÉ</div>
+    ${dice}
+    <div class="status"><div class="big">${esc(big)}</div>${hint ? `<div class="hint">${esc(hint)}</div>` : ''}${UI.flash ? `<div class="flash" role="alert">${esc(UI.flash)}</div>` : ''}</div>
+    ${card}
+    ${acts ? `<div class="acts">${acts}</div>` : ''}
+  </div>`;
+}
+
+function playersHTML(v){
+  const off = pid => NET && pid && !present(pid);
+  return `<div class="players">${v.players.map((p, k) => {
+    const owned = B.filter(c => v.owner[c.i]===k);
+    const isOff = off(p.pid) && !p.bot;
+    return `<div class="pl${v.turn===k && v.phase==='play' ? ' turn' : ''}${p.out ? ' out' : ''}" data-pl="${k}" style="--pc:${PCOL[k]}">
+      <span class="dot"></span>
+      <div style="flex:1;min-width:0">
+        <div class="row" style="gap:6px"><span class="nm">${esc(p.name)}${k===v.me ? ' (vous)' : ''}</span>
+          ${p.bot ? `<span class="badge">${p.sub ? 'bot remplaçant' : 'bot'}</span>` : ''}${isOff ? '<span class="badge off">déconnecté</span>' : ''}
+          ${p.out ? '<span class="badge off">faillite</span>' : ''}${p.jail ? '<span class="badge acc">isolement</span>' : ''}${p.free ? '<span class="badge cy">passe-droit</span>' : ''}</div>
+        <div class="chips" aria-hidden="true">${owned.map(c => `<i style="--g:${c.type==='prop' ? GR[c.g].color : '#b18bff'}"></i>`).join('')}</div>
+        ${NET && NET.host && isOff && !p.out ? `<button class="btn tiny" data-act="botify" data-i="${k}">Faire jouer un bot à sa place</button>` : ''}
+      </div>
+      <span class="cash num">${p.out ? '—' : esc(M(p.cash))}</span>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function mineHTML(v){
+  const { me, myTurn } = myState(v);
+  const k = v.me;
+  const cells = B.filter(c => v.owner[c.i]===k).sort((a, b) => (a.type==='rail') - (b.type==='rail') || (a.g ?? 9) - (b.g ?? 9) || a.i - b.i);
+  if(!cells.length) return `<div class="panel mine"><h3>Mes secteurs</h3><p class="small" style="margin:0">Aucun pour l'instant. Achetez les secteurs sur lesquels vous tombez.</p></div>`;
+  const st = v.step;
+  const canB = myTurn && !v.offer && (st==='roll' || st==='act');
+  const canS = myTurn && !v.offer && (st==='roll' || st==='act' || st==='debt');
+  const canM = myTurn && !v.offer && (st==='roll' || st==='act' || st==='debt' || st==='buy');
+  return `<div class="panel mine"><h3>Mes secteurs</h3><ul>${cells.map(c => {
+    const i = c.i, l = v.lvl[i];
+    const btns = [];
+    if(canB && c.type==='prop' && !E.canBuild(v, k, i)) btns.push(`<button class="btn tiny" data-do="build" data-c="${i}" title="${l===E.MAX_LVL-1 ? 'Ériger la tour' : 'Installer une antenne'} (${GR[c.g].build} ₵)">+ ${l===E.MAX_LVL-1 ? 'tour' : 'antenne'}</button>`);
+    if(canS && c.type==='prop' && !E.canSell(v, k, i)) btns.push(`<button class="btn tiny" data-do="sell" data-c="${i}" title="Démonter (+${GR[c.g].build/2} ₵)">−</button>`);
+    if(canM && !E.canMort(v, k, i)) btns.push(`<button class="btn tiny" data-do="mort" data-c="${i}" title="Hypothéquer (+${E.mortValue(i)} ₵)">Hyp.</button>`);
+    if(canB && !E.canUnmort(v, k, i)) btns.push(`<button class="btn tiny" data-do="unmort" data-c="${i}" title="Lever l'hypothèque (${E.unmortCost(i)} ₵)">Lever</button>`);
+    const lv = c.type==='prop' && l ? (l===E.MAX_LVL ? 'tour' : l + ' ant.') : '';
+    return `<li class="${v.mort[i] ? 'mort' : ''}"><span class="sw" style="--g:${c.type==='prop' ? GR[c.g].color : '#b18bff'}"></span><button class="btn tiny" style="flex:1;text-align:left;border:0;background:none;padding:2px 0" data-cell="${i}"><span class="n">${esc(c.name)}</span></button><span class="lv">${lv}</span>${btns.join('')}</li>`;
+  }).join('')}</ul></div>`;
+}
+
+function renderGame(v, fresh){
+  const hostGone = NET && !NET.host && !hostPeer();
+  $('app').innerHTML = `
+    ${hostGone ? '<p class="msg err">L\'hôte de la partie est déconnecté. La partie reprendra à son retour.</p>' : ''}
+    <div class="layout">
+      <div class="boardwrap"><div class="board" id="board">${B.map((c, i) => cellHTML(v, i)).join('')}${centerHTML(v, fresh)}</div></div>
+      <aside class="side">
+        <div class="panel"><h3>Joueurs</h3>${playersHTML(v)}</div>
+        ${v.players[v.me].out ? '' : mineHTML(v)}
+        <div class="panel"><h3>Journal</h3><ul class="log">${v.log.slice(-14).reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>
+      </aside>
+    </div>`;
+}
+
+/* ===== Effets : on rejoue en sons et en images les événements de la dernière action ===== */
+function planHides(v){
+  // Cacher le vrai pion pendant qu'il « marche » sur le plateau.
+  let t = 0;
+  (v.ev || []).forEach(e => {
+    const d = animTime([e]);
+    if(e.t==='move' || e.t==='jail') UI.hide[e.who] = Date.now() + t + d;
+    t += d;
+  });
+}
+function effects(v, prev){
+  const SFX = window.NeociteSound, FX = window.NeociteFX;
+  const me = v.me;
+  const q = s => document.querySelector(s);
+  const cellR = i => { const e = q(`[data-cell="${i}"].cell`); return e ? e.getBoundingClientRect() : null; };
+  const plR = k => { const e = q(`[data-pl="${k}"] .cash`); return e ? e.getBoundingClientRect() : null; };
+  const play = (n, vol, d) => { if(SFX) SFX.play(n, vol, (d||0)/1000); };
+  const later = (ms, f) => setTimeout(() => { try{ f(); }catch(e){} }, ms);
+  const showPawn = k => { const p = q(`.pawn[data-p="${k}"]`); if(p) p.style.visibility = ''; };
+  let t = 0;
+  (v.ev || []).forEach(e => {
+    const mine = e.who===me, vol = mine ? 1 : 0.6;
+    switch(e.t){
+      case 'roll': play('dice', vol); t += 480; break;
+      case 'move': {
+        const d = (e.to - e.from + E.N) % E.N, dur = animTime([e]);
+        if(!FX || d===0){ t += dur; break; }
+        if(!e.warp){
+          const path = []; for(let s = 0; s <= d; s++) path.push((e.from + s) % E.N);
+          const step = stepMs(d);
+          const at = t;
+          later(at, () => FX.walk(path.map(cellR), PCOL[e.who], { step, onStep: s => { if(s < d) play('step', 0.5 * vol); } }));
+          later(at + d*step, () => { showPawn(e.who); FX.ring(cellR(e.to), PCOL[e.who], { radius:4, dur:500 }); });
+        } else {
+          const at = t;
+          later(at, () => FX.warp(cellR(e.from), cellR(e.to), PCOL[e.who]));
+          later(at + 600, () => showPawn(e.who));
+        }
+        t += dur; break;
+      }
+      case 'jail': {
+        const at = t;
+        play('jail', vol, at);
+        later(at, () => { if(FX){ FX.warp(cellR(e.from), cellR(E.JAIL), PCOL[e.who]); FX.shake(q('#board')); } });
+        later(at + 600, () => showPawn(e.who));
+        t += 650; break;
+      }
+      case 'salary': play('salary', vol, t); later(t, () => FX && FX.float(plR(e.who), '+' + e.n + ' ₵', '#7dff9a')); break;
+      case 'card': {
+        const at = t;
+        play('glitch', 1, at);
+        later(at, () => { if(FX){ FX.glitch(); FX.pop(q('#gcard')); } });
+        t += 900; break;
+      }
+      case 'pay': {
+        const at = t;
+        if(e.who===me) play('pay', 1, at); else if(e.to===me) play('earn', 1, at); else play('pay', 0.35, at);
+        later(at, () => {
+          if(!FX) return;
+          if(e.who >= 0) FX.float(plR(e.who), '−' + e.n + ' ₵', '#ff6b6b');
+          if(e.to >= 0) FX.float(plR(e.to), '+' + e.n + ' ₵', '#7dff9a', { delay:250 });
+        });
+        break;
+      }
+      case 'rent': later(t, () => FX && FX.ring(cellR(e.cell), PCOL[e.to], { radius:4 })); break;
+      case 'buy': play('buy', vol, t); later(t, () => { if(FX){ FX.ring(cellR(e.cell), PCOL[e.who], { radius:4, dur:900 }); FX.burst(cellR(e.cell), { colors:[PCOL[e.who], '#fff'] }); } }); break;
+      case 'build': play(e.lvl===E.MAX_LVL ? 'tower' : 'build', vol, t); later(t, () => { if(FX){ FX.pop(q(`[data-cell="${e.cell}"] .bld`)); FX.burst(cellR(e.cell), { n:e.lvl===E.MAX_LVL ? 30 : 12, colors:['#3df2ff','#ffe03d','#fff'] }); } }); break;
+      case 'sell': play('sell', vol, t); break;
+      case 'mort': case 'unmort': play('mort', vol, t); break;
+      case 'usefree': play('free', vol, t); break;
+      case 'offer': play('offer', e.to===me || mine ? 1 : 0.5, t); break;
+      case 'refuse': play('refuse', e.to===me || mine ? 1 : 0.5, t); break;
+      case 'trade': play('trade', 1, t); later(t, () => { if(FX) e.cells.forEach(c => FX.ring(cellR(c), '#ffe03d', { radius:4, dur:900 })); }); break;
+      case 'bankrupt': play('bankrupt', 1, t); later(t, () => { if(FX){ FX.shake(q(`[data-pl="${e.who}"]`)); FX.glitch(); } }); t += 600; break;
+      case 'over': play(v.ranking[0]===me ? 'win' : 'lose', 1, t + 300); later(t + 300, () => FX && FX.rain(v.ranking[0]===me ? 140 : 50)); break;
+    }
+  });
+  // Début de mon tour
+  if(v.phase==='play' && v.turn===me && v.step==='roll' && !v.offer && (prev.turn!==me || prev.step!=='roll')){
+    play('turn', 1, t + 150);
+    later(t + 150, () => { const c = q('.center'); if(FX && c) FX.ring(c.getBoundingClientRect(), '#ff3df2', { dur:900 }); });
+  }
+}
+
+/* ===== Menu et salon ===== */
+function skyline(){
+  const b = [[0,60,26],[30,30,20],[54,80,30],[88,45,18],[110,95,34],[148,55,22],[174,75,28],[206,40,20],[230,88,30],[264,52,24]];
+  const win = b.map(([x,h,w]) => Array.from({length:Math.floor(h/12)}, (_, j) => j%2 ? '' : `<rect x="${x+5}" y="${160-h+6+j*12}" width="${w-10}" height="3" fill="${['#ff3df2','#3df2ff','#ffe03d'][(x+j)%3]}" opacity=".75"/>`).join('')).join('');
+  return `<svg width="300" height="170" viewBox="0 0 300 170" aria-hidden="true" style="max-width:100%;height:auto;filter:drop-shadow(0 0 12px #ff3df255)">
+    <defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a0f4a"/><stop offset="1" stop-color="#0b0614"/></linearGradient></defs>
+    <circle cx="210" cy="60" r="34" fill="#ff3df2" opacity=".25"/><circle cx="210" cy="60" r="22" fill="#ff8af6" opacity=".35"/>
+    ${b.map(([x,h,w]) => `<rect x="${x}" y="${160-h}" width="${w}" height="${h}" fill="#140c24" stroke="#2e1f4a"/>`).join('')}${win}
+    <path d="M0 160H300" stroke="#3df2ff" stroke-width="2"/><path d="M0 166H300" stroke="#3df2ff" stroke-width="1" opacity=".4"/></svg>`;
+}
+function renderMenu(){
+  let saved = null;
+  try{ saved = JSON.parse(ls('neocite.solo') || 'null'); }catch(e){}
+  const resume = saved && saved.phase==='play' && saved.v===1;
+  const durSel = id => `<select id="${id}">${DURS.map(([n, l]) => `<option value="${n}"${n===UI.dur?' selected':''}>${l}</option>`).join('')}</select>`;
+  $('app').innerHTML = `
+  <section class="hero">
+    <div>
+      <h2 style="font-size:clamp(24px,3.6vw,36px);margin-bottom:10px" class="neon cy">La ville appartient à ceux qui l'achètent</h2>
+      <p>Lancez les dés, achetez les secteurs de la mégapole, réunissez un quartier entier pour y installer des antennes puis une tour, et encaissez les loyers de vos rivaux. Gare aux cartes <b>Glitch</b> et au <b>Traçage</b> qui vous envoie à l'Isolement. Le dernier runner solvable, ou le plus riche à la fin du temps, contrôle Néocité.</p>
+      <button class="btn small" data-act="rules">Lire les règles</button>
+    </div>
+    <div class="sky">${skyline()}</div>
+  </section>
+  <div class="modes">
+    <div class="panel">
+      <h2>Solo</h2>
+      <p class="small">Contre des runners bots.</p>
+      <label for="nick">Votre pseudo</label>
+      <input id="nick" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <div class="row" style="align-items:flex-end">
+        <div><label for="nbots">Adversaires</label><select id="nbots">${[1,2,3,4,5].map(n => `<option value="${n}"${n===UI.soloBots?' selected':''}>${n} bot${n>1?'s':''}</option>`).join('')}</select></div>
+        <div><label for="dur">Durée</label>${durSel('dur')}</div>
+      </div>
+      <button class="btn primary full" data-act="solo">Nouvelle partie</button>
+      ${resume ? `<button class="btn full" data-act="resume">Reprendre la partie en cours (tour ${saved.round})</button>` : ''}
+    </div>
+    <div class="panel">
+      <h2>Entre amis</h2>
+      ${ONLINE ? `<p class="small">De 2 à 6 joueurs, bots en renfort si vous voulez. Les comptes Tablée permettent d'inviter un ami depuis l'accueil, mais un code suffit.</p>
+      <label for="nick2">Votre pseudo</label>
+      <input id="nick2" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <button class="btn primary full" data-act="create">Créer une partie</button>
+      <form id="joinform"><label for="joinin">Ou rejoindre avec un code</label>
+      <div class="row"><input id="joinin" maxlength="4" placeholder="ABCD" style="text-transform:uppercase" autocomplete="off"><button class="btn" type="submit" style="flex:0 0 auto">Rejoindre</button></div></form>
+      ${UI.menuMsg ? `<p class="msg err">${esc(UI.menuMsg)}</p>` : ''}`
+      : '<p class="small">Le jeu en ligne n\'est pas configuré (voir shared/config.js). Le solo reste disponible.</p>'}
+    </div>
+  </div>`;
+}
+
+function renderLobby(){
+  const host = NET.host;
+  const link = location.origin + location.pathname + '?join=' + NET.code;
+  let body;
+  if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
+  else if(host){
+    const seats = lobbySeats(), humans = seats.filter(s => !s.bot).length;
+    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p>
+      <h3 class="small" style="margin-top:14px">Joueurs (${seats.length}/6)</h3>
+      <ul class="seats">${seats.map((s, k) => `<li><span><span class="pawn" style="--pc:${PCOL[k]};display:inline-block;vertical-align:middle;margin-right:8px;width:12px;height:12px"></span>${esc(s.name)}${s.pid===NET.pid?' (vous)':''}</span><span class="badge">${s.bot?'bot':'joueur'}</span></li>`).join('')}</ul>
+      <div class="row" style="justify-content:flex-start;gap:10px"><span class="small" style="flex:0 0 auto">Bots en renfort</span>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots-" ${NET.bots<=0?'disabled':''} aria-label="Un bot de moins">−</button>
+        <b style="flex:0 0 auto">${Math.min(NET.bots, 6-humans)}</b>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots+" ${seats.length>=6?'disabled':''} aria-label="Un bot de plus">+</button></div>
+      <label for="ldur">Durée</label><select id="ldur">${DURS.map(([n, l]) => `<option value="${n}"${n===NET.dur?' selected':''}>${l}</option>`).join('')}</select>
+      <button class="btn primary full" data-act="start" ${seats.length<2||NET.status!=='ok'?'disabled':''}>Lancer la partie</button>
+      ${seats.length<2 ? '<p class="small">Il faut au moins 2 joueurs : attendez un ami ou ajoutez un bot.</p>' : ''}`;
+  } else {
+    const h = hostPeer();
+    const dl = h ? (DURS.find(d => d[0]===h.dur) || [0,''])[1] : '';
+    body = h ? `<p>Partie de <b>${esc(h.nick)}</b>${dl ? ' · ' + esc(dl) : ''}.</p><ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'La partie démarre…' : 'En attente du lancement par l\'hôte.'}</p>`
+      : '<p class="small">En attente de l\'hôte de la partie…</p>';
+  }
+  $('app').innerHTML = `<div class="panel lobby">
+    <p class="small" style="margin:0">Code de la partie</p>
+    <div class="code neon">${esc(NET.code)}</div>
+    ${NET.status==='erreur' ? '<p class="msg err">Connexion au salon impossible pour l\'instant. Réessayez dans un moment.</p>' : NET.status!=='ok' ? '<p class="small">Connexion…</p>' : ''}
+    ${body}
+  </div>`;
+}
+
+/* ===== Fenêtres ===== */
+function deedHTML(v, i){
+  const c = B[i], o = v.owner[i], k = v.me;
+  const { myTurn } = myState(v);
+  const st = v.step;
+  const own = o===k && myTurn && !v.offer;
+  const btn = (ok, act, label) => ok ? `<button class="btn small" data-do="${act}" data-c="${i}">${label}</button>` : '';
+  let body = '';
+  if(c.type==='prop'){
+    const g = GR[c.g], l = v.lvl[i];
+    const full = o >= 0 && E.groupOwned(v, c.g, o);
+    const rows = [['Loyer', c.rents[0]], ['Quartier complet', c.rents[0]*2], ['1 antenne', c.rents[1]], ['2 antennes', c.rents[2]], ['3 antennes', c.rents[3]], ['4 antennes', c.rents[4]], ['Tour', c.rents[5]]];
+    const curRow = o < 0 || v.mort[i] ? -1 : l ? l + 1 : full ? 1 : 0;
+    body = `<p class="small" style="margin:0">Quartier <b style="color:${g.color}">${esc(g.name)}</b> · ${E.GROUP_CELLS[c.g].map(x => esc(B[x].name)).join(', ')}</p>
+      <table class="t"><tbody>${rows.map(([a, b], j) => `<tr class="${j===curRow ? 'cur' : ''}"><td>${a}</td><td class="r num">${b} ₵</td></tr>`).join('')}</tbody></table>
+      <p class="small">Prix ${c.price} ₵ · antenne ${g.build} ₵ (4 antennes, puis la tour) · hypothèque ${E.mortValue(i)} ₵</p>`;
+  } else if(c.type==='rail'){
+    body = `<table class="t"><tbody>${[1,2,3,4].map(n => `<tr class="${o>=0 && !v.mort[i] && B.filter(x => x.type==='rail' && v.owner[x.i]===o).length===n ? 'cur' : ''}"><td>${n} station${n>1?'s':''} possédée${n>1?'s':''}</td><td class="r num">${E.RAIL_RENT[n]} ₵</td></tr>`).join('')}</tbody></table>
+      <p class="small">Prix ${c.price} ₵ · hypothèque ${E.mortValue(i)} ₵</p>`;
+  } else {
+    const txt = { start:`Chaque passage par l'Uplink rapporte ${E.SALARY} ₵.`, jail:'Simple visite si vous tombez ici. Si vous êtes isolé : faites un double, payez ' + E.JAIL_FINE + ' ₵ ou utilisez un passe-droit. Au 3e échec, vous payez et sortez.', free:'Rien ne se passe ici : profitez-en pour souffler.', trace:'Vous êtes repéré : direction l\'Isolement, sans passer par l\'Uplink.', glitch:'Tirez une carte Glitch.', tax:'Payez ' + c.amount + ' ₵.' }[c.type];
+    body = `<p>${esc(txt)}</p>`;
+  }
+  const owner = o >= 0 ? `<p>Propriétaire : <b style="color:${PCOL[o]}">${esc(v.players[o].name)}</b>${v.mort[i] ? ' · <span style="color:var(--bad)">hypothéqué</span>' : ''}${c.type==='prop' && v.lvl[i] ? ' · ' + (v.lvl[i]===E.MAX_LVL ? 'tour' : v.lvl[i] + ' antenne' + (v.lvl[i]>1?'s':'')) : ''}${!v.mort[i] && o!==k ? ' · loyer actuel ' + E.rent(v, i) + ' ₵' : ''}</p>` : (E.buyable(i) ? '<p class="small">À vendre.</p>' : '');
+  const acts = own ? [
+    btn(c.type==='prop' && (st==='roll'||st==='act') && !E.canBuild(v, k, i), 'build', v.lvl[i]===E.MAX_LVL-1 ? 'Ériger la tour (' + GR[c.g].build + ' ₵)' : 'Installer une antenne (' + (c.g!==undefined ? GR[c.g].build : '') + ' ₵)'),
+    btn(c.type==='prop' && (st==='roll'||st==='act'||st==='debt') && !E.canSell(v, k, i), 'sell', 'Démonter (+' + (c.g!==undefined ? GR[c.g].build/2 : '') + ' ₵)'),
+    btn((st==='roll'||st==='act'||st==='debt'||st==='buy') && !E.canMort(v, k, i), 'mort', 'Hypothéquer (+' + E.mortValue(i) + ' ₵)'),
+    btn((st==='roll'||st==='act') && !E.canUnmort(v, k, i), 'unmort', 'Lever l\'hypothèque (' + E.unmortCost(i) + ' ₵)')
+  ].join('') : '';
+  const why = own && c.type==='prop' && (st==='roll'||st==='act') ? E.canBuild(v, k, i) : null;
+  return `<div class="box deed" style="--g:${c.type==='prop' ? GR[c.g].color : ICOCOL[c.type] || '#3df2ff'}"><h2>${esc(c.name)}</h2>${owner}${body}
+    ${acts ? `<div class="row" style="flex-wrap:wrap;justify-content:flex-start">${acts}</div>` : ''}
+    ${why && o===k ? `<p class="small">Construire : ${esc(why)}</p>` : ''}
+    ${UI.flash ? `<p class="flash">${esc(UI.flash)}</p>` : ''}
+    <button class="btn full" data-act="closecell">Fermer</button></div>`;
+}
+
+const tradable = (v, k) => B.filter(c => v.owner[c.i]===k && E.buyable(c.i) && !(c.type==='prop' && E.GROUP_CELLS[c.g].some(x => v.lvl[x] > 0)));
+function tradeItem(c, side, on){
+  return `<li><label><input type="checkbox" data-tr="${side}" value="${c.i}"${on ? ' checked' : ''}><span class="sw" style="--g:${c.type==='prop' ? GR[c.g].color : '#b18bff'}"></span>${esc(c.name)}${''}</label></li>`;
+}
+function tradeHTML(v){
+  const T = UI.trade, me = v.me;
+  const others = v.players.map((p, k) => k).filter(k => k!==me && !v.players[k].out);
+  if(T.to===null || !others.includes(T.to)) T.to = others[0];
+  const mineC = tradable(v, me), theirC = tradable(v, T.to);
+  return `<div class="box"><h2>Proposer un échange</h2>
+    <div class="row" style="flex-wrap:wrap;justify-content:flex-start;gap:6px">${others.map(k => `<button class="btn small${k===T.to ? ' primary' : ''}" data-trto="${k}">${esc(v.players[k].name)}</button>`).join('')}</div>
+    <div class="tradecols" style="margin-top:10px">
+      <div><h3>Vous donnez</h3><ul>${mineC.length ? mineC.map(c => tradeItem(c, 'give', T.give.has(c.i))).join('') : '<li class="small">Aucun secteur échangeable.</li>'}</ul>
+        <label for="tgc">Crédits (vous avez ${v.players[me].cash})</label><input id="tgc" type="number" min="0" max="${v.players[me].cash}" step="10" value="${T.gc || ''}" placeholder="0"></div>
+      <div><h3>Vous recevez</h3><ul>${theirC.length ? theirC.map(c => tradeItem(c, 'get', T.get.has(c.i))).join('') : '<li class="small">Aucun secteur échangeable.</li>'}</ul>
+        <label for="ttc">Crédits (${esc(v.players[T.to].name)} a ${v.players[T.to].cash})</label><input id="ttc" type="number" min="0" max="${v.players[T.to].cash}" step="10" value="${T.tc || ''}" placeholder="0"></div>
+    </div>
+    <p class="small">Les secteurs d'un quartier où il y a des constructions ne s'échangent pas. Un secteur hypothéqué garde son hypothèque.</p>
+    ${UI.flash ? `<p class="flash">${esc(UI.flash)}</p>` : ''}
+    <div class="row"><button class="btn primary" data-act="sendoffer">Envoyer l'offre</button><button class="btn" data-act="closetrade">Annuler</button></div></div>`;
+}
+function offerHTML(v){
+  const o = v.offer, from = v.players[o.from];
+  const list = cells => cells.length ? `<ul>${cells.map(i => `<li><span class="sw" style="display:inline-block;width:8px;height:14px;margin-right:6px;background:${B[i].type==='prop' ? GR[B[i].g].color : '#b18bff'}"></span>${esc(B[i].name)}${v.mort[i] ? ' (hypothéqué)' : ''}</li>`).join('')}</ul>` : '';
+  const side = (cells, cash) => (list(cells) + (cash ? `<p class="num" style="color:var(--gold)">${M(cash)}</p>` : '')) || '<p class="small">Rien</p>';
+  return `<div class="box offer-card"><h2>Offre de ${esc(from.name)}</h2>
+    <div class="tradecols"><div><h3>Vous recevez</h3>${side(o.give.cells, o.give.cash)}</div><div><h3>Vous donnez</h3>${side(o.get.cells, o.get.cash)}</div></div>
+    <div class="row"><button class="btn primary" data-act="accept">Accepter</button><button class="btn" data-act="refuse">Refuser</button></div></div>`;
+}
+function renderOverlay(v){
+  const o = $('ov');
+  let html = '';
+  const inGame = v && (MODE==='solo' || MODE==='multi');
+  if(UI.ov==='rules') html = rulesHTML();
+  else if(inGame && v.offer && v.offer.to===v.me && v.phase==='play' && !(NET && NET.pending)) html = offerHTML(v);
+  else if(inGame && UI.trade) html = tradeHTML(v);
+  else if(inGame && UI.cell!==null) html = deedHTML(v, UI.cell);
+  else if(inGame && v.phase==='over' && UI.ov!=='closed'){
+    const rows = v.ranking.map((k, pos) => { const p = v.players[k]; return `<tr><td>${pos+1}. <b style="color:${PCOL[k]}">${esc(p.name)}</b>${k===v.me ? ' (vous)' : ''}</td><td>${p.out ? 'faillite' : ''}</td><td class="r num">${p.out ? '—' : M(E.worth(v, k))}</td></tr>`; }).join('');
+    const win = v.players[v.ranking[0]];
+    html = `<div class="box"><h2 class="neon">${v.ranking[0]===v.me ? 'Néocité est à vous !' : esc(win.name) + ' contrôle Néocité'}</h2>
+      <p class="small">${v.endWhy==='time' ? 'Le temps est écoulé : le classement suit la fortune totale (crédits, secteurs et constructions).' : 'Tous les autres runners ont fait faillite.'}</p>
+      <table class="t"><thead><tr><th>Joueur</th><th></th><th class="r">Fortune</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="row">${MODE==='solo' ? '<button class="btn primary" data-act="solo">Rejouer</button><button class="btn" data-act="quit">Menu</button>'
+        : isLocal() ? '<button class="btn primary" data-act="relobby">Nouvelle partie</button><button class="btn" data-act="closeov">Voir le plateau</button>' : '<button class="btn" data-act="closeov">Voir le plateau</button>'}</div></div>`;
+  } else if(inGame && v.phase==='play' && v.players[v.me].out && UI.ov!=='closed'){
+    html = `<div class="box"><h2>Faillite…</h2><p>Vos secteurs sont passés à vos créanciers. La partie continue sans vous.</p>
+      <div class="row">${MODE==='solo' ? '<button class="btn primary" data-act="solo">Rejouer</button>' : ''}<button class="btn" data-act="closeov">Regarder la suite</button></div></div>`;
+  }
+  o.innerHTML = html ? `<div class="ov" role="dialog" aria-modal="true">${html}</div>` : '';
+}
+
+function rulesHTML(){
+  const G0 = GR.map((g, k) => `<li><b style="color:${g.color}">${esc(g.name)}</b> : ${E.GROUP_CELLS[k].map(i => esc(B[i].name) + ' (' + B[i].price + ')').join(', ')} · antenne ${g.build} ₵</li>`).join('');
+  return `<div class="box rules"><h2>Règles de Néocité</h2>
+  <h3>But</h3><p>Être le dernier runner solvable. Avec une durée limitée, la partie s'arrête à la fin du dernier tour et le plus riche gagne (crédits + prix des secteurs, la moitié s'ils sont hypothéqués, + constructions).</p>
+  <h3>Un tour</h3><ol>
+    <li>Lancez les deux dés et avancez. Chaque passage par l'<b>Uplink</b> rapporte ${E.SALARY} ₵. Chacun commence avec ${M(E.START_CASH)}.</li>
+    <li>Secteur ou monorail libre : achetez-le au prix indiqué, ou laissez-le. Possédé par un autre : payez-lui le loyer (sauf s'il est hypothéqué).</li>
+    <li><b>Glitch</b> : tirez une carte. <b>Taxe</b> : payez. <b>Traçage</b> : direction l'Isolement.</li>
+    <li>Un double vous fait rejouer. Trois doubles de suite : surchauffe, direction l'Isolement.</li>
+  </ol>
+  <h3>Quartiers et constructions</h3><p>Le loyer double quand vous possédez tout un quartier. Vous pouvez alors y installer des antennes (jusqu'à 4 par secteur, en les répartissant de façon égale), puis une tour. Chaque construction fait grimper le loyer. On construit pendant son tour, avant ou après avoir lancé les dés.</p>
+  <ul>${G0}</ul>
+  <p><b>Monorails</b> (200 ₵) : loyer 25, 50, 100 ou 200 ₵ selon le nombre de stations possédées.</p>
+  <h3>Isolement</h3><p>Pour sortir : faites un double, payez ${E.JAIL_FINE} ₵ avant de lancer, ou utilisez un passe-droit. Au 3e essai raté, vous payez ${E.JAIL_FINE} ₵ et avancez. Tomber sur la case en simple visite ne fait rien.</p>
+  <h3>Crédits et faillite</h3><p>Besoin d'argent ? Démontez des constructions (moitié du prix rendu) ou hypothéquez un secteur (moitié de son prix ; pour lever l'hypothèque, payez 55 %). Si vous ne pouvez pas payer une dette même en vendant tout, c'est la faillite : vos biens vont à votre créancier, ou retournent en vente si vous deviez à la banque.</p>
+  <h3>Échanges</h3><p>Pendant votre tour, proposez à un autre joueur d'échanger des secteurs et des crédits. Il accepte ou refuse. Pas d'échange dans un quartier où il y a des constructions.</p>
+  <button class="btn primary full" data-act="closerules">Compris</button></div>`;
+}
+
+/* ===== Interactions ===== */
+document.addEventListener('click', e => {
+  const b = e.target.closest('button,[data-act]');
+  if(!b || b.disabled) return;
+  const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  const SFX = window.NeociteSound;
+  if(b.dataset.cell !== undefined){ UI.cell = +b.dataset.cell; UI.flash = ''; if(SFX) SFX.play('tick'); return render(); }
+  if(b.dataset.do){ const c = +b.dataset.c; return act({ t:b.dataset.do, c }); }
+  if(b.dataset.trto !== undefined){ UI.trade.to = +b.dataset.trto; UI.trade.get.clear(); UI.trade.tc = 0; return render(); }
+  const a = b.dataset.act;
+  switch(a){
+    case 'rules': UI.ov = 'rules'; return render();
+    case 'sound': if(SFX) SFX.toggle(); return render();
+    case 'closerules': UI.ov = null; return render();
+    case 'closeov': UI.ov = 'closed'; return render();
+    case 'closecell': UI.cell = null; UI.flash = ''; return render();
+    case 'solo': {
+      const n = $('nick'); if(n) ls(NICK, n.value.trim().slice(0,20));
+      const nb = $('nbots'); if(nb) UI.soloBots = +nb.value;
+      const d = $('dur'); if(d) UI.dur = +d.value;
+      if(NET) leaveRoom();
+      return startSolo();
+    }
+    case 'resume': {
+      try{ G = JSON.parse(ls('neocite.solo')); }catch(err){ G = null; }
+      if(!G) return;
+      MODE = 'solo'; UI.ov = null; render(); return scheduleBot();
+    }
+    case 'create': {
+      const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur'; ls(NICK, nk);
+      return openRoom({ code:newCode(), nick:nk, host:true, bots:0, dur:UI.dur });
+    }
+    case 'quit':
+      if(MODE==='solo'){ clearTimeout(botT); G = null; MODE = 'menu'; UI.ov = null; UI.cell = null; UI.trade = null; return render(); }
+      return leaveRoom();
+    case 'bots-': NET.bots = Math.max(0, Math.min(NET.bots, 6 - lobbySeats().filter(s=>!s.bot).length) - 1); save(); pushPresence(); return render();
+    case 'bots+': NET.bots = Math.min(5, NET.bots + 1); save(); pushPresence(); return render();
+    case 'start': return startOnline();
+    case 'relobby': G = null; MODE = 'lobby'; UI.ov = null; save(); pushPresence(); return render();
+    case 'botify': return botify(+b.dataset.i);
+    case 'roll': return act({ t:'roll' });
+    case 'payjail': return act({ t:'payjail' });
+    case 'usefree': return act({ t:'usefree' });
+    case 'buy': return act({ t:'buy' });
+    case 'pass': return act({ t:'pass' });
+    case 'end': return act({ t:'end' });
+    case 'paydebt': return act({ t:'pay' });
+    case 'askbk': UI.confirmBk = true; return render();
+    case 'nobk': UI.confirmBk = false; return render();
+    case 'bankrupt': UI.confirmBk = false; return act({ t:'bankrupt' });
+    case 'accept': return act({ t:'accept' });
+    case 'refuse': return act({ t:'refuse' });
+    case 'canceloffer': return act({ t:'cancel' });
+    case 'seeoffer': return render();
+    case 'trade': UI.trade = { to:null, give:new Set(), get:new Set(), gc:0, tc:0 }; UI.cell = null; UI.flash = ''; return render();
+    case 'closetrade': UI.trade = null; UI.flash = ''; return render();
+    case 'sendoffer': {
+      const T = UI.trade; if(!T) return;
+      const o = { t:'offer', to:T.to, give:{ cells:[...T.give], cash:Math.max(0, Math.floor(+T.gc || 0)) }, get:{ cells:[...T.get], cash:Math.max(0, Math.floor(+T.tc || 0)) } };
+      UI.trade = null;
+      return act(o);
+    }
+  }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if(t.id==='nbots') UI.soloBots = +t.value;
+  if(t.id==='dur') UI.dur = +t.value;
+  if(t.id==='ldur' && NET){ NET.dur = +t.value; save(); pushPresence(); }
+  if(t.dataset.tr && UI.trade){ const s = t.dataset.tr==='give' ? UI.trade.give : UI.trade.get; t.checked ? s.add(+t.value) : s.delete(+t.value); }
+});
+document.addEventListener('input', e => {
+  if(!UI.trade) return;
+  if(e.target.id==='tgc') UI.trade.gc = e.target.value;
+  if(e.target.id==='ttc') UI.trade.tc = e.target.value;
+});
+document.addEventListener('submit', e => {
+  if(e.target.id!=='joinform') return;
+  e.preventDefault();
+  const code = ($('joinin').value || '').trim().toUpperCase();
+  const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur';
+  if(!/^[A-Z0-9]{4}$/.test(code)){ UI.menuMsg = 'Le code fait 4 caractères.'; return render(); }
+  ls(NICK, nk); UI.menuMsg = '';
+  openRoom({ code, nick:nk, host:false });
+});
+document.addEventListener('keydown', e => {
+  if(e.key!=='Escape') return;
+  if(UI.ov==='rules'){ UI.ov = null; return render(); }
+  if(UI.trade){ UI.trade = null; return render(); }
+  if(UI.cell!==null){ UI.cell = null; return render(); }
+});
+
+/* ===== Démarrage ===== */
+(function boot(){
+  let rec = null;
+  try{ rec = JSON.parse(ss('neocite.multi') || 'null'); }catch(e){}
+  // Invitation depuis le hub Tablée : ?create=CODE (hôte) ou ?join=CODE (invité)
+  try{
+    const qp = new URLSearchParams(location.search), inv = (qp.get('join') || qp.get('create') || '').toUpperCase();
+    if(/^[A-Z0-9]{4}$/.test(inv)){
+      if(!rec || rec.code!==inv) rec = { code:inv, nick:nick() || 'Joueur', host:qp.has('create'), bots:0, dur:UI.dur };
+      history.replaceState(null, '', location.pathname);
+    }
+  }catch(e){}
+  if(rec && ONLINE && /^[A-Z0-9]{4}$/.test(rec.code || '')) openRoom(rec);
+  else render();
+})();
+})();
+</script>
+</body>
+</html>
