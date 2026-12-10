@@ -6,7 +6,7 @@
 <title>Écho stellaire</title>
 <meta name="claude:search" content="Écho stellaire est un jeu de déduction en solo dans l'espace : des corps célestes colorés sont cachés dans un secteur de nébuleuse, le joueur envoie des lasers depuis les balises du bord et lit où ressort chaque laser et de quelle couleur. Il place ses hypothèses sur la grille, peut sonder une case, puis soumet sa carte. Un mode multijoueur à deux permet à chacun de cacher ses corps et de deviner ceux de l'autre, tour par tour. Casse-tête de rayons réfléchis et de mélange de couleurs, fond spatial violet sombre.">
 <script src="config.js"></script>
-<script src="vendor/supabase.js"></script>
+<script src="../shared/vendor/supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -22,6 +22,7 @@
 html,body{margin:0}
 body{background:radial-gradient(1200px 600px at 20% -10%,#2a1a55 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 h1,h2,.num,summary{font-family:"Chakra Petch",Nunito,sans-serif}
+.home{flex-basis:100%;color:var(--mute);text-decoration:none;font-weight:700;font-size:14px}.home:hover{color:var(--acc)}
 .top{padding:18px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;max-width:1240px;margin:0 auto}
 h1{margin:0;font-size:clamp(30px,4.5vw,44px);line-height:1.05;letter-spacing:-.01em}
 .top p{margin:0;color:var(--mute);max-width:62ch}
@@ -100,6 +101,7 @@ input{font:16px Nunito;min-height:44px;border-radius:10px;border:2px solid #3d38
 </head>
 <body>
 <header class="top">
+  <a class="home" href="../">← Tablée</a>
   <h1>Écho stellaire</h1>
   <p>Des corps célestes se cachent dans ce secteur de la nébuleuse. Envoyez des lasers depuis les balises, notez où ils ressortent et de quelle couleur, puis dressez la carte du secteur.</p>
 </header>
@@ -680,6 +682,12 @@ function boot(data){
   }
   SOLO=S;
   try{ const m=JSON.parse(ls('echo3.multi')||'null'); if(m&&m.multi&&typeof m.room==='string'&&/^[A-Z0-9]{4}$/.test(m.room)){ MULTI=m; } }catch(e){}
+  /* Invitation depuis le hub Tablée : ?create=CODE (hôte) ou ?join=CODE (invité) */
+  try{ const qp=new URLSearchParams(location.search), inv=(qp.get('join')||qp.get('create')||'').toUpperCase();
+    if(/^[A-Z0-9]{4}$/.test(inv)){
+      if(!MULTI||MULTI.room!==inv){ MULTI=freshM(inv,(ls('echo.nick')||'').trim().slice(0,20)); }
+      S=MULTI; save(); history.replaceState(null,'',location.pathname); render(); }
+  }catch(e){}
   initRoom();
 }
 window.claude?.hot?.snapshot?.(()=>SOLO||S);
