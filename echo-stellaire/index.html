@@ -314,7 +314,8 @@ const art=col=>({R:'un corps rouge',Y:'un corps jaune',B:'un corps bleu',W:'un c
 function hypoMap(){ return boardMap(Object.entries(S.hypo).map(([id,h])=>({id,cells:h.cells}))); }
 function msg(t){ S.msg=t; }
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v);}catch(e){return null} }
-function save(){ if(S.lobby) return; ls(S.multi?'echo4.multi':'echo4.state', JSON.stringify(S)); }
+function ss(k,v){ try{ if(v===undefined) return sessionStorage.getItem(k); if(v===null) sessionStorage.removeItem(k); else sessionStorage.setItem(k,v);}catch(e){return null} }
+function save(){ if(S.lobby) return; if(S.multi) ss('echo4.multi', JSON.stringify(S)); else ls('echo4.state', JSON.stringify(S)); }
 function saveBest(){ const k='echo.best'+S.mode, b=+ls(k)||0; if(!b||S.shots.length<b) ls(k,String(S.shots.length)); }
 function bestTxt(){ const b=+ls('echo.best'+S.mode); return b?`Votre record en mode ${S.mode==='E'?'expert':'base'} : ${b}.`:''; }
 
@@ -501,6 +502,8 @@ function outcome(){
       } else if(!isF&&fOK) return {w:f.who, why:'fin', by:x.who};
     }
   }
+  const gm=me.q.findIndex(q=>q.k==='g'), go=op.q.findIndex(q=>q.k==='g');
+  if(gm>=0||go>=0) return gm>=0 && (go<0||gm<=go) ? {w:'opp',why:'abandon',by:'me'} : {w:'me',why:'abandon',by:'opp'};
   return null;
 }
 function turnInfo(){
@@ -567,7 +570,7 @@ async function joinRoom(code){
   catch(e){ ROOM=null; withM(()=>S.msg='Impossible de rejoindre ce salon pour l\'instant.'); if(S===MULTI) render(); return; }
   lastPres=''; ROOM.onPeers(()=>sync(), ()=>{}); sync();
 }
-function leaveRoom(){ if(ROOM){ ROOM.leave().catch(()=>{}); } ROOM=null; MULTI=null; OPP=null; lastPres=''; ls('echo4.multi',''); hideOv(); S=LOBBY; LOBBY.msg=''; render(); }
+function leaveRoom(){ if(ROOM){ ROOM.leave().catch(()=>{}); } ROOM=null; MULTI=null; OPP=null; lastPres=''; ss('echo4.multi',null); hideOv(); S=LOBBY; LOBBY.msg=''; render(); }
 function setupErr(){
   if(BASE.some(p=>!S.mine[p.id])) return 'Placez vos 5 corps avant d\'être prêt.';
   const m=mineMap();
@@ -647,8 +650,8 @@ document.querySelector('.modes').addEventListener('click',e=>{
 });
 /* Supabase Realtime (hébergement indépendant) : même interface que le salon claude.ai — join(nom) → presence / peers / onPeers / leave */
 function supabaseRooms(cfg){
-  const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey), me=rid()+rid();
   return { join: name=>new Promise((res,rej)=>{
+    const me=rid()+rid(), sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'echo-rt-'+me}});
     const ch=sb.channel(name,{config:{presence:{key:me}}}); let cur=[], subs=[], mine={}, done=false;
     const rebuild=()=>{ const st=ch.presenceState(); cur=Object.entries(st).map(([k,a])=>{ const last=a[a.length-1]||{}; return {peer:k,sameTab:k===me,isMe:k===me,kind:'viewer',guest:false,by:null,presence:(last.p&&typeof last.p==='object')?last.p:{},updatedAt:Date.now()}; }); subs.forEach(f=>f({peers:cur})); };
     ch.on('presence',{event:'sync'},rebuild);
@@ -657,7 +660,7 @@ function supabaseRooms(cfg){
         res({ name, peers:()=>cur, connected:()=>true,
           presence:async p=>{ mine={...mine,...p}; await ch.track({p:mine}); },
           onPeers:f=>{ subs.push(f); return ()=>{ subs=subs.filter(x=>x!==f); }; },
-          leave:async()=>{ await sb.removeChannel(ch); } }); }
+          leave:async()=>{ try{ await ch.untrack(); }catch(e){} await sb.removeChannel(ch); try{ sb.realtime.disconnect(); }catch(e){} } }); }
       else if((st==='CHANNEL_ERROR'||st==='TIMED_OUT')&&!done){ done=true; rej(new Error(st)); }
     });
   }) };
@@ -681,7 +684,7 @@ function boot(data){
     S.sel='w'; S.msg='Quelques lasers sont déjà partis : à vous de jouer.'; save(); render();
   }
   SOLO=S;
-  try{ const m=JSON.parse(ls('echo4.multi')||'null'); if(m&&m.multi&&typeof m.room==='string'&&/^[A-Z0-9]{4}$/.test(m.room)){ MULTI=m; } }catch(e){}
+  try{ const m=JSON.parse(ss('echo4.multi')||'null'); if(m&&m.multi&&typeof m.room==='string'&&/^[A-Z0-9]{4}$/.test(m.room)){ MULTI=m; } }catch(e){}
   /* Invitation depuis le hub Tablée : ?create=CODE (hôte) ou ?join=CODE (invité) */
   try{ const qp=new URLSearchParams(location.search), inv=(qp.get('join')||qp.get('create')||'').toUpperCase();
     if(/^[A-Z0-9]{4}$/.test(inv)){
