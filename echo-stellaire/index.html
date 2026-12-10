@@ -171,7 +171,7 @@ input{font:16px Nunito;min-height:44px;border-radius:10px;border:2px solid #3d38
         <li>Reposer une question déjà posée est gratuit.</li>
       </ul>
       <p>Les corps ne se touchent jamais par un côté, seulement par un coin, et aucun n'est entièrement caché aux balises. Ils peuvent être tournés ou retournés. Votre carte est juste si chaque balise donne la même réponse que le vrai secteur. Vous avez 2 tentatives : après deux erreurs, la mission échoue.</p>
-      <p><b>Multijoueur à 2 :</b> chacun cache ses 5 corps dans son propre secteur, puis on joue chacun son tour : une question (laser ou case sondée) ou une carte soumise. Le jeu répond à la place de l'adversaire. Une carte fausse fait perdre. Si le premier joueur trouve, le second a une dernière chance : s'il trouve aussi, c'est l'égalité.</p>
+      <p><b>Multijoueur à 2 :</b> chacun cache ses 5 corps dans son propre secteur, puis on joue chacun son tour : une question (laser ou case sondée) ou une carte soumise. Le jeu répond à la place de l'adversaire. Une carte fausse fait perdre. Si le premier joueur trouve, le second a une dernière chance : s'il trouve aussi, c'est l'égalité. Celui qui crée la partie choisit les règles de base ou expertes.</p>
       <div class="mix" id="mix"></div>
     </details>
   </aside>
@@ -465,7 +465,7 @@ const BASE=piecesFor('B');
 const SOLID={S:[0,1,2,3],tl:[0,3],tr:[0,1],br:[1,2],bl:[2,3]};
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const rid=()=>Array.from({length:8},()=>AL[Math.floor(Math.random()*AL.length)]).join('');
-function freshM(code,nick){ return {multi:true, room:code, code, pid:rid(), nick, phase:'setup', ready:false, mine:{}, qs:[], hypo:{}, shots:[], sel:'w', rot:0, flip:false, probe:false, focus:null, status:'play', mode:'B', msg:'', tries:0}; }
+function freshM(code,nick,host){ return {multi:true, room:code, code, pid:rid(), nick, host:!!host, phase:'setup', ready:false, mine:{}, qs:[], hypo:{}, shots:[], sel:'w', rot:0, flip:false, probe:false, focus:null, status:'play', mode:'B', msg:'', tries:0}; }
 function tgt(){ return S.multi && S.phase==='setup' ? S.mine : S.hypo; }
 function canEdit(){ if(S.lobby||S.status!=='play') return false; if(!S.multi) return true; return S.phase==='setup' ? !S.ready : S.phase==='play'; }
 function mineMap(){ return boardMap(Object.entries(S.mine).map(([id,h])=>({id,cells:h.cells}))); }
@@ -475,11 +475,13 @@ function withM(fn){ const k=S; S=MULTI; try{ return fn(); } finally { S=k; } }
 const arr=v=>Array.isArray(v)?v.slice(0,120):[];
 const T5=new Set(Object.keys(SOLID));
 const okCells=c=>Array.isArray(c)&&c.length>0&&c.length<=8&&c.every(a=>Array.isArray(a)&&Number.isInteger(a[0])&&Number.isInteger(a[1])&&inside(a[0],a[1])&&T5.has(a[2]));
-const okPiece=p=>!!p&&BASE.some(b=>b.id===p.id)&&okCells(p.cells);
+const okPiece=p=>!!p&&PIECES.some(b=>b.id===p.id)&&okCells(p.cells);
+const SET=()=>piecesFor(S.mode);
+const oppMode=()=>OPP&&OPP.presence.mode==='E'?'E':'B';
 function okQ(q){ if(!q||typeof q!=='object') return false;
   if(q.k==='p') return Number.isInteger(q.p)&&q.p>=1&&q.p<=PORTS.length;
   if(q.k==='c') return Number.isInteger(q.x)&&Number.isInteger(q.y)&&inside(q.x,q.y);
-  if(q.k==='s') return Array.isArray(q.h)&&q.h.length===BASE.length&&q.h.every(okPiece);
+  if(q.k==='s') return Array.isArray(q.h)&&q.h.length===SET().length&&q.h.every(okPiece);
   return q.k==='g'; }
 const oppQs=()=>OPP?arr(OPP.presence.qs).map(q=>okQ(q)?q:{k:'g'}):[];
 const oppName=()=>OPP&&typeof OPP.presence.nick==='string'&&OPP.presence.nick.trim()?OPP.presence.nick.trim().slice(0,20):'Adversaire';
@@ -522,7 +524,7 @@ function turnInfo(){
 }
 function multiStatus(){
   if(S.lobby) return ROOMNS===null ? '' : (S.msg||'Créez une partie ou rejoignez celle d\'un ami avec son code.');
-  if(S.phase==='setup') return S.ready ? (OPP?`En attente que ${oppName()} soit prêt.`:'En attente d\'un adversaire.') : 'Cachez vos 5 corps (sans contact par un côté), puis touchez « Je suis prêt ». Touchez une balise pour tester un laser.';
+  if(S.phase==='setup') return S.ready ? (OPP?(OPP.presence.ready&&S.mode!==oppMode()?'Vos règles diffèrent de celles de l\'adversaire : l\'hôte doit les choisir.':`En attente que ${oppName()} soit prêt.`):'En attente d\'un adversaire.') : `Règles ${rulesTxt()}. Cachez vos ${SET().length} corps (sans contact par un côté), puis touchez « Je suis prêt ». Touchez une balise pour tester un laser.`;
   const ti=turnInfo();
   if(ti.why==='over') return resultText(ti.oc)[0];
   if(!OPP) return 'Adversaire déconnecté : la partie reprendra à son retour.';
@@ -542,14 +544,14 @@ function buildShots(){
   const ans=arr(OPP?OPP.presence.ans:[]);
   S.shots=S.qs.map((q,i)=>{ const a=ans[i];
     if(q.k==='p') return a&&Number.isInteger(a.e)&&typeof a.m==='string'&&MIXES[a.m]?{port:q.p,exit:a.e||null,mix:a.m}:{port:q.p,pending:true};
-    if(q.k==='c') return a&&typeof a.c==='string'?{cell:q.x+','+q.y,col:['R','Y','B','W'].includes(a.c)?a.c:null}:{cell:q.x+','+q.y,pending:true};
+    if(q.k==='c') return a&&typeof a.c==='string'?{cell:q.x+','+q.y,col:['R','Y','B','W','T','K'].includes(a.c)?a.c:null}:{cell:q.x+','+q.y,pending:true};
     if(q.k==='s') return {sub:true, ok:a&&typeof a.ok==='boolean'?a.ok:null};
     return {give:true};
   });
 }
 function push(){
   if(!ROOM||!S||!S.multi||S.lobby) return;
-  const p={g:'echo', pid:S.pid, nick:String(S.nick||'').slice(0,20), ready:!!S.ready, qs:S.qs, ans:myAnswers()};
+  const p={g:'echo', pid:S.pid, nick:String(S.nick||'').slice(0,20), host:!!S.host, mode:S.mode==='E'?'E':'B', ready:!!S.ready, qs:S.qs, ans:myAnswers()};
   if(S.status==='over') p.reveal=Object.entries(S.mine).map(([id,h])=>({id,cells:h.cells}));
   const j=JSON.stringify(p); if(j!==lastPres){ lastPres=j; ROOM.presence(p).catch(()=>{}); }
 }
@@ -558,7 +560,8 @@ function sync(){
   withM(()=>{
     const ps=(ROOM?ROOM.peers():[]).filter(p=>!p.sameTab&&p.presence&&p.presence.g==='echo'&&typeof p.presence.pid==='string'&&p.presence.pid!==S.pid);
     ps.sort((a,b)=>a.presence.pid<b.presence.pid?-1:1); OPP=ps[0]||null;
-    if(S.ready&&OPP&&OPP.presence.ready&&S.phase==='setup'){ S.phase='play'; S.sel='w'; S.msg=''; }
+    if(OPP&&!S.host&&OPP.presence.host&&S.phase==='setup'&&S.mode!==oppMode()) setMode(oppMode(),true);
+    if(S.ready&&OPP&&OPP.presence.ready&&S.phase==='setup'&&S.mode===oppMode()){ S.phase='play'; S.sel='w'; S.msg=''; }
     buildShots();
     const oc=outcome();
     if(oc&&S.status==='play'){ S.status='over'; S.msg=''; const [t,p]=resultText(oc); setTimeout(()=>{ if(S===MULTI) showOv(t,p); },0); }
@@ -575,13 +578,21 @@ async function joinRoom(code){
   lastPres=''; ROOM.onPeers(()=>sync(), ()=>{}); sync();
 }
 function leaveRoom(){ if(ROOM){ ROOM.leave().catch(()=>{}); } ROOM=null; MULTI=null; OPP=null; lastPres=''; ss('echo4.multi',null); hideOv(); S=LOBBY; LOBBY.msg=''; render(); }
+function setMode(m,fromHost){
+  S.mode=m; const ids=SET().map(p=>p.id);
+  for(const id of Object.keys(S.mine)) if(!ids.includes(id)) delete S.mine[id];
+  S.sel=SET().find(p=>!S.mine[p.id])?.id||null;
+  if(S.ready&&SET().some(p=>!S.mine[p.id])) S.ready=false;
+  S.msg = fromHost ? (m==='E'?`${oppName()} a choisi les règles expertes : cachez aussi le prisme et le trou noir.`:`${oppName()} a choisi les règles de base.`) : '';
+}
+const rulesTxt=()=>S.mode==='E'?'expertes (prisme et trou noir)':'de base';
 function setupErr(){
-  if(BASE.some(p=>!S.mine[p.id])) return 'Placez vos 5 corps avant d\'être prêt.';
+  if(SET().some(p=>!S.mine[p.id])) return `Placez vos ${SET().length} corps avant d'être prêt.`;
   const m=mineMap();
   for(const [k,c] of m){ const [x,y]=k.split(',').map(Number);
     for(const d of SOLID[c.t]){ const o=m.get((x+DIRS[d][0])+','+(y+DIRS[d][1])); if(o&&o.id!==c.id&&SOLID[o.t].includes((d+2)%4)) return 'Deux corps se touchent par un côté : ils ne peuvent se toucher que par un coin.'; } }
   const seen=new Set(); PORTS.forEach(p=>trace(m,p.id).hit.forEach(i=>seen.add(i)));
-  const hid=BASE.find(p=>!seen.has(p.id)); return hid ? `${hid.name} est entièrement caché aux balises : déplacez-le.` : '';
+  const hid=SET().find(p=>!seen.has(p.id)); return hid ? `${hid.name} est entièrement caché aux balises : déplacez-le.` : '';
 }
 function reduceM(a){
   const ti=turnInfo();
@@ -597,10 +608,11 @@ function reduceM(a){
   } else if(a.type==='check'){
     if(S.phase==='setup'){ const err=setupErr(); if(err){ S.msg=err; return render(); } S.ready=true; S.sel=null; S.strace=null; S.msg=''; }
     else { if(!ti.t){ S.msg=multiStatus(); return render(); }
-      if(BASE.some(p=>!S.hypo[p.id])){ S.msg='Placez tous les corps sur votre carte avant de la soumettre.'; return render(); }
+      if(SET().some(p=>!S.hypo[p.id])){ S.msg='Placez tous les corps sur votre carte avant de la soumettre.'; return render(); }
       S.qs.push({k:'s',h:Object.entries(S.hypo).map(([id,h])=>({id,cells:h.cells}))}); S.msg='Carte soumise, vérification…'; }
   } else if(a.type==='give'){ if(S.phase==='play'&&S.status==='play') S.qs.push({k:'g'}); else return leaveRoom(); }
-  else if(a.type==='random'){ S.mine={}; generate(rid(),'B').forEach(p=>S.mine[p.id]={cells:p.cells}); S.sel=null; S.msg=''; }
+  else if(a.type==='random'){ S.mine={}; generate(rid(),S.mode).forEach(p=>S.mine[p.id]={cells:p.cells}); S.sel=null; S.msg=''; }
+  else if(a.type==='rules'){ if(S.phase!=='setup'||!S.host||S.ready||!['B','E'].includes(a.mode)) return; setMode(a.mode,false); }
   else return reduce(a);
   save(); push(); sync();
 }
@@ -631,16 +643,18 @@ function renderMP(){
     <ul><li><span>${esc(S.nick||'Vous')} (vous)</span><span>${S.ready?'prêt':'se prépare'} · ${S.qs.length} q.</span></li>
     <li><span>${OPP?esc(oppName()):'En attente d\'un adversaire…'}</span><span>${OPP?(OPP.presence.ready?'prêt':'se prépare')+' · '+oq.length+' q.':''}</span></li></ul>
     <div class="turn ${ti.t?'me':''}">${esc(multiStatus())}</div>
+    ${S.phase==='setup'?(S.host&&!S.ready?`<div class="row" role="group" aria-label="Règles"><button class="btn ${S.mode==='B'?'primary':''}" data-act="rules" data-mode="B" aria-pressed="${S.mode==='B'}">Règles de base</button><button class="btn ${S.mode==='E'?'primary':''}" data-act="rules" data-mode="E" aria-pressed="${S.mode==='E'}">Expert</button></div>`:`<p class="small">Règles ${rulesTxt()}${S.host?'':', choisies par l\'hôte'}.</p>`):''}
     ${S.phase==='setup'&&!S.ready?'<button class="btn" data-act="random">Placement aléatoire</button>':''}
     ${S.phase==='play'?`<div><h2>Mon secteur</h2><p class="small" style="margin:2px 0 6px">Ce que ${esc(oppName())} cherche.${lastTxt?' Sa dernière question : '+lastTxt+'.':''}</p>${mini}</div>`:''}
     ${S.phase==='play'&&S.status==='play'?'<button class="btn" data-act="give">Abandonner</button>':''}`;
 }
 document.getElementById('mp').addEventListener('click',e=>{
   const b=e.target.closest('[data-act]'); if(!b) return; const k=b.dataset.act;
-  if(k==='create'){ const nick=(document.getElementById('nick').value||'').trim().slice(0,20); ls('echo.nick',nick); const code=Array.from({length:4},()=>AL[Math.floor(Math.random()*AL.length)]).join(''); MULTI=freshM(code,nick); S=MULTI; save(); render(); joinRoom(code); }
+  if(k==='create'){ const nick=(document.getElementById('nick').value||'').trim().slice(0,20); ls('echo.nick',nick); const code=Array.from({length:4},()=>AL[Math.floor(Math.random()*AL.length)]).join(''); MULTI=freshM(code,nick,true); S=MULTI; save(); render(); joinRoom(code); }
   if(k==='leave') leaveRoom();
   if(k==='random') act({type:'random'});
   if(k==='give') act({type:'give'});
+  if(k==='rules') act({type:'rules',mode:b.dataset.mode});
 });
 document.getElementById('mp').addEventListener('submit',e=>{
   if(e.target.id!=='joinform') return; e.preventDefault();
@@ -692,7 +706,7 @@ function boot(data){
   /* Invitation depuis le hub Tablée : ?create=CODE (hôte) ou ?join=CODE (invité) */
   try{ const qp=new URLSearchParams(location.search), inv=(qp.get('join')||qp.get('create')||'').toUpperCase();
     if(/^[A-Z0-9]{4}$/.test(inv)){
-      if(!MULTI||MULTI.room!==inv){ MULTI=freshM(inv,(ls('echo.nick')||'').trim().slice(0,20)); }
+      if(!MULTI||MULTI.room!==inv){ MULTI=freshM(inv,(ls('echo.nick')||'').trim().slice(0,20),qp.has('create')); }
       S=MULTI; save(); history.replaceState(null,'',location.pathname); render(); }
   }catch(e){}
   initRoom();
