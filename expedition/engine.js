@@ -39,9 +39,9 @@
     [{ t: 'set', n: 5 }, { t: 'set', n: 2 }],
     [{ t: 'run', n: 9 }]
   ];
-  const SET_NAMES = { 2: 'paire', 3: 'brelan', 4: 'carré', 5: 'quinte' };
+  const SET_NAMES = { 2: '1 paire', 3: '1 brelan', 4: '1 carré' };
   function reqName(r) {
-    if (r.t === 'set') return '1 ' + (SET_NAMES[r.n] || r.n + ' cartes identiques');
+    if (r.t === 'set') return SET_NAMES[r.n] || r.n + ' cartes identiques';
     if (r.t === 'color') return r.n + ' cartes d\'une couleur';
     return '1 suite de ' + r.n + (r.mono ? ' d\'une couleur' : '');
   }

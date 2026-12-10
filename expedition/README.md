@@ -13,7 +13,7 @@ Jeu de cartes à étapes, original, pour Tablée. On franchit dix étapes dans l
 - La manche s'arrête quand un joueur n'a plus de cartes. Étape posée = on passe à la suivante. Cartes restées en main : 5 points (1 à 9), 10 (10 à 12), 15 (Orage), 25 (Boussole).
 - Le premier à poser la 10e étape gagne à la fin de la manche ; à égalité, le moins de points.
 
-Les dix étapes : 2 brelans · brelan + suite de 4 · suite de 5 + paire · carré + suite de 4 · 6 cartes d'une couleur · suite de 7 · 2 carrés · suite de 4 d'une couleur + brelan · quinte + paire · suite de 9.
+Les dix étapes : 2 brelans · brelan + suite de 4 · suite de 5 + paire · carré + suite de 4 · 6 cartes d'une couleur · suite de 7 · 2 carrés · suite de 4 d'une couleur + brelan · 5 cartes identiques + paire · suite de 9.
 
 ## Organisation du code
 
