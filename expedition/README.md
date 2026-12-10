@@ -9,7 +9,7 @@ Jeu de cartes à étapes, original, pour Tablée. On franchit dix étapes dans l
 
 - 108 cartes : valeurs 1 à 12 en 4 couleurs (Rouge, Bleu, Vert, Or) en double, 8 Boussoles (jokers), 4 Orages (passe-tour).
 - 10 cartes par joueur. À son tour : piocher (pioche ou défausse), poser son étape si possible, compléter des groupes déjà posés (une fois son étape posée), défausser.
-- Un Orage défaussé fait passer son prochain tour au joueur choisi. On ne peut pas le reprendre dans la défausse.
+- Un Orage défaussé fait passer son prochain tour au joueur choisi. On ne peut pas le reprendre dans la défausse, ni enchaîner les Orages sur le même joueur : celui qui vient de passer son tour est protégé jusqu'à ce qu'il ait rejoué.
 - La manche s'arrête quand un joueur n'a plus de cartes. Étape posée = on passe à la suivante. Cartes restées en main : 5 points (1 à 9), 10 (10 à 12), 15 (Orage), 25 (Boussole).
 - Le premier à poser la 10e étape gagne à la fin de la manche ; à égalité, le moins de points.
 
@@ -19,6 +19,8 @@ Les dix étapes : 2 brelans · brelan + suite de 4 · suite de 5 + paire · carr
 
 - `engine.js` : moteur pur (`window.ExpeditionEngine`, aussi chargeable dans Node). État JSON, actions JSON (`draw`, `lay`, `hit`, `discard`, `next`), validation des groupes, recherche d'une pose (`findLay`), bots (`botAction`), vue par joueur (`view`, qui cache les mains des autres).
 - `index.html` : l'affichage et le réseau.
+- `fx.js` : les effets visuels (cartes qui volent de la pioche aux mains et vers la défausse, feuilles et étincelles quand une étape est posée, éclair et pluie pour l'Orage, pluie de feuilles en fin de manche). Ils respectent le réglage « réduire les animations » de l'appareil.
+- `sound.js` : les sons, synthétisés avec Web Audio (marimba, tambours, cartes, tonnerre), sans fichier audio. Bouton « Son » en haut pour couper ; le choix est gardé dans le navigateur.
 - `test/sim.js` : tests du moteur et parties simulées entre bots (`node expedition/test/sim.js 200`).
 
 ## En ligne

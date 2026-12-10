@@ -8,6 +8,8 @@
 <script src="../shared/config.js"></script>
 <script src="../shared/vendor/supabase.js"></script>
 <script src="engine.js"></script>
+<script src="sound.js"></script>
+<script src="fx.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -70,6 +72,9 @@ input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);borde
 .hand .card{cursor:pointer}
 .hand .card:hover{transform:translateY(-4px)}
 .hand .card[aria-pressed=true]{transform:translateY(-12px);box-shadow:0 0 0 3px var(--acc),0 8px 16px #0008}
+.hand .card.fresh{box-shadow:0 0 0 3px var(--acc),0 0 18px 4px #f2b84bcc}
+.hand .card.fresh[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 18px 4px #f2b84bcc}
+.hand .card.fresh::after{content:'Nouvelle';position:absolute;left:50%;top:-11px;transform:translateX(-50%);background:var(--acc);color:#2a1a05;font:900 10px/1 Nunito,sans-serif;padding:3px 6px;border-radius:99px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
 .mini{--cw:30px}
 .mini .card .n2{display:none}
 .mini .card .sym{width:52%;top:64%}
@@ -148,6 +153,7 @@ table.res td.num{text-align:right;font-variant-numeric:tabular-nums}
     <h1><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 3c-5 6-9 9-12 10 4 1 8 5 12 14 4-9 8-13 12-14-3-1-7-4-12-10z" fill="#23864d"/><path d="M15 6v20" stroke="#f2b84b" stroke-width="2"/></svg>Expédition</h1>
     <span class="sp"></span>
     <span class="small" id="roundinfo"></span>
+    <button class="btn small" id="snd" data-act="sound"></button>
     <button class="btn small" data-act="rules">Règles</button>
     <button class="btn small hidden" id="quit" data-act="quit">Quitter</button>
   </header>
@@ -184,11 +190,11 @@ function cardName(id){ if(E.isWild(id)) return 'Boussole (joker)'; if(E.isStorm(
 function cardHTML(id, o){
   o = o || {};
   const tag = o.btn ? 'button' : 'div';
-  const attr = (o.btn ? ` type="button" data-card="${id}" aria-pressed="${!!o.sel}"` : ' role="img"') + ` aria-label="${esc(cardName(id))}"` + (o.title ? ` title="${esc(o.title)}"` : '');
-  if(E.isWild(id)) return `<${tag} class="card w"${attr}><span class="sym">${COMPASS}</span><span class="lbl">Boussole</span></${tag}>`;
-  if(E.isStorm(id)) return `<${tag} class="card s"${attr}><span class="sym">${BOLT}</span><span class="lbl">Orage</span></${tag}>`;
+  const attr = (o.btn ? ` type="button" data-card="${id}" aria-pressed="${!!o.sel}"` : ' role="img"') + ` aria-label="${esc(cardName(id) + (o.fresh ? ", nouvelle carte" : ""))}"` + (o.title ? ` title="${esc(o.title)}"` : '');
+  if(E.isWild(id)) return `<${tag} class="card w${o.fresh?' fresh':''}"${attr}><span class="sym">${COMPASS}</span><span class="lbl">Boussole</span></${tag}>`;
+  if(E.isStorm(id)) return `<${tag} class="card s${o.fresh?' fresh':''}"${attr}><span class="sym">${BOLT}</span><span class="lbl">Orage</span></${tag}>`;
   const v = E.val(id), c = E.col(id);
-  return `<${tag} class="card c${c}"${attr}><span class="n">${v}</span><span class="sym">${SYM[c]}</span><span class="n2">${v}</span></${tag}>`;
+  return `<${tag} class="card c${c}${o.fresh?' fresh':''}"${attr}><span class="n">${v}</span><span class="sym">${SYM[c]}</span><span class="n2">${v}</span></${tag}>`;
 }
 const backHTML = () => `<div class="card back" role="img" aria-label="Pioche"><span class="sym">${LEAF}</span></div>`;
 function groupLabel(g){
@@ -203,7 +209,7 @@ let G = null;                // état complet de la partie (solo et hôte)
 let V = null;                // vue reçue de l'hôte (invité)
 let NET = null;              // salon en ligne
 let botT = null;
-const UI = { sel:new Set(), sort:'v', preview:null, storm:null, flash:'', ov:null, menuMsg:'', soloBots:+(ls('expedition.bots')||3) };
+const UI = { fresh:null, sel:new Set(), sort:'v', preview:null, storm:null, flash:'', ov:null, menuMsg:'', soloBots:+(ls('expedition.bots')||3) };
 
 const isLocal = () => MODE==='solo' || (NET && NET.host);
 function view(){
@@ -391,17 +397,120 @@ function botify(i){
   changed();
 }
 
+/* ===== Sons : on compare chaque nouvel état au précédent ===== */
+const SFX = window.ExpeditionSound;
+/* Carte qu'on vient de piocher : repérée en comparant la main avant / après la pioche. */
+let seen = null;
+function trackFresh(v){
+  if(!v){ seen = null; return; }
+  const me = v.players[v.me], hand = Array.isArray(me.hand) ? me.hand : [];
+  const prev = seen;
+  seen = { gid:v.gid, ver:v.ver, hand:hand.slice(), step:v.step, turn:v.turn };
+  if(v.phase!=='play' || v.turn!==v.me || v.step!=='play'){ UI.fresh = null; return; }
+  if(prev && prev.gid===v.gid && prev.ver!==v.ver && prev.turn===v.me && prev.step==='draw'){
+    const nw = hand.filter(id => !prev.hand.includes(id));
+    UI.fresh = nw.length===1 ? nw[0] : null;
+  }
+  if(UI.fresh!==null && !hand.includes(UI.fresh)) UI.fresh = null;
+}
+let heard = null;
+function sounds(v){
+  if(!SFX || !v) return;
+  const prev = heard;
+  heard = { gid:v.gid, ver:v.ver, phase:v.phase, round:v.round, turn:v.turn, step:v.step, skip:!!v.players[v.me].skip };
+  if(!prev || prev.gid!==v.gid || v.ver===prev.ver) return;
+  const me = v.me, l = v.last, mine = l && l.who===me, vol = mine ? 1 : 0.55;
+  if(v.phase==='over' && prev.phase!=='over') return SFX.play(v.ranking[0]===me ? 'win' : 'lose');
+  if(v.phase==='roundEnd' && prev.phase!=='roundEnd'){ if(l && l.t==='discard') SFX.play('discard', vol); return SFX.play('roundEnd', 1, 0.2); }
+  if(v.round!==prev.round){ SFX.play('deal'); }
+  else if(l){
+    if(l.t==='draw') SFX.play('draw', vol);
+    else if(l.t==='take') SFX.play('take', vol);
+    else if(l.t==='lay') SFX.play('lay', vol);
+    else if(l.t==='hit') SFX.play('hit', vol);
+    else if(l.t==='discard'){
+      if(l.target!==null && l.target!==undefined) SFX.play('storm', l.target===me ? 1 : 0.6);
+      else SFX.play('discard', vol);
+    }
+  }
+  if(prev.skip && !v.players[me].skip && v.round===prev.round) SFX.play('skipped', 1, 0.3);
+  if(v.phase==='play' && v.turn===me && v.step==='draw' && (prev.turn!==me || prev.step!=='draw' || v.round!==prev.round)){
+    SFX.play('turn', 1, l && l.target!==null && l.target!==undefined ? 0.9 : 0.25);
+  }
+}
+
 /* ===== Affichage ===== */
 function render(){
   $('quit').classList.toggle('hidden', MODE==='menu');
   $('quit').textContent = MODE==='solo' ? 'Menu' : 'Quitter';
   const v = MODE==='solo' || MODE==='multi' ? view() : null;
   $('roundinfo').textContent = v ? 'Manche ' + v.round : '';
+  if(SFX){ $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted)); $('snd').title = SFX.muted ? 'Activer le son' : 'Couper le son'; } else $('snd').classList.add('hidden');
+  const before = heard;
+  sounds(v);
+  trackFresh(v);
+  const game = v && MODE!=='menu' && MODE!=='lobby';
+  let ev = game && before && before.gid===v.gid && before.ver!==v.ver ? before : null;
+  if(game && (!before || before.gid!==v.gid) && v.ver===0){ ev = { round:-1, turn:-1, step:'', phase:'play' }; if(SFX) SFX.play('deal'); }
+  const old = ev ? snapRects() : null;
   if(MODE==='menu') renderMenu();
   else if(MODE==='lobby') renderLobby();
   else if(v) renderGame(v);
   else $('app').innerHTML = '<p class="small">Chargement de la partie…</p>';
   renderOverlay(v);
+  if(ev) try{ vfx(v, ev, old); }catch(e){ console.warn(e); }
+}
+
+/* ===== Effets visuels : rejoue en image la dernière action ===== */
+const FX = window.ExpeditionFX;
+function snapRects(){
+  const hand = new Map();
+  document.querySelectorAll('.hand .card[data-card]').forEach(c => hand.set(+c.dataset.card, c.getBoundingClientRect()));
+  return { hand };
+}
+function vfx(v, prev, old){
+  if(!FX) return;
+  const q = sel => document.querySelector(sel);
+  const me = v.me, l = v.last;
+  const pileEl = () => q('.center [data-act=draw] .card, .center [data-act=draw] .empty-pile');
+  const discEl = () => q('.center [data-act=take] .card, .center [data-act=take] .empty-pile');
+  const rect = e => e ? e.getBoundingClientRect() : null;
+  const zone = k => k===me ? q('#mine') : q(`.opp[data-k="${k}"]`);
+  const zoneR = k => {
+    if(k===me) return rect(q('.hand'));
+    const r = rect(zone(k)); if(!r) return null;
+    return { left:r.left + 20, top:r.top + 8, width:36, height:51 };
+  };
+  const hideDuring = (el, anim) => { if(!el || !anim) return; el.style.visibility = 'hidden'; anim.finished.catch(()=>{}).then(() => { el.style.visibility = ''; }); };
+  if(v.round!==prev.round){ // nouvelle donne : les cartes partent de la pioche vers chacun
+    v.players.forEach((p, k) => { for(let i = 0; i < 3; i++) FX.fly(rect(pileEl()), zoneR(k), backHTML(), { w:40, delay:k*90 + i*240, dur:380 }); });
+  } else if(l){
+    if(l.t==='draw' || l.t==='take'){
+      const from = rect(l.t==='draw' ? pileEl() : discEl());
+      if(l.who===me){
+        const f = q('.hand .card.fresh');
+        hideDuring(f, FX.fly(from, rect(f), l.t==='draw' ? backHTML() : cardHTML(l.card)));
+      } else FX.fly(from, zoneR(l.who), l.t==='draw' ? backHTML() : cardHTML(l.card), { w:40 });
+    } else if(l.t==='discard'){
+      const from = l.who===me ? (old.hand.get(l.card) || zoneR(me)) : zoneR(l.who);
+      const top = q('.center [data-act=take] .card');
+      hideDuring(top, FX.fly(from, rect(top), cardHTML(l.card), { dur:380 }));
+      if(l.target!==null && l.target!==undefined) setTimeout(() => FX.storm(zone(l.target)), 320);
+    } else if(l.t==='lay'){
+      document.querySelectorAll(`[data-pg^="${l.who}:"]`).forEach((g, i) => { FX.pop(g, i*120); FX.burst(rect(g), { n:14, delay:i*120 + 200 }); });
+    } else if(l.t==='hit'){
+      const g = q(`[data-pg="${l.p}:${l.g}"]`);
+      const from = l.who===me ? (old.hand.get(l.card) || zoneR(me)) : zoneR(l.who);
+      FX.fly(from, rect(g), cardHTML(l.card), { w:40, dur:380 });
+      FX.ring(rect(g), '#f2b84b', { delay:330 });
+      FX.burst(rect(g), { n:8, spread:60, delay:330 });
+    }
+  }
+  if(v.phase==='over' && prev.phase!=='over'){
+    FX.leaves(110, ['#f2b84b', '#ffd98a', '#7be0a8', '#23864d', '#c8402f', '#2a6fbe']);
+  } else if(v.phase==='roundEnd' && prev.phase!=='roundEnd') FX.leaves(45);
+  if(v.phase==='play' && v.turn===me && v.step==='draw' && (prev.turn!==me || prev.step!=='draw' || v.round!==prev.round))
+    FX.ring(rect(q('#mine')), '#f2b84b', { delay:v.round!==prev.round ? 900 : 250, dur:900 });
 }
 
 function renderMenu(){
@@ -495,7 +604,7 @@ function groupsHTML(v, k, canPlay, one){
   return `<div class="groups">${p.laid.map((g, gi) => {
     const can = canPlay && one!==null && E.hitSpots(g, one).length;
     const inner = `<span class="gl">${can ? '＋ ' : ''}${esc(groupLabel(g))}</span><span class="cs mini">${g.ids.map(id => cardHTML(id)).join('')}</span>`;
-    return can ? `<button type="button" class="grp can" data-hit="${k}:${gi}" aria-label="Ajouter la carte au groupe ${esc(groupLabel(g))} de ${esc(p.name)}">${inner}</button>` : `<div class="grp">${inner}</div>`;
+    return can ? `<button type="button" class="grp can" data-pg="${k}:${gi}" data-hit="${k}:${gi}" aria-label="Ajouter la carte au groupe ${esc(groupLabel(g))} de ${esc(p.name)}">${inner}</button>` : `<div class="grp" data-pg="${k}:${gi}">${inner}</div>`;
   }).join('')}</div>`;
 }
 
@@ -512,9 +621,9 @@ function renderGame(v){
   const opps = order.map(k => {
     const p = v.players[k], cnt = Array.isArray(p.hand) ? p.hand.length : p.hand;
     const isOff = off(p.pid);
-    return `<div class="opp${v.turn===k && v.phase==='play' ? ' turn' : ''}">
+    return `<div class="opp${v.turn===k && v.phase==='play' ? ' turn' : ''}" data-k="${k}">
       <div class="hd"><span class="nm">${esc(p.name)}</span>${p.bot ? `<span class="badge">${p.sub?'bot remplaçant':'bot'}</span>` : ''}${isOff && !p.bot ? '<span class="badge off">déconnecté</span>' : ''}</div>
-      <div class="meta"><span class="badge acc">Étape ${p.finished ? '✓' : p.stage}/10</span><span>${cnt} carte${cnt>1?'s':''}</span><span>${p.score} pts</span>${p.laid ? '<span class="badge ok">posée</span>' : ''}${p.skip ? '<span class="badge storm">Orage : passe</span>' : ''}</div>
+      <div class="meta"><span class="badge acc">Étape ${p.finished ? '✓' : p.stage}/10</span><span>${cnt} carte${cnt>1?'s':''}</span><span>${p.score} pts</span>${p.laid ? '<span class="badge ok">posée</span>' : ''}${p.skip ? '<span class="badge storm">Orage : passe</span>' : p.shield ? '<span class="badge" title="Vient de passer son tour : ne peut pas recevoir d\'Orage avant d\'avoir rejoué">protégé</span>' : ''}</div>
       ${groupsHTML(v, k, playing, one)}
       ${NET && NET.host && isOff && !p.bot ? `<button class="btn small" data-act="botify" data-i="${k}">Faire jouer un bot à sa place</button>` : ''}
     </div>`;
@@ -555,16 +664,16 @@ function renderGame(v){
         <ul class="log">${v.log.slice(-3).reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ul>
       </div>
     </section>
-    <section class="mine${myTurn ? ' turn' : ''}" aria-label="Votre jeu">
+    <section id="mine" class="mine${myTurn ? ' turn' : ''}" aria-label="Votre jeu">
       <div class="goal">
         <h2>${me.finished ? 'Cité perdue atteinte !' : 'Étape ' + me.stage + ' sur 10'}</h2>
         <span class="trail" aria-hidden="true">${trail}</span>
         ${me.finished ? '' : reqs.map(r => `<span class="chip">${esc(E.reqName(r))}</span>`).join('')}
-        ${me.laid ? '<span class="badge ok">posée</span>' : ''}${me.skip ? '<span class="badge storm">Orage : vous passerez</span>' : ''}
+        ${me.laid ? '<span class="badge ok">posée</span>' : ''}${me.skip ? '<span class="badge storm">Orage : vous passerez</span>' : me.shield ? '<span class="badge" title="Vous venez de passer votre tour : pas d\'Orage possible contre vous avant d\'avoir rejoué">protégé</span>' : ''}
         <span class="sp" style="flex:1"></span><span class="small">${me.score} pts</span>
       </div>
       ${groupsHTML(v, v.me, playing, one)}
-      <div class="hand" role="group" aria-label="Votre main">${sortedHand(hand).map(id => cardHTML(id, { btn:true, sel:UI.sel.has(id) })).join('')}</div>
+      <div class="hand" role="group" aria-label="Votre main">${sortedHand(hand).map(id => cardHTML(id, { btn:true, sel:UI.sel.has(id), fresh:id===UI.fresh })).join('')}</div>
       <div class="actions">${actions}<span class="sp"></span><button class="btn small" data-act="sort">Trier par ${UI.sort==='v' ? 'couleur' : 'valeur'}</button></div>
     </section>`;
 }
@@ -600,7 +709,7 @@ function rulesHTML(){
   return `<div class="box rules"><h2>Règles d'Expédition</h2>
   <h3>But</h3><p>Franchir les 10 étapes dans l'ordre. À chaque manche, chacun essaie de poser l'étape où il en est. Le premier à poser la 10<sup>e</sup> étape gagne à la fin de cette manche (à égalité, le moins de points).</p>
   <h3>Les cartes</h3><p>108 cartes : les valeurs 1 à 12 en 4 couleurs (Rouge, Bleu, Vert, Or), deux fois chacune ; 8 <b>Boussoles</b> qui remplacent n'importe quelle carte ; 4 <b>Orages</b>.</p>
-  <h3>Un tour</h3><ol><li>Piochez une carte : la pioche ou la carte du dessus de la défausse (sauf un Orage).</li><li>Si vous avez votre étape en main, posez-la (une seule fois par manche, en entier).</li><li>Une fois votre étape posée, vous pouvez ajouter des cartes aux groupes posés, les vôtres comme ceux des autres.</li><li>Défaussez une carte. Un Orage défaussé fait passer son prochain tour au joueur de votre choix.</li></ol>
+  <h3>Un tour</h3><ol><li>Piochez une carte : la pioche ou la carte du dessus de la défausse (sauf un Orage).</li><li>Si vous avez votre étape en main, posez-la (une seule fois par manche, en entier).</li><li>Une fois votre étape posée, vous pouvez ajouter des cartes aux groupes posés, les vôtres comme ceux des autres.</li><li>Défaussez une carte. Un Orage défaussé fait passer son prochain tour au joueur de votre choix. On ne peut pas enchaîner les Orages sur le même joueur : celui qui vient de passer son tour est protégé jusqu'à ce qu'il ait rejoué. Si personne ne peut être visé, l'Orage est simplement défaussé.</li></ol>
   <p>La manche s'arrête dès qu'un joueur n'a plus de cartes. Ceux qui ont posé leur étape passent à la suivante ; les autres la retentent. Les cartes restées en main comptent : 5 points (1 à 9), 10 points (10 à 12), 15 (Orage), 25 (Boussole).</p>
   <h3>Les groupes</h3><p><b>Brelan, carré…</b> : cartes de même valeur. <b>Suite</b> : valeurs qui se suivent, couleurs mélangées (sauf « d'une couleur »). <b>Couleur</b> : cartes d'une même couleur. Chaque groupe doit contenir au moins une vraie carte.</p>
   <h3>Les 10 étapes</h3><ol>${E.STAGES.map((s, i) => `<li>${esc(E.stageName(i+1))}</li>`).join('')}</ol>
@@ -615,6 +724,7 @@ document.addEventListener('click', e => {
   if(b.dataset.card !== undefined){
     const id = +b.dataset.card;
     UI.sel.has(id) ? UI.sel.delete(id) : UI.sel.add(id);
+    if(SFX) SFX.play('tick');
     UI.storm = null; UI.flash = ''; return render();
   }
   if(b.dataset.hit){
@@ -628,6 +738,7 @@ document.addEventListener('click', e => {
   const a = b.dataset.act;
   switch(a){
     case 'rules': UI.ov = 'rules'; return render();
+    case 'sound': if(SFX) SFX.toggle(); return render();
     case 'closerules': UI.ov = null; return render();
     case 'closeov': UI.ov = 'closed'; return render();
     case 'solo': {
