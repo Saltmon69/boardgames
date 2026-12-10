@@ -470,6 +470,12 @@ function tgt(){ return S.multi && S.phase==='setup' ? S.mine : S.hypo; }
 function canEdit(){ if(S.lobby||S.status!=='play') return false; if(!S.multi) return true; return S.phase==='setup' ? !S.ready : S.phase==='play'; }
 function mineMap(){ return boardMap(Object.entries(S.mine).map(([id,h])=>({id,cells:h.cells}))); }
 function revealPieces(){ if(!S.multi) return SOL; const r=OPP&&OPP.presence.reveal; return Array.isArray(r)?r.filter(okPiece):[]; }
+function oppGuess(){
+  const oq=oppQs(); for(let i=oq.length-1;i>=0;i--) if(oq[i].k==='s') return {pcs:oq[i].h.filter(okPiece), sub:true, res:myAnswers()[i]||null};
+  const g=OPP&&OPP.presence.guess; return {pcs:Array.isArray(g)?g.filter(okPiece):[], sub:false, res:null};
+}
+function miniMap(pcs,op,extra){ let m=`<svg class="mini" viewBox="0 0 ${W*C} ${H*C}"><rect width="${W*C}" height="${H*C}" fill="#1f1650"/>`;
+  for(const pc of pcs) m+=body(pc.cells,pname(pc.id).col,C,0,0,op); return m+(extra||'')+'</svg>'; }
 function revealMap(){ return S.multi ? boardMap(revealPieces()) : SMAP; }
 function withM(fn){ const k=S; S=MULTI; try{ return fn(); } finally { S=k; } }
 const arr=v=>Array.isArray(v)?v.slice(0,120):[];
@@ -552,7 +558,7 @@ function buildShots(){
 function push(){
   if(!ROOM||!S||!S.multi||S.lobby) return;
   const p={g:'echo', pid:S.pid, nick:String(S.nick||'').slice(0,20), host:!!S.host, mode:S.mode==='E'?'E':'B', ready:!!S.ready, qs:S.qs, ans:myAnswers()};
-  if(S.status==='over') p.reveal=Object.entries(S.mine).map(([id,h])=>({id,cells:h.cells}));
+  if(S.status==='over'){ p.reveal=Object.entries(S.mine).map(([id,h])=>({id,cells:h.cells})); p.guess=Object.entries(S.hypo).map(([id,h])=>({id,cells:h.cells})); }
   const j=JSON.stringify(p); if(j!==lastPres){ lastPres=j; ROOM.presence(p).catch(()=>{}); }
 }
 function sync(){
@@ -633,7 +639,11 @@ function renderMP(){
   const ti=turnInfo(), oq=oppQs(), lastO=oq[oq.length-1];
   const lastTxt = !lastO ? '' : lastO.k==='p' ? `balise ${lab(lastO.p)}` : lastO.k==='c' ? `case ${lastO.x+1}-${lastO.y+1}` : lastO.k==='s' ? 'carte soumise' : 'abandon';
   let mini='';
-  if(S.phase==='play'){
+  if(S.phase==='play'&&S.status!=='play'){
+    const n=esc(oppName()), g=oppGuess(), mine=Object.entries(S.mine).map(([id,h])=>({id,cells:h.cells}));
+    const st = g.sub ? (g.res&&g.res.ok ? 'carte soumise, juste' : `carte soumise, fausse${g.res&&g.res.d?' ('+g.res.d+' laser'+(g.res.d>1?'s':'')+' différent'+(g.res.d>1?'s':'')+')':''}`) : g.pcs.length ? 'brouillon non soumis' : 'aucun corps placé';
+    mini=`<div class="row" style="align-items:flex-start;gap:10px"><div style="flex:1"><div class="small">Mon secteur (réel)</div>${miniMap(mine,.9)}</div><div style="flex:1"><div class="small">Carte de ${n}</div>${miniMap(g.pcs,.9)}<div class="small">${st[0].toUpperCase()+st.slice(1)}</div></div></div>`;
+  } else if(S.phase==='play'){
     mini=`<svg class="mini" viewBox="0 0 ${W*C} ${H*C}" aria-label="Mon secteur caché"><rect width="${W*C}" height="${H*C}" fill="#1f1650"/>`;
     for(const [id,h] of Object.entries(S.mine)) mini+=body(h.cells,pname(id).col,C,0,0,.9);
     oq.forEach(q=>{ if(q.k==='c') mini+=`<circle cx="${(q.x+.5)*C}" cy="${(q.y+.5)*C}" r="12" fill="none" stroke="#ff8a65" stroke-width="5"/>`; });
@@ -645,7 +655,8 @@ function renderMP(){
     <div class="turn ${ti.t?'me':''}">${esc(multiStatus())}</div>
     ${S.phase==='setup'?(S.host&&!S.ready?`<div class="row" role="group" aria-label="Règles"><button class="btn ${S.mode==='B'?'primary':''}" data-act="rules" data-mode="B" aria-pressed="${S.mode==='B'}">Règles de base</button><button class="btn ${S.mode==='E'?'primary':''}" data-act="rules" data-mode="E" aria-pressed="${S.mode==='E'}">Expert</button></div>`:`<p class="small">Règles ${rulesTxt()}${S.host?'':', choisies par l\'hôte'}.</p>`):''}
     ${S.phase==='setup'&&!S.ready?'<button class="btn" data-act="random">Placement aléatoire</button>':''}
-    ${S.phase==='play'?`<div><h2>Mon secteur</h2><p class="small" style="margin:2px 0 6px">Ce que ${esc(oppName())} cherche.${lastTxt?' Sa dernière question : '+lastTxt+'.':''}</p>${mini}</div>`:''}
+    ${S.phase==='play'&&S.status!=='play'?`<div><h2>Fin de partie</h2><p class="small" style="margin:2px 0 6px">Sur le plateau : le secteur de ${esc(oppName())} (corps pleins) et votre carte (pointillés). Ci-dessous : votre secteur et la carte que ${esc(oppName())} en a faite.</p>${mini}</div>`:''}
+    ${S.phase==='play'&&S.status==='play'?`<div><h2>Mon secteur</h2><p class="small" style="margin:2px 0 6px">Ce que ${esc(oppName())} cherche.${lastTxt?' Sa dernière question : '+lastTxt+'.':''}</p>${mini}</div>`:''}
     ${S.phase==='play'&&S.status==='play'?'<button class="btn" data-act="give">Abandonner</button>':''}`;
 }
 document.getElementById('mp').addEventListener('click',e=>{
