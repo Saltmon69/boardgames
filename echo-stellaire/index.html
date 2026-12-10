@@ -88,6 +88,8 @@ input{font:16px Nunito;min-height:44px;border-radius:10px;border:2px solid #3d38
 .legend b{grid-column:1/-1;font:600 16px "Chakra Petch";color:var(--ink)}
 .modes{display:flex;gap:8px;padding:4px max(4vw,16px) 0;max-width:1240px;margin:0 auto}
 .modes .btn{flex:0 0 auto;min-width:130px}
+.modes #sound{min-width:0;padding:0 12px}
+@media(max-width:480px){.modes .btn{min-width:0;flex:1 1 auto}.modes #sound{flex:0 0 auto}}
 .mp{display:grid;gap:10px}
 .mp .code{font:700 30px "Chakra Petch";letter-spacing:.06em}
 .mp ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
@@ -108,6 +110,7 @@ input{font:16px Nunito;min-height:44px;border-radius:10px;border:2px solid #3d38
 <nav class="modes" aria-label="Mode de jeu">
   <button class="btn" data-view="solo" aria-pressed="true">Solo</button>
   <button class="btn" data-view="multi" aria-pressed="false">Multijoueur</button>
+  <button class="btn" id="sound" aria-pressed="true" style="margin-left:auto" title="Activer ou couper le son">Son : oui</button>
 </nav>
 <main class="game">
   <section class="boardwrap">
@@ -447,7 +450,7 @@ function start(code){ load(fresh(code)); SOLO=S; S.sel=piecesFor(S.mode)[0].id; 
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-new]'); if(!b) return; if(S.multi){ leaveRoom(); return; } start(newCode(b.dataset.new==='again'?S.mode:b.dataset.new)); document.getElementById('newd').open=false; });
 document.getElementById('codeform').addEventListener('submit',e=>{ e.preventDefault(); const v=document.getElementById('codein').value.trim().toUpperCase(); if(/^[A-Z0-9]{4}-[BE]$/.test(v)) start(v); else { msg('Code attendu sous la forme ABCD-B (base) ou ABCD-E (expert).'); render(); } });
 const ov=document.getElementById('ov');
-function showOv(t,p){ document.getElementById('ovt').textContent=t; document.getElementById('ovp').textContent=p; ov.classList.add('on'); }
+function showOv(t,p){ if(/Victoire|cartographié|Égalité/.test(t)) SFX.win(); else if(/Défaite|échouée/.test(t)) SFX.lose(); document.getElementById('ovt').textContent=t; document.getElementById('ovp').textContent=p; ov.classList.add('on'); }
 function hideOv(){ ov.classList.remove('on'); }
 document.getElementById('ovclose').onclick=hideOv;
 const mixLine=([k,[n,c]])=>`<span><i class="chip ${c==='none'?'none':''}" style="${c==='none'?'':'background:'+c}"></i>${k&&k!=='X'?k.split('').map(l=>({R:'R',Y:'J',B:'B',W:'Bl'})[l]).join(' + ')+' = ':''}${n}</span>`;
@@ -572,7 +575,8 @@ function sync(){
     const oc=outcome();
     if(oc&&S.status==='play'){ S.status='over'; S.msg=''; const [t,p]=resultText(oc); setTimeout(()=>{ if(S===MULTI) showOv(t,p); },0); }
     const sh=S.shots[S.shots.length-1];
-    if(sh&&!sh.pending&&S.waiting){ S.waiting=false; S.msg=''; S.flash=sh.port?[sh.port,sh.exit].filter(Boolean):null; }
+    if(sh&&!sh.pending&&S.waiting){ S.waiting=false; S.msg=''; S.flash=sh.port?[sh.port,sh.exit].filter(Boolean):null; if(sh.port) SFX.result(sh.mix,sh.exit===sh.port); else if(sh.cell) SFX.probe(!!sh.col); }
+    const myT=S.phase==='play'&&S.status==='play'&&turnInfo().t; if(myT&&!S.myTurn&&S.qs.length+oppQs().length>0) SFX.turn(); S.myTurn=myT;
     push(); save();
   });
   if(S===MULTI) render();
@@ -622,7 +626,64 @@ function reduceM(a){
   else return reduce(a);
   save(); push(); sync();
 }
-function act(a){ return S.multi ? (S.lobby ? null : reduceM(a)) : reduce(a); }
+function act0(a){ return S.multi ? (S.lobby ? null : reduceM(a)) : reduce(a); }
+
+/* ===== Sons : tout est synthétisé avec Web Audio (aucun fichier) ===== */
+const SFX=(()=>{
+  let ctx=null, out=null, on=ls('echo.sound')!=='0';
+  const init=()=>{ if(ctx) return ctx.state==='suspended'?ctx.resume():null; const A=window.AudioContext||window.webkitAudioContext; if(!A) return;
+    ctx=new A(); out=ctx.createDynamicsCompressor(); out.connect(ctx.destination); };
+  const tone=(f,d,{type='sine',vol=.18,to=null,at=0,att=.005}={})=>{ if(!on||!ctx) return; const t=ctx.currentTime+at, o=ctx.createOscillator(), g=ctx.createGain();
+    o.type=type; o.frequency.setValueAtTime(f,t); if(to) o.frequency.exponentialRampToValueAtTime(to,t+d);
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+att); g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t+d+.05); };
+  const noise=(d,{vol=.12,at=0,f=1800}={})=>{ if(!on||!ctx) return; const t=ctx.currentTime+at, n=Math.floor(ctx.sampleRate*d), b=ctx.createBuffer(1,n,ctx.sampleRate), x=b.getChannelData(0);
+    for(let i=0;i<n;i++) x[i]=(Math.random()*2-1)*(1-i/n); const src=ctx.createBufferSource(), fl=ctx.createBiquadFilter(), g=ctx.createGain();
+    src.buffer=b; fl.type='bandpass'; fl.frequency.value=f; g.gain.value=vol; src.connect(fl); fl.connect(g); g.connect(out); src.start(t); };
+  const PENTA=[523.25,587.33,659.25,783.99,880,1046.5,1174.66];
+  return {
+    init, get on(){ return on; }, toggle(){ on=!on; ls('echo.sound',on?'1':'0'); if(on){ init(); this.place(); } return on; },
+    laser(){ tone(1900,.28,{type:'sawtooth',vol:.07,to:260}); tone(2400,.18,{type:'square',vol:.03,to:600}); noise(.12,{vol:.05,f:3000}); },
+    result(mix,back){ const at=.3;
+      if(mix==='X'){ tone(140,.7,{type:'sine',vol:.28,to:32,at}); noise(.5,{vol:.06,f:200,at}); return; }
+      const n=mix.length; if(!n){ tone(back?330:440,.22,{type:'triangle',vol:.12,at}); return; }
+      for(let i=0;i<=n;i++) tone(PENTA[(i*2+(back?0:1))%PENTA.length],.35,{type:'triangle',vol:.13,at:at+i*.09}); tone(PENTA[0]/2,.5,{vol:.08,at}); },
+    probe(found){ tone(950,.25,{vol:.12,at:0}); tone(950,.4,{vol:.05,at:.18}); if(found) tone(1425,.35,{type:'triangle',vol:.12,at:.12}); },
+    place(){ tone(520,.09,{type:'triangle',vol:.14}); tone(780,.12,{type:'triangle',vol:.1,at:.05}); },
+    lift(){ tone(700,.08,{type:'triangle',vol:.1,to:420}); },
+    tick(){ tone(1300,.04,{type:'square',vol:.035}); },
+    swish(){ noise(.25,{vol:.09,f:900}); },
+    ready(){ [523.25,659.25,783.99].forEach((f,i)=>tone(f,.25,{type:'triangle',vol:.12,at:i*.07})); },
+    turn(){ tone(880,.25,{vol:.13}); tone(1174.66,.4,{vol:.12,at:.13}); },
+    wrong(){ tone(180,.18,{type:'square',vol:.07}); tone(150,.28,{type:'square',vol:.07,at:.18}); },
+    win(){ [523.25,659.25,783.99,1046.5,1318.5].forEach((f,i)=>tone(f,i<4?.22:.7,{type:'triangle',vol:.14,at:i*.11})); tone(261.6,1.1,{vol:.08,at:.44}); },
+    lose(){ [392,349.2,311.1,261.6].forEach((f,i)=>tone(f,i<3?.3:.9,{type:'triangle',vol:.12,at:i*.2})); }
+  };
+})();
+document.addEventListener('pointerdown',()=>SFX.init(),{capture:true});
+document.addEventListener('keydown',()=>SFX.init(),{capture:true});
+const sb=document.getElementById('sound');
+const sbTxt=()=>{ sb.textContent='Son : '+(SFX.on?'oui':'non'); sb.setAttribute('aria-pressed',String(SFX.on)); };
+sb.onclick=()=>{ SFX.toggle(); sbTxt(); }; sbTxt();
+function act(a){
+  const b={st:S.status, n:S.shots?S.shots.length:0, q:S.qs?S.qs.length:0, tries:S.tries, ready:S.ready, sel:S.sel, has:!!(a.id&&tgt&&tgt()[a.id])};
+  const r=act0(a); if(!S||S.lobby) return r;
+  const t=a.type;
+  if(t==='fire'||t==='ask'){
+    if(S.multi){ if(S.qs.length>b.q) t==='fire'?SFX.laser():SFX.probe(false); else if(S.phase==='setup'&&t==='fire') SFX.laser(); }
+    else if(S.shots.length>b.n){ const sh=S.shots[S.shots.length-1]; if(sh.cell) SFX.probe(!!sh.col); else { SFX.laser(); SFX.result(sh.mix,sh.exit===sh.port); } }
+  }
+  else if(t==='place') SFX.place();
+  else if(t==='select') b.has?SFX.lift():SFX.tick();
+  else if(t==='rot'||t==='flip'||t==='probe') SFX.tick();
+  else if(t==='clear') SFX.swish();
+  else if(t==='random') SFX.swish();
+  else if(t==='check'){
+    if(S.multi){ if(S.ready&&!b.ready) SFX.ready(); else if(S.qs.length>b.q) SFX.place(); else SFX.wrong(); }
+    else if(S.status==='play') SFX.wrong();
+  }
+  return r;
+}
 function renderMP(){
   const mp=document.getElementById('mp');
   if(ROOMNS===undefined){ mp.innerHTML='<p class="small">Connexion au salon…</p>'; return; }
