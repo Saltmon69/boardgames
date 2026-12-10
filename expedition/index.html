@@ -9,6 +9,7 @@
 <script src="../shared/vendor/supabase.js"></script>
 <script src="engine.js"></script>
 <script src="sound.js"></script>
+<script src="fx.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -71,11 +72,9 @@ input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);borde
 .hand .card{cursor:pointer}
 .hand .card:hover{transform:translateY(-4px)}
 .hand .card[aria-pressed=true]{transform:translateY(-12px);box-shadow:0 0 0 3px var(--acc),0 8px 16px #0008}
-.hand .card.fresh{box-shadow:0 0 0 3px var(--acc),0 0 18px 4px #f2b84bcc;animation:arrive .5s ease-out}
+.hand .card.fresh{box-shadow:0 0 0 3px var(--acc),0 0 18px 4px #f2b84bcc}
 .hand .card.fresh[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 18px 4px #f2b84bcc}
 .hand .card.fresh::after{content:'Nouvelle';position:absolute;left:50%;top:-11px;transform:translateX(-50%);background:var(--acc);color:#2a1a05;font:900 10px/1 Nunito,sans-serif;padding:3px 6px;border-radius:99px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
-@keyframes arrive{from{transform:translateY(-30px) scale(1.15);opacity:0}to{transform:none;opacity:1}}
-@media (prefers-reduced-motion:reduce){.hand .card.fresh{animation:none}}
 .mini{--cw:30px}
 .mini .card .n2{display:none}
 .mini .card .sym{width:52%;top:64%}
@@ -447,13 +446,71 @@ function render(){
   const v = MODE==='solo' || MODE==='multi' ? view() : null;
   $('roundinfo').textContent = v ? 'Manche ' + v.round : '';
   if(SFX){ $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted)); $('snd').title = SFX.muted ? 'Activer le son' : 'Couper le son'; } else $('snd').classList.add('hidden');
+  const before = heard;
   sounds(v);
   trackFresh(v);
+  const game = v && MODE!=='menu' && MODE!=='lobby';
+  let ev = game && before && before.gid===v.gid && before.ver!==v.ver ? before : null;
+  if(game && (!before || before.gid!==v.gid) && v.ver===0){ ev = { round:-1, turn:-1, step:'', phase:'play' }; if(SFX) SFX.play('deal'); }
+  const old = ev ? snapRects() : null;
   if(MODE==='menu') renderMenu();
   else if(MODE==='lobby') renderLobby();
   else if(v) renderGame(v);
   else $('app').innerHTML = '<p class="small">Chargement de la partie…</p>';
   renderOverlay(v);
+  if(ev) try{ vfx(v, ev, old); }catch(e){ console.warn(e); }
+}
+
+/* ===== Effets visuels : rejoue en image la dernière action ===== */
+const FX = window.ExpeditionFX;
+function snapRects(){
+  const hand = new Map();
+  document.querySelectorAll('.hand .card[data-card]').forEach(c => hand.set(+c.dataset.card, c.getBoundingClientRect()));
+  return { hand };
+}
+function vfx(v, prev, old){
+  if(!FX) return;
+  const q = sel => document.querySelector(sel);
+  const me = v.me, l = v.last;
+  const pileEl = () => q('.center [data-act=draw] .card, .center [data-act=draw] .empty-pile');
+  const discEl = () => q('.center [data-act=take] .card, .center [data-act=take] .empty-pile');
+  const rect = e => e ? e.getBoundingClientRect() : null;
+  const zone = k => k===me ? q('#mine') : q(`.opp[data-k="${k}"]`);
+  const zoneR = k => {
+    if(k===me) return rect(q('.hand'));
+    const r = rect(zone(k)); if(!r) return null;
+    return { left:r.left + 20, top:r.top + 8, width:36, height:51 };
+  };
+  const hideDuring = (el, anim) => { if(!el || !anim) return; el.style.visibility = 'hidden'; anim.finished.catch(()=>{}).then(() => { el.style.visibility = ''; }); };
+  if(v.round!==prev.round){ // nouvelle donne : les cartes partent de la pioche vers chacun
+    v.players.forEach((p, k) => { for(let i = 0; i < 3; i++) FX.fly(rect(pileEl()), zoneR(k), backHTML(), { w:40, delay:k*90 + i*240, dur:380 }); });
+  } else if(l){
+    if(l.t==='draw' || l.t==='take'){
+      const from = rect(l.t==='draw' ? pileEl() : discEl());
+      if(l.who===me){
+        const f = q('.hand .card.fresh');
+        hideDuring(f, FX.fly(from, rect(f), l.t==='draw' ? backHTML() : cardHTML(l.card)));
+      } else FX.fly(from, zoneR(l.who), l.t==='draw' ? backHTML() : cardHTML(l.card), { w:40 });
+    } else if(l.t==='discard'){
+      const from = l.who===me ? (old.hand.get(l.card) || zoneR(me)) : zoneR(l.who);
+      const top = q('.center [data-act=take] .card');
+      hideDuring(top, FX.fly(from, rect(top), cardHTML(l.card), { dur:380 }));
+      if(l.target!==null && l.target!==undefined) setTimeout(() => FX.storm(zone(l.target)), 320);
+    } else if(l.t==='lay'){
+      document.querySelectorAll(`[data-pg^="${l.who}:"]`).forEach((g, i) => { FX.pop(g, i*120); FX.burst(rect(g), { n:14, delay:i*120 + 200 }); });
+    } else if(l.t==='hit'){
+      const g = q(`[data-pg="${l.p}:${l.g}"]`);
+      const from = l.who===me ? (old.hand.get(l.card) || zoneR(me)) : zoneR(l.who);
+      FX.fly(from, rect(g), cardHTML(l.card), { w:40, dur:380 });
+      FX.ring(rect(g), '#f2b84b', { delay:330 });
+      FX.burst(rect(g), { n:8, spread:60, delay:330 });
+    }
+  }
+  if(v.phase==='over' && prev.phase!=='over'){
+    FX.leaves(110, ['#f2b84b', '#ffd98a', '#7be0a8', '#23864d', '#c8402f', '#2a6fbe']);
+  } else if(v.phase==='roundEnd' && prev.phase!=='roundEnd') FX.leaves(45);
+  if(v.phase==='play' && v.turn===me && v.step==='draw' && (prev.turn!==me || prev.step!=='draw' || v.round!==prev.round))
+    FX.ring(rect(q('#mine')), '#f2b84b', { delay:v.round!==prev.round ? 900 : 250, dur:900 });
 }
 
 function renderMenu(){
@@ -547,7 +604,7 @@ function groupsHTML(v, k, canPlay, one){
   return `<div class="groups">${p.laid.map((g, gi) => {
     const can = canPlay && one!==null && E.hitSpots(g, one).length;
     const inner = `<span class="gl">${can ? '＋ ' : ''}${esc(groupLabel(g))}</span><span class="cs mini">${g.ids.map(id => cardHTML(id)).join('')}</span>`;
-    return can ? `<button type="button" class="grp can" data-hit="${k}:${gi}" aria-label="Ajouter la carte au groupe ${esc(groupLabel(g))} de ${esc(p.name)}">${inner}</button>` : `<div class="grp">${inner}</div>`;
+    return can ? `<button type="button" class="grp can" data-pg="${k}:${gi}" data-hit="${k}:${gi}" aria-label="Ajouter la carte au groupe ${esc(groupLabel(g))} de ${esc(p.name)}">${inner}</button>` : `<div class="grp" data-pg="${k}:${gi}">${inner}</div>`;
   }).join('')}</div>`;
 }
 
@@ -564,7 +621,7 @@ function renderGame(v){
   const opps = order.map(k => {
     const p = v.players[k], cnt = Array.isArray(p.hand) ? p.hand.length : p.hand;
     const isOff = off(p.pid);
-    return `<div class="opp${v.turn===k && v.phase==='play' ? ' turn' : ''}">
+    return `<div class="opp${v.turn===k && v.phase==='play' ? ' turn' : ''}" data-k="${k}">
       <div class="hd"><span class="nm">${esc(p.name)}</span>${p.bot ? `<span class="badge">${p.sub?'bot remplaçant':'bot'}</span>` : ''}${isOff && !p.bot ? '<span class="badge off">déconnecté</span>' : ''}</div>
       <div class="meta"><span class="badge acc">Étape ${p.finished ? '✓' : p.stage}/10</span><span>${cnt} carte${cnt>1?'s':''}</span><span>${p.score} pts</span>${p.laid ? '<span class="badge ok">posée</span>' : ''}${p.skip ? '<span class="badge storm">Orage : passe</span>' : ''}</div>
       ${groupsHTML(v, k, playing, one)}
@@ -607,7 +664,7 @@ function renderGame(v){
         <ul class="log">${v.log.slice(-3).reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ul>
       </div>
     </section>
-    <section class="mine${myTurn ? ' turn' : ''}" aria-label="Votre jeu">
+    <section id="mine" class="mine${myTurn ? ' turn' : ''}" aria-label="Votre jeu">
       <div class="goal">
         <h2>${me.finished ? 'Cité perdue atteinte !' : 'Étape ' + me.stage + ' sur 10'}</h2>
         <span class="trail" aria-hidden="true">${trail}</span>
