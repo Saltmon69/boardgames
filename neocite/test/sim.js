@@ -6,7 +6,7 @@ const games = +(process.argv[2] || 100);
 let over = 0, time = 0, actions = 0;
 for (let g = 0; g < games; g++) {
   const n = 2 + (g % 5);
-  const G = E.newGame(Array.from({ length: n }, (_, k) => ({ name: 'Bot' + k, bot: true })), { maxRounds: g % 2 ? 40 : 0 });
+  const G = E.newGame(Array.from({ length: n }, (_, k) => ({ name: 'Bot' + k, bot: true })), { maxRounds: g % 2 ? 40 : 0, mods: Object.fromEntries(E.MODS.filter(() => Math.random() < 0.5).map(m => [m.id, true])) });
   let guard = 0;
   while (G.phase === 'play') {
     if (++guard > 60000) throw new Error('Partie bloquée (partie ' + g + ', étape ' + G.step + ')');

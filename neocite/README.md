@@ -16,6 +16,16 @@ Jeu de plateau original de commerce immobilier, pour Tablée, dans une mégapole
 - Échanges de secteurs et de crédits entre joueurs pendant son tour (sauf dans un quartier construit).
 - Faillite : les biens vont au créancier, ou retournent en vente si la dette est due à la banque.
 
+## Extensions (« DLC »)
+
+À cocher avant la partie (menu solo ou salon en ligne, choisies par l'hôte). Toutes sont originales :
+
+- **Enchères** : un secteur que le joueur n'achète pas part aux enchères entre tous les joueurs.
+- **Cagnotte du Marché noir** : taxes, amendes et cartes à payer remplissent une cagnotte, raflée par qui s'arrête sur le Marché noir.
+- **Dé Overclock** : un 3e dé (1, 2, 3, Drone ×2, Surcharge). Drone : on file au prochain secteur à vendre. Surcharge : on rejoue une fois.
+- **Arcologies** : un 6e niveau de construction après la tour (coût doublé, loyer énorme).
+- **Événements de ville** : à chaque tour de table, un événement (black-out, boom, grève du monorail, prime d'Uplink, soldes, couvre-feu, contrôle fiscal, nuit calme).
+
 Les loyers sont calculés depuis le prix de chaque secteur (`MULT` dans `engine.js`).
 
 ## Organisation du code
