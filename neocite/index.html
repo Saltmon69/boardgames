@@ -187,6 +187,23 @@ header.top h1 .neon{animation:flick 9s infinite 2s}
 @keyframes rainfall{to{background-position:-50px 300px,-60px 420px}}
 .pl .cash{transition:text-shadow .2s}
 @media (prefers-reduced-motion:reduce){.rainfx,.logo,header.top h1 .neon,.pawn.turn{animation:none}.gcard.flip{animation:none}}
+.mods{border:1px solid var(--line);border-radius:10px;margin:12px 0 0;padding:6px 10px 8px}
+.mods legend{font:800 12px Orbitron,sans-serif;letter-spacing:.1em;color:var(--acc);padding:0 6px}
+label.mod{display:flex;gap:8px;align-items:flex-start;margin:6px 0 0;color:var(--ink);font-weight:500;cursor:pointer}
+label.mod input{width:auto;margin-top:4px;accent-color:#ff3df2}
+label.mod b{display:block;font-size:14px}
+label.mod small{display:block;color:var(--mute);font-size:12.5px;line-height:1.3}
+.city{max-width:min(92%,380px);font-size:clamp(12px,1.7cqw,14px);background:#2a2208cc;border:1px solid var(--gold);color:#fff3b0;border-radius:8px;padding:5px 10px;box-shadow:0 0 14px #ffe03d44}
+.city b{font:800 11px Orbitron,sans-serif;letter-spacing:.12em;color:var(--gold);margin-right:4px}
+.potline{font-size:clamp(12px,1.7cqw,14px);color:var(--mute)}.potline b{color:var(--gold)}
+.cell .pr.pot{color:var(--gold);font-weight:700}
+.cell .pr.sale{color:var(--ok)}
+.cell.blackout{filter:brightness(.45) grayscale(.6)}
+.cell.boom .strip{animation:boom 1s infinite alternate}
+@keyframes boom{to{filter:brightness(1.8);box-shadow:0 0 14px var(--g)}}
+.cell .bld b.arco{width:2.2cqw;height:2.2cqw;background:linear-gradient(#fff,var(--cy) 40%,#b18bff);clip-path:polygon(50% 0,80% 25%,100% 100%,0 100%,20% 25%);box-shadow:0 0 8px var(--cy)}
+.die.over{background:linear-gradient(135deg,#ff3df2,#3df2ff);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;color:#0b0614;font:900 clamp(12px,2.6cqw,22px)/1 Orbitron,sans-serif}
+.die.over small{font-size:clamp(6px,.9cqw,9px);letter-spacing:.06em;margin-top:2px}
 .rules h3{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--cy);margin:14px 0 4px}
 .rules p,.rules li{font-size:15px}
 .rules ol,.rules ul{padding-left:22px;margin:4px 0}
@@ -255,7 +272,13 @@ let V = null;                // vue reçue de l'hôte (invité)
 let NET = null;              // salon en ligne
 let botT = null;
 const UI = { flash:'', ov:null, cell:null, trade:null, menuMsg:'', confirmBk:false, hide:{},
-  soloBots:+(ls('neocite.bots')||3), dur:+(ls('neocite.dur') ?? 30) };
+  soloBots:+(ls('neocite.bots')||3), dur:+(ls('neocite.dur') ?? 30), mods:loadMods() };
+function loadMods(){ try{ const m = JSON.parse(ls('neocite.mods') || '{}'); return m && typeof m==='object' ? m : {}; }catch(e){ return {}; } }
+const nextName = l => l+1===6 ? 'arcologie' : l+1===E.MAX_LVL ? 'tour' : 'antenne';
+const lvlName = l => l===6 ? 'arcologie' : l===E.MAX_LVL ? 'tour' : l + ' antenne' + (l>1 ? 's' : '');
+function modsHTML(prefix, mods, disabled){
+  return `<fieldset class="mods"><legend>Extensions (DLC)</legend>${E.MODS.map(m => `<label class="mod"><input type="checkbox" data-mod="${m.id}" data-modset="${prefix}"${mods[m.id] ? ' checked' : ''}${disabled ? ' disabled' : ''}><span><b>${esc(m.name)}</b><small>${esc(m.text)}</small></span></label>`).join('')}</fieldset>`;
+}
 if(!DURS.some(d => d[0]===UI.dur)) UI.dur = 30;
 
 const isLocal = () => MODE==='solo' || (NET && NET.host);
@@ -294,6 +317,7 @@ function animTime(ev){
     else if(e.t==='move'){ const d = (e.to - e.from + E.N) % E.N; t += e.warp ? 650 : d===0 ? 0 : d*stepMs(d) + 120; }
     else if(e.t==='jail') t += 650;
     else if(e.t==='card') t += 900;
+    else if(e.t==='city' || e.t==='auction' || e.t==='jackpot') t += 450;
   });
   return t;
 }
@@ -322,7 +346,7 @@ function scheduleBot(){
 
 function save(){
   if(MODE==='solo' && G) ls('neocite.solo', JSON.stringify(G));
-  if(NET) ss('neocite.multi', JSON.stringify({ code:NET.code, pid:NET.pid, nick:NET.nick, host:NET.host, bots:NET.bots, dur:NET.dur, G:NET.host ? G : null }));
+  if(NET) ss('neocite.multi', JSON.stringify({ code:NET.code, pid:NET.pid, nick:NET.nick, host:NET.host, bots:NET.bots, dur:NET.dur, mods:NET.mods, G:NET.host ? G : null }));
 }
 
 /* ===== Solo ===== */
@@ -330,7 +354,8 @@ function startSolo(){
   const n = Math.max(1, Math.min(5, UI.soloBots));
   ls('neocite.bots', String(n)); ls('neocite.dur', String(UI.dur));
   const players = [{ name:nick() || 'Runner' }].concat(BOTS.slice(0, n).map(b => ({ name:b, bot:true })));
-  G = E.newGame(players, { maxRounds:UI.dur }); G.gid = rid();
+  ls('neocite.mods', JSON.stringify(UI.mods));
+  G = E.newGame(players, { maxRounds:UI.dur, mods:UI.mods }); G.gid = rid();
   MODE = 'solo'; UI.ov = null; UI.cell = null; UI.trade = null;
   changed();
 }
@@ -343,7 +368,7 @@ const CFG = window.TABLEE_CONFIG;
 const ONLINE = !!(CFG && CFG.supabaseUrl && CFG.supabaseKey && window.supabase);
 
 function openRoom(rec){
-  NET = { code:rec.code, pid:rec.pid || rid()+rid(), nick:rec.nick || 'Joueur', host:!!rec.host, bots:rec.bots ?? 0, dur:rec.dur ?? 30,
+  NET = { code:rec.code, pid:rec.pid || rid()+rid(), nick:rec.nick || 'Joueur', host:!!rec.host, bots:rec.bots ?? 0, dur:rec.dur ?? 30, mods:rec.mods || UI.mods,
           sb:null, ch:null, peers:[], seen:[], pending:null, lastPres:'', status:'connexion' };
   G = rec.host ? (rec.G || null) : null; V = null;
   MODE = G ? 'multi' : 'lobby';
@@ -377,7 +402,7 @@ function sendAct(){ if(NET && NET.pending) send('act', { from:NET.pid, a:NET.pen
 function pushPresence(force){
   if(!NET || NET.status!=='ok') return;
   const p = { g:'neocite', pid:NET.pid, nick:NET.nick, host:NET.host };
-  if(NET.host){ p.gid = G ? G.gid : null; p.lobby = lobbySeats().map(s => s.name); p.dur = NET.dur; }
+  if(NET.host){ p.gid = G ? G.gid : null; p.lobby = lobbySeats().map(s => s.name); p.dur = NET.dur; p.mods = NET.mods; }
   const j = JSON.stringify(p);
   if(!force && j===NET.lastPres) return;
   NET.lastPres = j; NET.ch.track({ p }).catch(()=>{});
@@ -413,7 +438,7 @@ function lobbySeats(){
 function startOnline(){
   const seats = lobbySeats();
   if(seats.length < 2) return;
-  G = E.newGame(seats, { maxRounds:NET.dur }); G.gid = rid();
+  G = E.newGame(seats, { maxRounds:NET.dur, mods:NET.mods }); G.gid = rid();
   MODE = 'multi'; UI.ov = null; UI.cell = null; UI.trade = null;
   pushPresence(); changed();
 }
@@ -500,11 +525,13 @@ function cellHTML(v, i){
   let inner = '';
   if(c.type==='prop'){
     const l = v.lvl[i];
-    const bld = l ? `<span class="bld" aria-hidden="true">${l===E.MAX_LVL ? '<b></b>' : '<i></i>'.repeat(l)}</span>` : '';
-    inner = `<span class="strip"></span><span class="in"><span class="nm">${esc(c.name)}</span>${bld}<span class="pr">${o>=0 ? (v.mort[i] ? '' : E.rent(v, i)) : c.price}</span></span>`;
+    const bld = l ? `<span class="bld" aria-hidden="true">${l===6 ? '<b class="arco"></b>' : l===E.MAX_LVL ? '<b></b>' : '<i></i>'.repeat(l)}</span>` : '';
+    const pr = E.price(v, i);
+    inner = `<span class="strip"></span><span class="in"><span class="nm">${esc(c.name)}</span>${bld}<span class="pr${o<0 && pr<c.price ? ' sale' : ''}">${o>=0 ? (v.mort[i] ? '' : E.rent(v, i)) : pr}</span></span>`;
+    if(v.city && v.city.g===c.g && (v.city.k==='blackout' || v.city.k==='boom')) cls.push(v.city.k);
   } else {
     const ic = ICO[c.type] || '';
-    const sub = c.type==='rail' ? `<span class="pr">${o>=0 ? (v.mort[i] ? '' : E.rent(v, i)) : c.price}</span>` : c.type==='tax' ? `<span class="pr">${c.amount}</span>` : '';
+    const sub = c.type==='rail' ? `<span class="pr">${o>=0 ? (v.mort[i] ? '' : E.rent(v, i)) : c.price}</span>` : c.type==='tax' ? `<span class="pr">${c.amount}</span>` : c.type==='free' && E.mod(v, 'jackpot') ? `<span class="pr pot">${v.pot || 0} ₵</span>` : '';
     inner = `<span class="in"><span class="ico" style="color:${ICOCOL[c.type]}">${ic}</span><span class="nm">${esc(c.name)}</span>${sub}</span>`;
   }
   const pawns = v.players.map((p, k) => (!p.out && p.pos===i) ? `<span class="pawn${v.turn===k && v.phase==='play' ? ' turn' : ''}" data-p="${k}" style="--pc:${PCOL[k]}${UI.hide[k] > Date.now() ? ';visibility:hidden' : ''}" title="${esc(p.name)}"></span>` : '').join('');
@@ -523,11 +550,23 @@ function centerHTML(v, fresh){
   const { me, myTurn, waiting } = myState(v);
   const cur = v.players[v.turn];
   const rolled = fresh && v.ev && v.ev.some(e => e.t==='roll');
-  const dice = v.dice ? `<div class="dice">${dieHTML(v.dice[0], (rolled?'rolling ':'') + (v.dice[0]===v.dice[1]?'dbl':''))}${dieHTML(v.dice[1], (rolled?'rolling ':'') + (v.dice[0]===v.dice[1]?'dbl':''))}</div>` : '';
+  const ovd = v.over!==null && v.over!==undefined ? `<div class="die over${rolled ? ' rolling' : ''}" role="img" aria-label="Dé Overclock : ${v.over==='drone' ? 'drone' : v.over==='boost' ? 'surcharge' : v.over}">${v.over==='drone' ? '<span>⇢</span><small>DRONE</small>' : v.over==='boost' ? '<span>⚡</span><small>SURCHARGE</small>' : `<span>+${v.over}</span>`}</div>` : '';
+  const dice = v.dice ? `<div class="dice">${dieHTML(v.dice[0], (rolled?'rolling ':'') + (v.dice[0]===v.dice[1]?'dbl':''))}${dieHTML(v.dice[1], (rolled?'rolling ':'') + (v.dice[0]===v.dice[1]?'dbl':''))}${ovd}</div>` : '';
   const card = v.card && v.card.who===v.turn ? `<div class="gcard" id="gcard"><b>GLITCH</b>${esc(E.CARDS[v.card.id].text)}</div>` : '';
+  const city = E.mod(v, 'city') && v.city ? `<div class="city" id="city" title="Événement de ville, valable jusqu'à la fin du tour de table"><b>VILLE</b> ${esc(v.city.text)}</div>` : '';
+  const pot = E.mod(v, 'jackpot') ? `<div class="potline">Cagnotte du Marché noir : <b class="num">${M(v.pot || 0)}</b></div>` : '';
   let big = '', hint = '', acts = '';
   if(v.phase!=='play'){
     big = 'Partie terminée';
+  } else if(v.auction){
+    const A = v.auction, who = A.order[A.idx], c = B[A.cell];
+    big = 'Enchères : ' + c.name;
+    hint = A.lead >= 0 ? 'Meilleure offre : ' + M(A.bid) + ' (' + v.players[A.lead].name + ')' : 'Aucune offre pour l\'instant (prix affiché ' + c.price + ' ₵).';
+    if(who===v.me && !waiting){
+      const steps = [10, 50, 100].map(d => A.bid + d).filter(n => n <= me.cash);
+      acts = steps.map((n, j) => `<button class="btn${j===0 ? ' primary' : ''}" data-bid="${n}">${n} ₵</button>`).join('') + `<button class="btn" data-act="fold">Je me retire</button>`;
+      hint += ' À vous d\'enchérir.';
+    } else hint += ' Au tour de ' + v.players[who].name + '.';
   } else if(v.offer){
     const o = v.offer;
     if(o.to===v.me) { big = v.players[o.from].name + ' vous propose un échange'; acts = `<button class="btn primary" data-act="seeoffer">Voir l'offre</button>`; }
@@ -552,10 +591,10 @@ function centerHTML(v, fresh){
         acts = `<button class="btn primary" data-act="roll">Lancer les dés</button>${trade}`;
       }
     } else if(v.step==='buy'){
-      const c = B[me.pos];
+      const c = B[me.pos], pr = E.price(v, me.pos);
       big = c.name + ' est à vendre';
-      hint = me.cash >= c.price ? 'Prix : ' + M(c.price) + '. Vous avez ' + M(me.cash) + '.' : 'Prix : ' + M(c.price) + '. Il vous manque ' + M(c.price - me.cash) + ' : hypothéquez un secteur pour l\'acheter.';
-      acts = `<button class="btn primary" data-act="buy" ${me.cash < c.price ? 'disabled' : ''}>Acheter ${c.price} ₵</button><button class="btn" data-act="pass">Ne pas acheter</button><button class="btn small" data-cell="${me.pos}">Détails</button>`;
+      hint = (me.cash >= pr ? 'Prix : ' + M(pr) + '. Vous avez ' + M(me.cash) + '.' : 'Prix : ' + M(pr) + '. Il vous manque ' + M(pr - me.cash) + ' : hypothéquez un secteur pour l\'acheter.') + (E.mod(v, 'auction') ? ' Si vous ne l\'achetez pas, il part aux enchères.' : '');
+      acts = `<button class="btn primary" data-act="buy" ${me.cash < pr ? 'disabled' : ''}>Acheter ${pr} ₵</button><button class="btn" data-act="pass">${E.mod(v, 'auction') ? 'Mettre aux enchères' : 'Ne pas acheter'}</button><button class="btn small" data-cell="${me.pos}">Détails</button>`;
     } else if(v.step==='debt'){
       const d = v.debt;
       big = 'Vous devez ' + M(d.n) + (d.to >= 0 ? ' à ' + v.players[d.to].name : '');
@@ -563,16 +602,16 @@ function centerHTML(v, fresh){
       acts = `<button class="btn primary" data-act="paydebt" ${me.cash < d.n ? 'disabled' : ''}>Payer</button>` +
         (UI.confirmBk ? `<button class="btn danger" data-act="bankrupt">Confirmer la faillite</button><button class="btn" data-act="nobk">Annuler</button>` : `<button class="btn danger" data-act="askbk">Déclarer faillite</button>`);
     } else {
-      big = v.again && !me.jail ? 'Double : vous rejouez' : 'Fin de votre tour ?';
+      big = v.again && !me.jail ? 'Double : vous rejouez' : v.boost && !me.jail ? 'Surcharge : vous rejouez' : 'Fin de votre tour ?';
       hint = 'Construisez, hypothéquez ou échangez si vous voulez.';
-      acts = `<button class="btn primary" data-act="end">${v.again && !me.jail ? 'Relancer les dés' : 'Fin du tour'}</button>${trade}`;
+      acts = `<button class="btn primary" data-act="end">${(v.again || v.boost) && !me.jail ? 'Relancer les dés' : 'Fin du tour'}</button>${trade}`;
     }
   }
   return `<div class="center" aria-live="polite">
     <div class="logo neon">NÉOCITÉ</div>
     ${dice}
     <div class="status"><div class="big">${esc(big)}</div>${hint ? `<div class="hint">${esc(hint)}</div>` : ''}${UI.flash ? `<div class="flash" role="alert">${esc(UI.flash)}</div>` : ''}</div>
-    ${card}
+    ${card}${city}${pot}
     ${acts ? `<div class="acts">${acts}</div>` : ''}
   </div>`;
 }
@@ -602,17 +641,18 @@ function mineHTML(v){
   const cells = B.filter(c => v.owner[c.i]===k).sort((a, b) => (a.type==='rail') - (b.type==='rail') || (a.g ?? 9) - (b.g ?? 9) || a.i - b.i);
   if(!cells.length) return `<div class="panel mine"><h3>Mes secteurs</h3><p class="small" style="margin:0">Aucun pour l'instant. Achetez les secteurs sur lesquels vous tombez.</p></div>`;
   const st = v.step;
-  const canB = myTurn && !v.offer && (st==='roll' || st==='act');
-  const canS = myTurn && !v.offer && (st==='roll' || st==='act' || st==='debt');
-  const canM = myTurn && !v.offer && (st==='roll' || st==='act' || st==='debt' || st==='buy');
+  const free = !v.offer && !v.auction;
+  const canB = myTurn && free && (st==='roll' || st==='act');
+  const canS = myTurn && free && (st==='roll' || st==='act' || st==='debt');
+  const canM = myTurn && free && (st==='roll' || st==='act' || st==='debt' || st==='buy');
   return `<div class="panel mine"><h3>Mes secteurs</h3><ul>${cells.map(c => {
     const i = c.i, l = v.lvl[i];
     const btns = [];
-    if(canB && c.type==='prop' && !E.canBuild(v, k, i)) btns.push(`<button class="btn tiny" data-do="build" data-c="${i}" title="${l===E.MAX_LVL-1 ? 'Ériger la tour' : 'Installer une antenne'} (${GR[c.g].build} ₵)">+ ${l===E.MAX_LVL-1 ? 'tour' : 'antenne'}</button>`);
-    if(canS && c.type==='prop' && !E.canSell(v, k, i)) btns.push(`<button class="btn tiny" data-do="sell" data-c="${i}" title="Démonter (+${GR[c.g].build/2} ₵)">−</button>`);
+    if(canB && c.type==='prop' && !E.canBuild(v, k, i)) btns.push(`<button class="btn tiny" data-do="build" data-c="${i}" title="Construire : ${nextName(l)} (${E.buildCost(v, i, l+1)} ₵)">+ ${nextName(l)}</button>`);
+    if(canS && c.type==='prop' && !E.canSell(v, k, i)) btns.push(`<button class="btn tiny" data-do="sell" data-c="${i}" title="Démonter (+${E.buildCost(v, i, l)/2} ₵)">−</button>`);
     if(canM && !E.canMort(v, k, i)) btns.push(`<button class="btn tiny" data-do="mort" data-c="${i}" title="Hypothéquer (+${E.mortValue(i)} ₵)">Hyp.</button>`);
     if(canB && !E.canUnmort(v, k, i)) btns.push(`<button class="btn tiny" data-do="unmort" data-c="${i}" title="Lever l'hypothèque (${E.unmortCost(i)} ₵)">Lever</button>`);
-    const lv = c.type==='prop' && l ? (l===E.MAX_LVL ? 'tour' : l + ' ant.') : '';
+    const lv = c.type==='prop' && l ? (l===6 ? 'arco' : l===E.MAX_LVL ? 'tour' : l + ' ant.') : '';
     return `<li class="${v.mort[i] ? 'mort' : ''}"><span class="sw" style="--g:${c.type==='prop' ? GR[c.g].color : '#b18bff'}"></span><button class="btn tiny" style="flex:1;text-align:left;border:0;background:none;padding:2px 0" data-cell="${i}"><span class="n">${esc(c.name)}</span></button><span class="lv">${lv}</span>${btns.join('')}</li>`;
   }).join('')}</ul></div>`;
 }
@@ -718,7 +758,7 @@ function effects(v, prev){
       case 'rent': later(t, () => { if(FX){ FX.ring(cellR(e.cell), PCOL[e.to], { radius:4 }); FX.flicker([cellEl(e.cell)], PCOL[e.to], { dur:700 }); } }); break;
       case 'buy': play('buy', vol, t); later(t, () => { if(FX){ FX.ring(cellR(e.cell), PCOL[e.who], { radius:4, dur:900 }); FX.burst(cellR(e.cell), { colors:[PCOL[e.who], '#fff'] }); FX.pop(cellEl(e.cell)); } }); break;
       case 'build': {
-        const tower = e.lvl===E.MAX_LVL;
+        const tower = e.lvl>=E.MAX_LVL;
         play(tower ? 'tower' : 'build', vol, t);
         later(t, () => {
           if(!FX) return;
@@ -729,6 +769,16 @@ function effects(v, prev){
         });
         break;
       }
+      case 'auction': play('whoosh', 1, t); later(t, () => { if(FX){ FX.banner(boardR(), 'ENCHÈRES', '#3df2ff', { dur:1300 }); FX.ring(cellR(e.cell), '#3df2ff', { radius:4, dur:1200 }); } }); t += 400; break;
+      case 'bid': play('tick', 1, t); play('offer', 0.4, t); later(t, () => FX && FX.float(plR(e.who), e.n + ' ₵ ?', '#3df2ff')); break;
+      case 'fold': play('refuse', 0.4, t); break;
+      case 'jackpot': {
+        const at = t; play('salary', 1, at); play('coins', 1, at + 200); play('monopoly', 0.6, at + 300); touch(e.who, at + 300);
+        later(at, () => { if(FX){ FX.coins(cellR(16), plR(e.who), '#ffe03d', { n:14 }); FX.burst(cellR(16), { n:30, colors:['#ffe03d','#fff','#ff3df2'] }); FX.banner(boardR(), 'CAGNOTTE +' + e.n + ' ₵', '#ffe03d'); } });
+        t += 400; break;
+      }
+      case 'city': play('glitch', 0.7, t); later(t, () => { if(FX){ FX.glitch(); const c = q('#city'); if(c) FX.pop(c); FX.banner(boardR(), 'ÉVÉNEMENT DE VILLE', '#ffe03d', { dy:-40, dur:1300 }); } }); t += 500; break;
+      case 'drone': play('whoosh', vol, t); break;
       case 'sell': play('sell', vol, t); later(t, () => FX && FX.flicker([cellEl(e.cell)], '#ff6b6b', { dur:600 })); break;
       case 'mort': play('mort', vol, t); later(t, () => FX && FX.flicker([cellEl(e.cell)], '#ff6b6b', { dur:700 })); break;
       case 'unmort': play('mort', vol, t); later(t, () => FX && FX.flicker([cellEl(e.cell)], PCOL[e.who], { dur:700 })); break;
@@ -819,6 +869,7 @@ function renderMenu(){
         <div><label for="nbots">Adversaires</label><select id="nbots">${[1,2,3,4,5].map(n => `<option value="${n}"${n===UI.soloBots?' selected':''}>${n} bot${n>1?'s':''}</option>`).join('')}</select></div>
         <div><label for="dur">Durée</label>${durSel('dur')}</div>
       </div>
+      ${modsHTML('solo', UI.mods)}
       <button class="btn primary full" data-act="solo">Nouvelle partie</button>
       ${resume ? `<button class="btn full" data-act="resume">Reprendre la partie en cours (tour ${saved.round})</button>` : ''}
     </div>
@@ -851,12 +902,14 @@ function renderLobby(){
         <b style="flex:0 0 auto">${Math.min(NET.bots, 6-humans)}</b>
         <button class="btn small" style="flex:0 0 auto" data-act="bots+" ${seats.length>=6?'disabled':''} aria-label="Un bot de plus">+</button></div>
       <label for="ldur">Durée</label><select id="ldur">${DURS.map(([n, l]) => `<option value="${n}"${n===NET.dur?' selected':''}>${l}</option>`).join('')}</select>
+      ${modsHTML('lobby', NET.mods || {})}
       <button class="btn primary full" data-act="start" ${seats.length<2||NET.status!=='ok'?'disabled':''}>Lancer la partie</button>
       ${seats.length<2 ? '<p class="small">Il faut au moins 2 joueurs : attendez un ami ou ajoutez un bot.</p>' : ''}`;
   } else {
     const h = hostPeer();
     const dl = h ? (DURS.find(d => d[0]===h.dur) || [0,''])[1] : '';
-    body = h ? `<p>Partie de <b>${esc(h.nick)}</b>${dl ? ' · ' + esc(dl) : ''}.</p><ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'La partie démarre…' : 'En attente du lancement par l\'hôte.'}</p>`
+    const hm = h && h.mods ? E.MODS.filter(m => h.mods[m.id]).map(m => m.name) : [];
+    body = h ? `<p>Partie de <b>${esc(h.nick)}</b>${dl ? ' · ' + esc(dl) : ''}.</p>${hm.length ? `<p class="small">Extensions : ${esc(hm.join(', '))}.</p>` : ''}<ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'La partie démarre…' : 'En attente du lancement par l\'hôte.'}</p>`
       : '<p class="small">En attente de l\'hôte de la partie…</p>';
   }
   $('app').innerHTML = `<div class="panel lobby">
@@ -872,17 +925,17 @@ function deedHTML(v, i){
   const c = B[i], o = v.owner[i], k = v.me;
   const { myTurn } = myState(v);
   const st = v.step;
-  const own = o===k && myTurn && !v.offer;
+  const own = o===k && myTurn && !v.offer && !v.auction;
   const btn = (ok, act, label) => ok ? `<button class="btn small" data-do="${act}" data-c="${i}">${label}</button>` : '';
   let body = '';
   if(c.type==='prop'){
     const g = GR[c.g], l = v.lvl[i];
     const full = o >= 0 && E.groupOwned(v, c.g, o);
-    const rows = [['Loyer', c.rents[0]], ['Quartier complet', c.rents[0]*2], ['1 antenne', c.rents[1]], ['2 antennes', c.rents[2]], ['3 antennes', c.rents[3]], ['4 antennes', c.rents[4]], ['Tour', c.rents[5]]];
+    const rows = [['Loyer', c.rents[0]], ['Quartier complet', c.rents[0]*2], ['1 antenne', c.rents[1]], ['2 antennes', c.rents[2]], ['3 antennes', c.rents[3]], ['4 antennes', c.rents[4]], ['Tour', c.rents[5]]].concat(E.mod(v, 'arco') ? [['Arcologie', c.rents[6]]] : []);
     const curRow = o < 0 || v.mort[i] ? -1 : l ? l + 1 : full ? 1 : 0;
     body = `<p class="small" style="margin:0">Quartier <b style="color:${g.color}">${esc(g.name)}</b> · ${E.GROUP_CELLS[c.g].map(x => esc(B[x].name)).join(', ')}</p>
       <table class="t"><tbody>${rows.map(([a, b], j) => `<tr class="${j===curRow ? 'cur' : ''}"><td>${a}</td><td class="r num">${b} ₵</td></tr>`).join('')}</tbody></table>
-      <p class="small">Prix ${c.price} ₵ · antenne ${g.build} ₵ (4 antennes, puis la tour) · hypothèque ${E.mortValue(i)} ₵</p>`;
+      <p class="small">Prix ${c.price} ₵ · antenne ${g.build} ₵ (4 antennes, puis la tour${E.mod(v, 'arco') ? ', puis l\'arcologie à ' + g.build*2 + ' ₵' : ''}) · hypothèque ${E.mortValue(i)} ₵</p>`;
   } else if(c.type==='rail'){
     body = `<table class="t"><tbody>${[1,2,3,4].map(n => `<tr class="${o>=0 && !v.mort[i] && B.filter(x => x.type==='rail' && v.owner[x.i]===o).length===n ? 'cur' : ''}"><td>${n} station${n>1?'s':''} possédée${n>1?'s':''}</td><td class="r num">${E.RAIL_RENT[n]} ₵</td></tr>`).join('')}</tbody></table>
       <p class="small">Prix ${c.price} ₵ · hypothèque ${E.mortValue(i)} ₵</p>`;
@@ -890,10 +943,10 @@ function deedHTML(v, i){
     const txt = { start:`Chaque passage par l'Uplink rapporte ${E.SALARY} ₵.`, jail:'Simple visite si vous tombez ici. Si vous êtes isolé : faites un double, payez ' + E.JAIL_FINE + ' ₵ ou utilisez un passe-droit. Au 3e échec, vous payez et sortez.', free:'Rien ne se passe ici : profitez-en pour souffler.', trace:'Vous êtes repéré : direction l\'Isolement, sans passer par l\'Uplink.', glitch:'Tirez une carte Glitch.', tax:'Payez ' + c.amount + ' ₵.' }[c.type];
     body = `<p>${esc(txt)}</p>`;
   }
-  const owner = o >= 0 ? `<p>Propriétaire : <b style="color:${PCOL[o]}">${esc(v.players[o].name)}</b>${v.mort[i] ? ' · <span style="color:var(--bad)">hypothéqué</span>' : ''}${c.type==='prop' && v.lvl[i] ? ' · ' + (v.lvl[i]===E.MAX_LVL ? 'tour' : v.lvl[i] + ' antenne' + (v.lvl[i]>1?'s':'')) : ''}${!v.mort[i] && o!==k ? ' · loyer actuel ' + E.rent(v, i) + ' ₵' : ''}</p>` : (E.buyable(i) ? '<p class="small">À vendre.</p>' : '');
+  const owner = o >= 0 ? `<p>Propriétaire : <b style="color:${PCOL[o]}">${esc(v.players[o].name)}</b>${v.mort[i] ? ' · <span style="color:var(--bad)">hypothéqué</span>' : ''}${c.type==='prop' && v.lvl[i] ? ' · ' + lvlName(v.lvl[i]) : ''}${!v.mort[i] && o!==k ? ' · loyer actuel ' + E.rent(v, i) + ' ₵' : ''}</p>` : (E.buyable(i) ? '<p class="small">À vendre.</p>' : '');
   const acts = own ? [
-    btn(c.type==='prop' && (st==='roll'||st==='act') && !E.canBuild(v, k, i), 'build', v.lvl[i]===E.MAX_LVL-1 ? 'Ériger la tour (' + GR[c.g].build + ' ₵)' : 'Installer une antenne (' + (c.g!==undefined ? GR[c.g].build : '') + ' ₵)'),
-    btn(c.type==='prop' && (st==='roll'||st==='act'||st==='debt') && !E.canSell(v, k, i), 'sell', 'Démonter (+' + (c.g!==undefined ? GR[c.g].build/2 : '') + ' ₵)'),
+    btn(c.type==='prop' && (st==='roll'||st==='act') && !E.canBuild(v, k, i), 'build', c.type==='prop' ? 'Construire : ' + nextName(v.lvl[i]) + ' (' + E.buildCost(v, i, v.lvl[i]+1) + ' ₵)' : ''),
+    btn(c.type==='prop' && (st==='roll'||st==='act'||st==='debt') && !E.canSell(v, k, i), 'sell', c.type==='prop' ? 'Démonter (+' + E.buildCost(v, i, v.lvl[i])/2 + ' ₵)' : ''),
     btn((st==='roll'||st==='act'||st==='debt'||st==='buy') && !E.canMort(v, k, i), 'mort', 'Hypothéquer (+' + E.mortValue(i) + ' ₵)'),
     btn((st==='roll'||st==='act') && !E.canUnmort(v, k, i), 'unmort', 'Lever l\'hypothèque (' + E.unmortCost(i) + ' ₵)')
   ].join('') : '';
@@ -972,6 +1025,8 @@ function rulesHTML(){
   <p><b>Monorails</b> (200 ₵) : loyer 25, 50, 100 ou 200 ₵ selon le nombre de stations possédées.</p>
   <h3>Isolement</h3><p>Pour sortir : faites un double, payez ${E.JAIL_FINE} ₵ avant de lancer, ou utilisez un passe-droit. Au 3e essai raté, vous payez ${E.JAIL_FINE} ₵ et avancez. Tomber sur la case en simple visite ne fait rien.</p>
   <h3>Crédits et faillite</h3><p>Besoin d'argent ? Démontez des constructions (moitié du prix rendu) ou hypothéquez un secteur (moitié de son prix ; pour lever l'hypothèque, payez 55 %). Si vous ne pouvez pas payer une dette même en vendant tout, c'est la faillite : vos biens vont à votre créancier, ou retournent en vente si vous deviez à la banque.</p>
+  <h3>Extensions (DLC)</h3><p>À cocher avant la partie, dans le menu solo ou le salon en ligne :</p>
+  <ul>${E.MODS.map(m => `<li><b>${esc(m.name)}</b>${E.mod(view() || {}, m.id) ? ' <span class="badge cy">active</span>' : ''} : ${esc(m.text)}</li>`).join('')}</ul>
   <h3>Échanges</h3><p>Pendant votre tour, proposez à un autre joueur d'échanger des secteurs et des crédits. Il accepte ou refuse. Pas d'échange dans un quartier où il y a des constructions.</p>
   <button class="btn primary full" data-act="closerules">Compris</button></div>`;
 }
@@ -984,6 +1039,7 @@ document.addEventListener('click', e => {
   const SFX = window.NeociteSound;
   if(b.dataset.cell !== undefined){ UI.cell = +b.dataset.cell; UI.flash = ''; if(SFX) SFX.play('tick'); return render(); }
   if(b.dataset.do){ const c = +b.dataset.c; return act({ t:b.dataset.do, c }); }
+  if(b.dataset.bid){ return act({ t:'bid', n:+b.dataset.bid }); }
   if(b.dataset.trto !== undefined){ UI.trade.to = +b.dataset.trto; UI.trade.get.clear(); UI.trade.tc = 0; return render(); }
   const a = b.dataset.act;
   switch(a){
@@ -1007,7 +1063,7 @@ document.addEventListener('click', e => {
     }
     case 'create': {
       const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur'; ls(NICK, nk);
-      return openRoom({ code:newCode(), nick:nk, host:true, bots:0, dur:UI.dur });
+      return openRoom({ code:newCode(), nick:nk, host:true, bots:0, dur:UI.dur, mods:UI.mods });
     }
     case 'quit':
       if(MODE==='solo'){ clearTimeout(botT); G = null; MODE = 'menu'; UI.ov = null; UI.cell = null; UI.trade = null; return render(); }
@@ -1021,6 +1077,7 @@ document.addEventListener('click', e => {
     case 'payjail': return act({ t:'payjail' });
     case 'usefree': return act({ t:'usefree' });
     case 'buy': return act({ t:'buy' });
+    case 'fold': return act({ t:'fold' });
     case 'pass': return act({ t:'pass' });
     case 'end': return act({ t:'end' });
     case 'paydebt': return act({ t:'pay' });
@@ -1046,6 +1103,12 @@ document.addEventListener('change', e => {
   if(t.id==='nbots') UI.soloBots = +t.value;
   if(t.id==='dur') UI.dur = +t.value;
   if(t.id==='ldur' && NET){ NET.dur = +t.value; save(); pushPresence(); }
+  if(t.dataset.mod){
+    const set = t.dataset.modset==='lobby' && NET ? (NET.mods = Object.assign({}, NET.mods)) : UI.mods;
+    if(t.checked) set[t.dataset.mod] = true; else delete set[t.dataset.mod];
+    if(t.dataset.modset==='lobby' && NET){ UI.mods = Object.assign({}, NET.mods); save(); pushPresence(); }
+    ls('neocite.mods', JSON.stringify(UI.mods));
+  }
   if(t.dataset.tr && UI.trade){ const s = t.dataset.tr==='give' ? UI.trade.give : UI.trade.get; t.checked ? s.add(+t.value) : s.delete(+t.value); }
 });
 // Survol d'un secteur : tout son quartier s'allume.
