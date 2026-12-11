@@ -8,6 +8,7 @@ Des jeux de société à jouer dans le navigateur, seul ou entre amis. La page d
 | Expédition | [`expedition/`](expedition/) | solo contre des bots, 2 à 6 joueurs en ligne |
 | Néocité | [`neocite/`](neocite/) | solo contre des bots, 2 à 6 joueurs en ligne |
 | Chaudron | [`chaudron/`](chaudron/) | solo contre des bots, 2 à 8 joueurs en ligne |
+| Butin | [`butin/`](butin/) | solo (record ou contre des bots), 2 à 6 joueurs en ligne |
 
 ## Organisation
 
