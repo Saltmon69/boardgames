@@ -9,6 +9,7 @@ Des jeux de société à jouer dans le navigateur, seul ou entre amis. La page d
 | Néocité | [`neocite/`](neocite/) | solo contre des bots, 2 à 6 joueurs en ligne |
 | Chaudron | [`chaudron/`](chaudron/) | solo contre des bots, 2 à 8 joueurs en ligne |
 | Butin | [`butin/`](butin/) | solo (record ou contre des bots), 2 à 6 joueurs en ligne |
+| Néon Arcade (carrom) | [`carrom/`](carrom/) | solo contre des bots (1 contre 1 ou 2 contre 2), 2 ou 4 joueurs en ligne |
 
 ## Organisation
 
