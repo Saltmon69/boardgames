@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Butin · Tablée</title>
+<meta name="description" content="Butin : un jeu de dés de pirates. Secouez le gobelet, gardez vos meilleurs dés et remplissez votre feuille de butin : Abordage, Traversées, Kraken… Seul contre des bots ou entre amis.">
+<script src="../shared/config.js"></script>
+<script src="../shared/vendor/supabase.js"></script>
+<script src="engine.js"></script>
+<script src="sound.js"></script>
+<script src="fx.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Butin : une taverne de port, la nuit, des dés en os sur un tonneau.
+   COULEURS mer de nuit #0c1620, bois #3a2314, bois clair #6b4426, parchemin #f2e3c2, encre #3a2412,
+   or #f0b94a, rouge corsaire #d6453b, écume #6fd6e0, Kraken #5fe0c8
+   TYPE Pirata One (titres, chiffres) + Alegreya Sans (texte) */
+:root{color-scheme:dark;--bg:#0c1620;--panel:#1a1714;--panel2:#2a2119;--line:#4a3523;--ink:#f6ecd8;--mute:#c2ae92;--gold:#f0b94a;--red:#d6453b;--sea:#6fd6e0;--ok:#8fe39a;--bad:#ff7a6a;
+  --paper:#f2e3c2;--paper2:#e6d1a6;--pink:#3a2412;--ds:64px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:
+  radial-gradient(900px 500px at 50% 115%,#1d4a5a88 0,transparent 70%),
+  radial-gradient(500px 360px at 0 -60px,#6b442655 0,transparent 70%),
+  radial-gradient(500px 360px at 100% 0,#7a2a2244 0,transparent 70%),var(--bg);
+  color:var(--ink);font:17px/1.45 'Alegreya Sans',system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
+h1,h2,h3{font-family:'Pirata One',Georgia,serif;font-weight:400;margin:0;line-height:1.05;letter-spacing:.02em}
+a{color:var(--gold)}
+.wrap{max-width:1200px;margin:0 auto;padding:0 16px 40px;position:relative;z-index:1}
+.hidden{display:none!important}
+.small{font-size:14px;color:var(--mute)}
+/* Lanternes et reflets qui dansent sur l'eau */
+#sea{position:fixed;left:0;right:0;bottom:0;height:120px;pointer-events:none;z-index:0;opacity:.45}
+#sea svg{width:200%;height:100%;animation:waves 18s linear infinite}
+@keyframes waves{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){#sea svg{animation:none}}
+
+header.top{display:flex;align-items:center;gap:12px;padding:16px 0 10px;flex-wrap:wrap}
+header.top .back{color:var(--mute);text-decoration:none;font-weight:800;font-size:15px}
+header.top .back:hover{color:var(--gold)}
+header.top h1{font-size:clamp(32px,4vw,42px);display:flex;align-items:center;gap:10px;color:var(--gold);text-shadow:0 3px 0 #2a1608,0 0 18px #f0b94a55}
+header.top .sp{flex:1}
+
+.btn{font:inherit;font-weight:800;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:12px;padding:10px 16px;cursor:pointer;transition:transform .12s,background .15s,box-shadow .15s}
+.btn:hover:not(:disabled){background:#3a2c20;transform:translateY(-1px)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{background:linear-gradient(180deg,#f6c860,#c98a24);color:#2a1608;border-color:#f6c860;box-shadow:0 0 18px #f0b94a44}
+.btn.primary:hover:not(:disabled){background:linear-gradient(180deg,#ffd67a,#d99a30)}
+.btn.small{padding:6px 11px;font-size:14px;border-radius:10px}
+.btn.full{width:100%;margin-top:10px}
+.btn:focus-visible,.die:focus-visible,.cell button:focus-visible,#cup:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px;font-weight:700}
+input,select{font:inherit;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#120f0c;color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center}
+.row>*{flex:1}
+.panel{background:linear-gradient(180deg,#221b15,#18130f);border:1px solid var(--line);border-radius:18px;padding:18px 20px;box-shadow:0 10px 30px #0008}
+.panel h2{font-size:30px;margin-bottom:6px;color:var(--gold)}
+.msg.err,.flash{color:var(--bad);font-weight:700}
+.badge{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;background:#ffffff14;color:var(--mute)}
+.badge.gold{background:#f0b94a26;color:var(--gold)}
+.badge.off{background:#ff7a6a22;color:var(--bad)}
+
+/* ----- Dés en os ----- */
+.die{width:var(--ds);height:var(--ds);border-radius:calc(var(--ds)*.2);border:0;padding:calc(var(--ds)*.14);margin:0;position:relative;
+  background:radial-gradient(circle at 30% 25%,#fffaf0 0,#f1e4c8 45%,#d6c3a0 100%);
+  box-shadow:inset 0 calc(var(--ds)*-.06) calc(var(--ds)*.1) #a88f6a,inset 0 calc(var(--ds)*.04) calc(var(--ds)*.06) #fff,0 calc(var(--ds)*.08) calc(var(--ds)*.12) #000a;
+  display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center;cursor:default;transition:transform .18s,box-shadow .2s}
+.die i{width:calc(var(--ds)*.17);height:calc(var(--ds)*.17);border-radius:50%;background:radial-gradient(circle at 35% 35%,#7a2018,#3a0c08);box-shadow:inset 0 1px 1px #0008;visibility:hidden}
+.die i.on{visibility:visible}
+.die.v1 i.on{background:radial-gradient(circle at 35% 35%,#e0473b,#7a1410);width:calc(var(--ds)*.24);height:calc(var(--ds)*.24)}
+button.die{cursor:pointer}
+button.die:hover{transform:translateY(-3px) rotate(-2deg)}
+.die.held{transform:translateY(calc(var(--ds)*-.22));box-shadow:inset 0 calc(var(--ds)*-.06) calc(var(--ds)*.1) #a88f6a,0 0 0 3px var(--gold),0 0 18px #f0b94acc,0 calc(var(--ds)*.25) calc(var(--ds)*.2) #000a}
+button.die.held:hover{transform:translateY(calc(var(--ds)*-.25))}
+.die.held::after{content:"";position:absolute;left:50%;bottom:calc(var(--ds)*-.42);width:calc(var(--ds)*.26);height:calc(var(--ds)*.26);transform:translateX(-50%);
+  background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='none' stroke='%23f0b94a' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='4' r='2.2'/%3E%3Cpath d='M10 6.2V18M5 9h10M3 12c1 4 4 6 7 6s6-2 7-6'/%3E%3C/g%3E%3C/svg%3E")}
+.die.flying{visibility:hidden}
+.die.ghost{opacity:.25;filter:grayscale(1)}
+.die.fx{position:absolute;left:0;top:0;margin:0}
+.die.mini{--ds:22px;padding:3px;border-radius:5px;display:inline-grid;vertical-align:middle;box-shadow:0 1px 2px #0008}
+
+/* ----- Accueil du jeu ----- */
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:24px;align-items:center;margin:10px 0 22px}
+.hero p{color:#ecdcc0}
+.hero .dice{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;--ds:62px}
+.hero .dice .die{animation:bob 3s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px) rotate(4deg)}}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:760px){.hero,.modes{grid-template-columns:1fr}.hero .dice{--ds:48px}}
+
+/* ----- Table de jeu ----- */
+.table{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;align-items:start}
+@media (max-width:900px){.table{grid-template-columns:1fr}}
+.barrel{position:relative;border-radius:28px;padding:18px;
+  background:repeating-linear-gradient(90deg,#4a2c18 0 46px,#3a2212 46px 48px),#3a2314;
+  box-shadow:inset 0 0 0 6px #23150b,inset 0 0 0 9px #8a6a3a,inset 0 0 40px #000a,0 14px 40px #000a}
+.felt{position:relative;border-radius:20px;padding:22px 14px 30px;min-height:180px;
+  background:radial-gradient(ellipse at 50% 40%,#1f5a54 0,#123a38 60%,#0b2524 100%);box-shadow:inset 0 0 30px #000c,inset 0 0 0 2px #0006;
+  display:flex;flex-direction:column;align-items:center;gap:16px;--ds:clamp(48px,11vw,72px)}
+.tray{display:flex;gap:clamp(8px,2vw,16px);justify-content:center;align-items:flex-end;min-height:calc(var(--ds)*1.35);padding-top:calc(var(--ds)*.25)}
+.who{display:flex;align-items:center;gap:8px;font-weight:800;color:#d9f2ec}
+.who .nm{font-family:'Pirata One',serif;font-weight:400;font-size:26px;color:var(--gold)}
+.rollbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center}
+#cup{font:inherit;border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--ink);font-weight:800;transition:transform .15s}
+#cup svg{width:74px;height:auto;filter:drop-shadow(0 6px 8px #000a)}
+#cup:hover:not(:disabled){transform:translateY(-3px) rotate(-4deg)}
+#cup:disabled{opacity:.45;cursor:default}
+#cup.ready svg{animation:cupcall 1.4s ease-in-out infinite}
+@keyframes cupcall{0%,100%{filter:drop-shadow(0 6px 8px #000a)}50%{filter:drop-shadow(0 0 16px #f0b94a)}}
+.rolls{display:flex;gap:6px}
+.rolls b{width:16px;height:16px;border-radius:50%;border:2px solid var(--gold);display:inline-block}
+.rolls b.used{background:transparent;opacity:.35}
+.rolls b:not(.used){background:radial-gradient(circle at 35% 35%,#ffe7a0,#c98a24)}
+.status{margin-top:14px;background:#120f0ccc;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.status .big{font-family:'Pirata One',serif;font-size:24px;color:var(--gold)}
+.status .hint{color:#ecdcc0;font-size:15px;margin-top:2px}
+ul.log{list-style:none;margin:8px 0 0;padding:0;font-size:13px;color:var(--mute)}
+ul.log li:first-child{color:#e3d0b0}
+.opps{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.opps .badge{font-size:13px}
+
+/* ----- Feuille de butin (parchemin) ----- */
+.sheet{background:linear-gradient(180deg,var(--paper),var(--paper2));color:var(--pink);border-radius:14px;padding:12px 12px 14px;box-shadow:0 10px 30px #000a,inset 0 0 40px #b8935a66;position:relative;overflow:hidden}
+.sheet::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 10% 0,#8a5a1422,transparent 40%),radial-gradient(circle at 100% 100%,#8a5a1433,transparent 45%)}
+.sheet h2{font-size:28px;color:#6b2a12;text-align:center;margin-bottom:6px}
+.sheet .scroll{overflow-x:auto}
+table.card{width:100%;border-collapse:collapse;font-size:15px;position:relative}
+table.card th,table.card td{padding:4px 6px;border-bottom:1px solid #8a5a1433;text-align:center;white-space:nowrap}
+table.card th{font-family:'Pirata One',serif;font-weight:400;font-size:18px;color:#6b2a12;max-width:9ch;overflow:hidden;text-overflow:ellipsis}
+table.card th.cur{color:#b0300f;text-decoration:underline wavy #b0300f88}
+table.card td.lbl{text-align:left;white-space:normal;line-height:1.1}
+table.card td.lbl b{display:block;font-weight:800}
+table.card td.lbl span{font-size:12px;color:#6a4a2a}
+table.card tr.sep td{border-bottom:2px solid #6b2a1288}
+table.card tr.sum td{font-weight:800;background:#8a5a1414}
+table.card tr.total td{font-family:'Pirata One',serif;font-size:22px;color:#6b2a12;border-bottom:0}
+.cell{font-family:'Pirata One',serif;font-size:20px;min-width:44px}
+.cell.zero{color:#a07858}
+.cell.new{animation:ink .8s ease-out}
+@keyframes ink{from{transform:scale(1.8);color:#d6453b;text-shadow:0 0 10px #f0b94a}}
+.cell .pv{color:#8a6a4a;opacity:.55;font-size:17px}
+.cell button{font:inherit;font-family:'Pirata One',serif;font-size:20px;border:2px dashed #b0300f88;background:#fff8e6;color:#b0300f;border-radius:8px;padding:0 8px;min-width:40px;cursor:pointer;transition:transform .12s,background .12s}
+.cell button:hover{background:#ffe9b0;transform:scale(1.1)}
+.cell button.best{border-style:solid;border-color:#b0300f;box-shadow:0 0 0 2px #f0b94a88}
+.cell button.z{color:#8a6a4a;border-color:#8a6a4a66}
+td.curcol{background:#f0b94a22}
+.bonusbar{height:6px;border-radius:3px;background:#8a5a1433;margin-top:3px;overflow:hidden}
+.bonusbar i{display:block;height:100%;background:linear-gradient(90deg,#c98a24,#f0b94a)}
+
+/* ----- Salon ----- */
+.lobby{max-width:640px;margin:10px auto}
+.code{font-family:'Pirata One',serif;font-size:50px;letter-spacing:.16em;color:var(--gold);text-shadow:0 0 18px #f0b94a66}
+ul.seats{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.seats li{display:flex;align-items:center;gap:10px;background:#120f0c;border-radius:10px;padding:8px 12px}
+ul.seats li span:first-child{flex:1;font-weight:800}
+
+/* ----- Fenêtres ----- */
+.ov{position:fixed;inset:0;background:#05090dcc;display:flex;align-items:center;justify-content:center;padding:16px;z-index:30;animation:fade .3s ease-out}
+@keyframes fade{from{opacity:0}}
+.ov .box{background:linear-gradient(180deg,#2a2119,#18130f);border:1px solid #6b4426;border-radius:18px;padding:20px 22px;max-width:660px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 60px #000c,0 0 40px #f0b94a22;animation:pop .45s cubic-bezier(.2,.9,.3,1.25)}
+@keyframes pop{from{transform:scale(.85) translateY(20px);opacity:0}}
+.ov h2{font-size:34px;margin-bottom:10px;color:var(--gold)}
+table.res{width:100%;border-collapse:collapse;margin:10px 0}
+table.res th,table.res td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:16px}
+table.res th{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+table.res .num{text-align:right;font-variant-numeric:tabular-nums}
+table.res td.num b{font-family:'Pirata One',serif;font-weight:400;font-size:22px}
+table.res tr.win td{color:var(--gold)}
+.rules h3{font-family:'Alegreya Sans',sans-serif;font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--sea);margin:14px 0 4px}
+.rules p,.rules li{font-size:16px}
+.rules ul,.rules ol{padding-left:22px;margin:4px 0}
+.rules table{width:100%;border-collapse:collapse;font-size:15px}
+.rules td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.rules td:last-child{text-align:right;white-space:nowrap;color:var(--gold);font-weight:800}
+</style>
+</head>
+<body>
+<div id="sea" aria-hidden="true"><svg viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0 60 Q75 30 150 60 T300 60 T450 60 T600 60 T750 60 T900 60 T1050 60 T1200 60 V120 H0z" fill="#16384a"/><path d="M0 80 Q75 55 150 80 T300 80 T450 80 T600 80 T750 80 T900 80 T1050 80 T1200 80 V120 H0z" fill="#0f2836"/><g fill="#f0b94a" opacity=".5"><rect x="140" y="62" width="30" height="2" rx="1"/><rect x="520" y="70" width="44" height="2" rx="1"/><rect x="860" y="64" width="26" height="2" rx="1"/></g></svg></div>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="../">← Tablée</a>
+    <h1><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><path d="M4 14C4 7 10 3 20 3s16 4 16 11z" fill="#8a4a22" stroke="#2a1608" stroke-width="1.6"/><rect x="4" y="14" width="32" height="19" rx="2" fill="#6b3a1a" stroke="#2a1608" stroke-width="1.6"/><path d="M4 20h32M11 4v29M29 4v29" stroke="#c98a24" stroke-width="2"/><rect x="17" y="16" width="6" height="7" rx="1" fill="#f0b94a" stroke="#2a1608"/><circle cx="14" cy="13" r="2.4" fill="#f6c860"/><circle cx="20" cy="11.5" r="2.4" fill="#ffe08a"/><circle cx="26" cy="13" r="2.4" fill="#f6c860"/></svg>Butin</h1>
+    <span class="sp"></span>
+    <span class="small" id="roundinfo"></span>
+    <button class="btn small" id="mus" data-act="music"></button>
+    <button class="btn small" id="snd" data-act="sound"></button>
+    <button class="btn small" data-act="rules">Règles</button>
+    <button class="btn small hidden" id="quit" data-act="quit">Quitter</button>
+  </header>
+  <main id="app"></main>
+</div>
+<div id="ov"></div>
+
+<script>
+(function(){
+'use strict';
+const E = window.ButinEngine;
+const SFX = window.ButinSound;
+const FX = window.ButinFX;
+const $ = id => document.getElementById(id);
+const q = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ return null; } }
+function ss(k,v){ try{ if(v===undefined) return sessionStorage.getItem(k); if(v===null) sessionStorage.removeItem(k); else sessionStorage.setItem(k,v); }catch(e){ return null; } }
+const AL = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const rid = () => Math.random().toString(36).slice(2, 10);
+const newCode = () => Array.from({length:4}, () => AL[Math.floor(Math.random()*AL.length)]).join('');
+const BOTS = ['Barbe-Grise','Jambe-de-Bois','Anne la Rousse','Le Borgne','Perroquet','Mains-Sales'];
+const MAXP = E.MAXP;
+const NICK = 'butin.nick';
+const nick = () => (ls(NICK) || '').trim().slice(0, 20);
+const LEVELS = [ { name:'Moussaillons', noise:14 }, { name:'Corsaires', noise:5 }, { name:'Capitaines', noise:0 } ];
+
+/* ===== Les cases de la feuille ===== */
+const CAT = {
+  u1:{ name:'Rats de cale', d:'Somme des 1' },
+  u2:{ name:'Mousses', d:'Somme des 2' },
+  u3:{ name:'Matelots', d:'Somme des 3' },
+  u4:{ name:'Canonniers', d:'Somme des 4' },
+  u5:{ name:'Officiers', d:'Somme des 5' },
+  u6:{ name:'Capitaines', d:'Somme des 6' },
+  trio:{ name:'Trio', d:'3 dés identiques : somme des 5 dés' },
+  mutin:{ name:'Mutinerie', d:'4 dés identiques : somme des 5 dés' },
+  abordage:{ name:'Abordage', d:'3 identiques + 2 identiques : 25' },
+  petite:{ name:'Petite traversée', d:'Suite de 4 : 30' },
+  grande:{ name:'Grande traversée', d:'Suite de 5 : 40' },
+  kraken:{ name:'Kraken', d:'5 dés identiques : 50' },
+  fortune:{ name:'Fortune de mer', d:'N\'importe quoi : somme des 5 dés' }
+};
+const COMBO = { abordage:'À l\'abordage !', petite:'Petite traversée !', grande:'Grande traversée !', mutin:'Mutinerie !' };
+
+/* ===== Dés ===== */
+const PIPS = { 1:[4], 2:[0,8], 3:[0,4,8], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8] };
+const pips = v => Array.from({length:9}, (_, i) => `<i${PIPS[v].includes(i) ? ' class="on"' : ''}></i>`).join('');
+function setPips(node, v){
+  node.querySelectorAll('i').forEach((p, i) => p.classList.toggle('on', PIPS[v].includes(i)));
+  node.classList.remove('v1','v2','v3','v4','v5','v6'); node.classList.add('v' + v);
+}
+function dieHTML(v, o){
+  o = o || {};
+  const tag = o.btn ? 'button' : 'div';
+  const cls = 'die v' + v + (o.cls ? ' ' + o.cls : '');
+  const attr = (o.k !== undefined ? ` data-d="${o.k}"` : '') + (o.btn ? ` type="button" aria-pressed="${o.held ? 'true' : 'false'}"` : ' role="img"');
+  return `<${tag} class="${cls}"${attr} aria-label="${esc(o.label || ('Dé : ' + v))}"${o.style ? ` style="${o.style}"` : ''}>${pips(v)}</${tag}>`;
+}
+const miniDie = v => dieHTML(v, { cls:'mini', label:String(v) });
+const CUP = `<svg viewBox="0 0 80 90" aria-hidden="true"><defs><linearGradient id="lea" x1="0" x2="1"><stop offset="0" stop-color="#3a1a0c"/><stop offset=".45" stop-color="#8a4a22"/><stop offset="1" stop-color="#2a1208"/></linearGradient></defs><path d="M10 8h60l-8 76H18z" fill="url(#lea)" stroke="#1a0a04" stroke-width="2"/><ellipse cx="40" cy="8" rx="30" ry="6" fill="#1a0a04"/><path d="M12 22h56M15 70h50" stroke="#c98a24" stroke-width="3"/><circle cx="40" cy="46" r="9" fill="none" stroke="#c98a24" stroke-width="2"/><path d="M36 42l8 8M44 42l-8 8" stroke="#c98a24" stroke-width="2"/></svg>`;
+
+/* ===== État de la page ===== */
+let MODE = 'menu';           // menu | solo | lobby | multi
+let G = null;                // état complet (solo et hôte)
+let V = null;                // vue reçue de l'hôte (invité)
+let NET = null;              // salon en ligne
+let botT = null;
+const UI = { flash:'', ov:null, hold:0, menuMsg:'', keep:[false,false,false,false,false], flying:new Set(), fresh:new Set(),
+  soloBots:+(ls('butin.bots') ?? 2), level:+(ls('butin.level') ?? 1) };
+if(!(UI.soloBots >= 0 && UI.soloBots < MAXP)) UI.soloBots = 2;
+if(!LEVELS[UI.level]) UI.level = 1;
+
+const isLocal = () => MODE==='solo' || (NET && NET.host);
+function view(){
+  if(isLocal()) return G ? Object.assign(E.view(G, 0), { gid:G.gid }) : null;
+  return V;
+}
+
+/* ===== Actions de jeu ===== */
+function act(a){
+  UI.flash = '';
+  if(isLocal()){
+    if(!G) return;
+    const err = E.apply(G, 0, a);
+    if(err){ UI.flash = err; if(SFX) SFX.play('err'); render(); return; }
+    changed();
+  } else if(NET && V){
+    NET.pending = { a, ver:V.ver, at:Date.now() };
+    sendAct(); render();
+  }
+}
+function changed(){
+  save();
+  if(NET && NET.host) broadcastViews();
+  render();
+  scheduleBot();
+}
+function scheduleBot(){
+  clearTimeout(botT);
+  if(!isLocal() || !G || G.phase!=='play' || !G.players[G.turn].bot) return;
+  const l = G.last || {};
+  // On laisse le temps aux dés de rouler et aux pièces de voler.
+  const delay = G.rolls===0 ? (l.t==='score' ? (l.kb || l.pts>=40 ? 1900 : 1300) : 1100) : (l.kraken ? 2800 : 1600);
+  botT = setTimeout(() => {
+    if(!G || G.phase!=='play' || !G.players[G.turn].bot) return;
+    const j = G.turn;
+    const a = E.botAction(G, j, { noise:G.noise || 0 });
+    let err = a ? E.apply(G, j, a) : 'aucune action';
+    if(err){ // filet de sécurité : ne jamais bloquer la partie
+      console.warn('bot', err, a);
+      if(G.rolls < 1) E.apply(G, j, { t:'roll' });
+      else E.apply(G, j, { t:'score', cat:E.CATS.find(k => G.players[j].card[k]===null) });
+    }
+    changed();
+  }, delay);
+}
+
+function save(){
+  if(MODE==='solo' && G) ls('butin.solo', JSON.stringify(G));
+  if(NET) ss('butin.multi', JSON.stringify({ code:NET.code, pid:NET.pid, nick:NET.nick, host:NET.host, bots:NET.bots, level:NET.level, G:NET.host ? G : null }));
+}
+
+/* ===== Solo ===== */
+function startSolo(){
+  const n = Math.max(0, Math.min(MAXP - 1, UI.soloBots));
+  ls('butin.bots', String(n)); ls('butin.level', String(UI.level));
+  const players = [{ name:nick() || 'Capitaine' }].concat(BOTS.slice(0, n).map(b => ({ name:b, bot:true })));
+  G = E.newGame(players); G.gid = rid(); G.noise = LEVELS[UI.level].noise;
+  MODE = 'solo'; UI.ov = null; UI.hold = 0; UI.keep = [false,false,false,false,false];
+  changed();
+}
+
+/* ===== En ligne (Supabase Realtime) =====
+   L'hôte garde l'état complet dans son navigateur, fait rouler les dés et jouer les bots.
+   Il envoie à chaque joueur la vue de la partie ; les invités envoient leurs actions.
+   Rien n'est stocké en base : seulement un canal temps réel « butin-CODE ». */
+const CFG = window.TABLEE_CONFIG;
+const ONLINE = !!(CFG && CFG.supabaseUrl && CFG.supabaseKey && window.supabase);
+
+function openRoom(rec){
+  NET = { code:rec.code, pid:rec.pid || rid()+rid(), nick:rec.nick || 'Joueur', host:!!rec.host, bots:rec.bots ?? 0, level:LEVELS[rec.level] ? rec.level : 1,
+          sb:null, ch:null, peers:[], seen:[], pending:null, lastPres:'', status:'connexion' };
+  G = rec.host ? (rec.G || null) : null; V = null;
+  MODE = G ? 'multi' : 'lobby';
+  save();
+  const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth:{ persistSession:false, autoRefreshToken:false, detectSessionInUrl:false, storageKey:'butin-rt-'+NET.pid } });
+  const ch = sb.channel('butin-'+NET.code.toLowerCase(), { config:{ presence:{ key:NET.pid }, broadcast:{ self:false } } });
+  NET.sb = sb; NET.ch = ch;
+  const me = NET;
+  ch.on('presence', { event:'sync' }, () => { if(NET===me) onPresence(); });
+  ch.on('broadcast', { event:'view' }, ({ payload }) => { if(NET===me) onView(payload); });
+  ch.on('broadcast', { event:'act' }, ({ payload }) => { if(NET===me) onAct(payload); });
+  ch.on('broadcast', { event:'hello' }, ({ payload }) => { if(NET===me && NET.host && payload) sendView(payload.from); });
+  ch.subscribe(s => {
+    if(NET!==me) return;
+    if(s==='SUBSCRIBED'){ NET.status = 'ok'; NET.lastPres = ''; pushPresence(true); if(!NET.host) send('hello', { from:NET.pid }); if(NET.host) broadcastViews(); }
+    else if(s==='CHANNEL_ERROR' || s==='TIMED_OUT'){ NET.status = 'erreur'; }
+    render();
+  });
+  render();
+  if(G) scheduleBot();
+}
+function leaveRoom(){
+  if(NET){ const { sb, ch } = NET; try{ ch.untrack(); }catch(e){} sb.removeChannel(ch).catch(()=>{}); try{ sb.realtime.disconnect(); }catch(e){} }
+  clearTimeout(botT);
+  NET = null; G = null; V = null; ss('butin.multi', null);
+  MODE = 'menu'; UI.ov = null; UI.hold = 0;
+  render();
+}
+function send(event, payload){ if(NET && NET.ch && NET.status==='ok') NET.ch.send({ type:'broadcast', event, payload }).catch(()=>{}); }
+function sendAct(){ if(NET && NET.pending) send('act', { from:NET.pid, a:NET.pending.a, ver:NET.pending.ver }); }
+function pushPresence(force){
+  if(!NET || NET.status!=='ok') return;
+  const p = { g:'butin', pid:NET.pid, nick:NET.nick, host:NET.host };
+  if(NET.host){ p.gid = G ? G.gid : null; p.lobby = lobbySeats().map(s => s.name); p.level = NET.level; }
+  const j = JSON.stringify(p);
+  if(!force && j===NET.lastPres) return;
+  NET.lastPres = j; NET.ch.track({ p }).catch(()=>{});
+}
+const present = pid => !!NET && (pid===NET.pid || NET.peers.some(x => x.pid===pid));
+function onPresence(){
+  const st = NET.ch.presenceState();
+  NET.peers = Object.values(st).map(a => (a[a.length-1] || {}).p).filter(p => p && p.g==='butin' && typeof p.pid==='string');
+  NET.peers.forEach(p => { if(!NET.seen.includes(p.pid)) NET.seen.push(p.pid); });
+  if(NET.host){
+    if(G){ // un joueur remplacé par un bot qui revient reprend sa place
+      let ch = false;
+      G.players.forEach(p => { if(p.sub && present(p.pid)){ p.bot = false; p.sub = false; ch = true; } });
+      if(ch){ changed(); return; }
+    }
+    pushPresence(); broadcastViews();
+  } else {
+    const h = hostPeer();
+    if(h && V && h.gid!==V.gid){ V = null; MODE = 'lobby'; UI.ov = null; }
+    if(h && h.gid && !V) send('hello', { from:NET.pid });
+  }
+  render();
+}
+const hostPeer = () => NET && NET.peers.filter(p => p.host).sort((a,b) => a.pid<b.pid?-1:1)[0];
+function lobbySeats(){
+  if(!NET) return [];
+  const humans = [{ name:NET.nick, pid:NET.pid }].concat(
+    NET.seen.filter(pid => pid!==NET.pid).map(pid => NET.peers.find(p => p.pid===pid && !p.host)).filter(Boolean).map(p => ({ name:String(p.nick||'Joueur').slice(0,20), pid:p.pid })));
+  const h = humans.slice(0, MAXP);
+  const nb = Math.max(0, Math.min(NET.bots, MAXP - h.length));
+  return h.concat(BOTS.slice(0, nb).map(b => ({ name:b, bot:true })));
+}
+function startOnline(){
+  const seats = lobbySeats();
+  if(seats.length < 2) return;
+  G = E.newGame(seats); G.gid = rid(); G.noise = LEVELS[NET.level].noise;
+  MODE = 'multi'; UI.ov = null; UI.hold = 0; UI.keep = [false,false,false,false,false];
+  pushPresence(); changed();
+}
+function sendView(pid, err){
+  if(!NET || !NET.host || !G) return;
+  const i = G.players.findIndex(p => p.pid===pid);
+  send('view', { to:pid, gid:G.gid, v:i>=0 ? E.view(G, i) : null, err:err || null });
+}
+function broadcastViews(){
+  if(!G) return;
+  G.players.forEach(p => { if(p.pid && p.pid!==NET.pid && present(p.pid)) sendView(p.pid); });
+}
+function onView(m){
+  if(!m || m.to!==NET.pid) return;
+  if(!m.v){ NET.full = true; render(); return; }
+  if(V && V.gid===m.gid && m.v.ver < V.ver) return;
+  if(!V || V.gid!==m.gid || m.v.ver!==V.ver) NET.pending = null;
+  V = Object.assign(m.v, { gid:m.gid });
+  MODE = 'multi';
+  if(m.err){ UI.flash = m.err; NET.pending = null; }
+  render();
+}
+function onAct(m){
+  if(!NET.host || !G || !m) return;
+  const i = G.players.findIndex(p => p.pid===m.from && !p.bot);
+  if(i < 0 || !m.a) return;
+  if(m.ver!==G.ver){ sendView(m.from); return; }
+  const err = E.apply(G, i, m.a);
+  if(err){ sendView(m.from, err); return; }
+  changed();
+}
+setInterval(() => { // renvoi d'une action restée sans réponse
+  if(NET && !NET.host && NET.pending && V){
+    if(V.ver!==NET.pending.ver){ NET.pending = null; render(); return; }
+    if(Date.now() - NET.pending.at > 2500){ NET.pending.at = Date.now(); sendAct(); }
+  }
+}, 800);
+function botify(i){
+  if(!G || !G.players[i] || G.players[i].bot) return;
+  G.players[i].bot = true; G.players[i].sub = true;
+  changed();
+}
+
+/* ===== Affichage ===== */
+let PV = null; // vue précédente, pour rejouer en image ce qui vient de se passer
+function render(){
+  noteRecord();
+  $('quit').classList.toggle('hidden', MODE==='menu');
+  $('quit').textContent = MODE==='solo' ? 'Menu' : 'Quitter';
+  const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  $('roundinfo').textContent = v ? (v.phase==='over' ? 'Partie finie' : 'Tour ' + v.round + ' / 13') : '';
+  if(SFX){
+    $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted));
+    $('mus').textContent = SFX.music ? '🎵 Musique' : '🎵 Musique : non'; $('mus').setAttribute('aria-pressed', String(SFX.music));
+  } else { $('snd').classList.add('hidden'); $('mus').classList.add('hidden'); }
+  if(v && v.phase!=='over' && UI.ov==='closed') UI.ov = null;
+  const prev = PV && v && PV.gid===v.gid ? PV : null;
+  const changedVer = prev && prev.ver!==v.ver;
+  const old = changedVer ? snapRects() : null;
+  // Dés gardés : on part de ceux du dernier lancer ; on repart de zéro à chaque nouveau tour.
+  if(v && (!prev || changedVer)){
+    UI.keep = v.turn===v.me && v.rolls>0 ? v.held.slice() : [false,false,false,false,false];
+    if(changedVer && v.last && v.last.t==='roll') v.last.keep.forEach((kk, k) => { if(!kk) UI.flying.add(k); });
+    if(changedVer && v.last && v.last.t==='score') UI.fresh.add(v.last.who + ':' + v.last.cat);
+  }
+  if(v && prev && prev.phase!=='over' && v.phase==='over') UI.hold = Date.now() + 2200;
+  if(MODE==='menu') renderMenu();
+  else if(MODE==='lobby') renderLobby();
+  else if(v) renderGame(v);
+  else $('app').innerHTML = '<p class="small">Chargement de la partie…</p>';
+  UI.fresh.clear();
+  renderOverlay(v);
+  if(v){
+    try{ if(old) vfx(v, prev, old); }catch(e){ console.warn(e); UI.flying.clear(); q('#tray') && q('#tray').querySelectorAll('.flying').forEach(n => n.classList.remove('flying')); }
+    PV = JSON.parse(JSON.stringify(v));
+  } else PV = null;
+  if(UI.hold > Date.now()){ clearTimeout(UI.holdT); UI.holdT = setTimeout(render, UI.hold - Date.now() + 20); }
+}
+
+function renderMenu(){
+  let saved = null;
+  try{ saved = JSON.parse(ls('butin.solo') || 'null'); }catch(e){}
+  const resume = saved && saved.phase==='play' && saved.players;
+  const best = +(ls('butin.best') || 0);
+  $('app').innerHTML = `
+  <section class="hero">
+    <div>
+      <h2 style="font-size:clamp(36px,5vw,52px);margin-bottom:10px;color:var(--gold)">Le plus gros butin l'emporte</h2>
+      <p>Secouez le gobelet, jetez cinq dés en os sur le tonneau et gardez les meilleurs : vous avez <b>trois lancers</b> par tour. Puis inscrivez votre prise sur la feuille de butin : <b>Abordage</b>, <b>Grande traversée</b>, ou le légendaire <b>Kraken</b>, cinq dés identiques. Treize tours, treize cases : à la fin, le pirate le plus riche gagne.</p>
+      <button class="btn small" data-act="rules">Lire les règles</button>
+      ${best ? `<p class="small" style="margin-top:10px">Votre record en solo : <b style="color:var(--gold)">${best}</b> pièces d'or.</p>` : ''}
+    </div>
+    <div class="dice" aria-hidden="true">${[5,5,5,5,5].map((d, i) => dieHTML(d, { style:`animation-delay:${i*0.25}s` })).join('')}</div>
+  </section>
+  <div class="modes">
+    <div class="panel">
+      <h2>Solo</h2>
+      <p class="small">Contre des pirates bots, ou seul pour battre votre record.</p>
+      <label for="nick">Votre pseudo</label>
+      <input id="nick" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <div class="row">
+        <div><label for="nbots">Adversaires</label>
+        <select id="nbots">${[0,1,2,3,4,5].map(n => `<option value="${n}"${n===UI.soloBots?' selected':''}>${n ? n + ' bot' + (n>1?'s':'') : 'Aucun (record)'}</option>`).join('')}</select></div>
+        <div><label for="level">Niveau des bots</label>
+        <select id="level">${LEVELS.map((l, i) => `<option value="${i}"${i===UI.level?' selected':''}>${l.name}</option>`).join('')}</select></div>
+      </div>
+      <button class="btn primary full" data-act="solo">Nouvelle partie</button>
+      ${resume ? `<button class="btn full" data-act="resume">Reprendre la partie en cours (tour ${saved.round})</button>` : ''}
+    </div>
+    <div class="panel">
+      <h2>Entre amis</h2>
+      ${ONLINE ? `<p class="small">De 2 à ${MAXP} joueurs, bots en renfort si vous voulez. Les comptes Tablée permettent d'inviter un ami depuis l'accueil, mais un code suffit.</p>
+      <label for="nick2">Votre pseudo</label>
+      <input id="nick2" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <button class="btn primary full" data-act="create">Créer une partie</button>
+      <form id="joinform"><label for="joinin">Ou rejoindre avec un code</label>
+      <div class="row"><input id="joinin" maxlength="4" placeholder="ABCD" style="text-transform:uppercase" autocomplete="off"><button class="btn" type="submit" style="flex:0 0 auto">Rejoindre</button></div></form>
+      ${UI.menuMsg ? `<p class="msg err">${esc(UI.menuMsg)}</p>` : ''}`
+      : '<p class="small">Le jeu en ligne n\'est pas configuré (voir shared/config.js). Le solo reste disponible.</p>'}
+    </div>
+  </div>`;
+}
+
+function renderLobby(){
+  const host = NET.host;
+  const link = location.origin + location.pathname + '?join=' + NET.code;
+  let body;
+  if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
+  else if(host){
+    const seats = lobbySeats(), humans = seats.filter(s => !s.bot).length;
+    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p>
+      <h3 class="small" style="margin-top:14px;font-family:inherit">Équipage (${seats.length}/${MAXP})</h3>
+      <ul class="seats">${seats.map(s => `<li><span>${esc(s.name)}${s.pid===NET.pid?' (vous)':''}</span><span class="badge">${s.bot?'bot':'joueur'}</span></li>`).join('')}</ul>
+      <div class="row" style="justify-content:flex-start;gap:10px"><span class="small" style="flex:0 0 auto">Bots en renfort</span>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots-" ${NET.bots<=0?'disabled':''} aria-label="Un bot de moins">−</button>
+        <b style="flex:0 0 auto">${Math.min(NET.bots, MAXP-humans)}</b>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots+" ${seats.length>=MAXP?'disabled':''} aria-label="Un bot de plus">+</button></div>
+      <label for="llevel">Niveau des bots</label>
+      <select id="llevel">${LEVELS.map((l, i) => `<option value="${i}"${i===NET.level?' selected':''}>${l.name}</option>`).join('')}</select>
+      <button class="btn primary full" data-act="start" ${seats.length<2||NET.status!=='ok'?'disabled':''}>Lever l'ancre</button>
+      ${seats.length<2 ? '<p class="small">Il faut au moins 2 joueurs : attendez un ami ou ajoutez un bot.</p>' : ''}`;
+  } else {
+    const h = hostPeer();
+    body = h ? `<p>Partie de <b>${esc(h.nick)}</b>.</p><ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'La partie démarre…' : 'En attente du départ donné par l\'hôte.'}</p>`
+      : '<p class="small">En attente de l\'hôte de la partie…</p>';
+  }
+  $('app').innerHTML = `<div class="panel lobby">
+    <p class="small" style="margin:0">Code de la partie</p>
+    <div class="code">${esc(NET.code)}</div>
+    ${NET.status==='erreur' ? '<p class="msg err">Connexion au salon impossible pour l\'instant. Réessayez dans un moment.</p>' : NET.status!=='ok' ? '<p class="small">Connexion…</p>' : ''}
+    ${body}
+  </div>`;
+}
+
+function statusText(v){
+  const cur = v.players[v.turn];
+  if(NET && NET.pending) return { big:'…', hint:'' };
+  if(v.phase==='over') return { big:'Partie terminée', hint:'' };
+  if(v.turn!==v.me) return { big:'Tour de ' + cur.name + (cur.bot ? ' (bot)' : ''), hint:v.rolls ? 'Lancer ' + v.rolls + ' sur 3.' : 'Le gobelet s\'agite…' };
+  if(v.rolls===0) return { big:'À vous : lancez les dés !', hint:'Touchez le gobelet (ou la barre d\'espace).' };
+  if(v.rolls < E.MAXROLLS) return { big:'Gardez, relancez ou inscrivez', hint:'Touchez les dés à garder (touches 1 à 5), relancez les autres, ou choisissez une case sur la feuille.' };
+  return { big:'Dernier lancer : inscrivez votre butin', hint:'Choisissez une case libre sur la feuille (0 si la combinaison n\'y est pas).' };
+}
+
+function renderGame(v){
+  const me = v.players[v.me], cur = v.players[v.turn];
+  const busy = !!(NET && NET.pending);
+  const myTurn = v.phase==='play' && v.turn===v.me && !busy;
+  const off = pid => NET && pid && !present(pid);
+  const held = v.turn===v.me && v.rolls>0 ? UI.keep : v.held;
+  const canHold = myTurn && v.rolls>0 && v.rolls<E.MAXROLLS;
+  const canRoll = myTurn && v.rolls<E.MAXROLLS && !(v.rolls>0 && UI.keep.every(Boolean));
+  const stx = statusText(v);
+  const hostGone = NET && !NET.host && !hostPeer();
+
+  const dice = v.dice.map((d, k) => {
+    const blank = v.rolls===0;
+    const cls = (held[k] && !blank ? 'held' : '') + (blank ? ' ghost' : '') + (UI.flying.has(k) ? ' flying' : '');
+    return dieHTML(d, { k, btn:canHold, held:held[k], cls, label:blank ? 'Dé pas encore lancé' : 'Dé ' + (k+1) + ' : ' + d + (held[k] ? ', gardé' : '') });
+  }).join('');
+  const rolls = Array.from({length:E.MAXROLLS}, (_, i) => `<b class="${i < v.rolls ? 'used' : ''}"></b>`).join('');
+
+  // Feuille de butin
+  const n = v.players.length;
+  const showPv = v.phase==='play' && v.rolls>0;
+  let bestCat = null;
+  if(myTurn && showPv){
+    let bu = -1e9;
+    E.CATS.forEach(k => { if(me.card[k]===null){ const s = E.scoreFor(k, v.dice, me.card) + E.krakenBonusFor(v.dice, me.card) - E.PAR[k]; if(s > bu){ bu = s; bestCat = k; } } });
+  }
+  const head = `<tr><th style="text-align:left;font-family:inherit;font-size:13px;color:#6a4a2a">Case</th>${v.players.map((p, i) => `<th class="${i===v.turn && v.phase==='play' ? 'cur' : ''}" title="${esc(p.name)}">${esc(p.name)}${i===v.me ? '<br><span style="font-size:12px;font-family:\'Alegreya Sans\'">vous</span>' : ''}</th>`).join('')}</tr>`;
+  const row = k => `<tr><td class="lbl"><b>${esc(CAT[k].name)}</b><span>${k[0]==='u' ? miniDie(+k[1]) + ' ' : ''}${esc(CAT[k].d)}</span></td>${v.players.map((p, i) => {
+    const val = p.card[k], curc = i===v.turn && v.phase==='play' ? ' curcol' : '';
+    if(val!==null) return `<td class="cell${val===0 ? ' zero' : ''}${UI.fresh.has(i + ':' + k) ? ' new' : ''}${curc}" data-cell="${i}:${k}">${val}</td>`;
+    if(i===v.turn && showPv){
+      const s = E.scoreFor(k, v.dice, p.card);
+      if(i===v.me && myTurn) return `<td class="cell${curc}" data-cell="${i}:${k}"><button type="button" data-cat="${k}" class="${k===bestCat ? 'best' : ''}${s===0 ? ' z' : ''}" aria-label="Inscrire ${s} en ${esc(CAT[k].name)}">${s}</button></td>`;
+      return `<td class="cell${curc}" data-cell="${i}:${k}"><span class="pv">${s}</span></td>`;
+    }
+    return `<td class="cell${curc}" data-cell="${i}:${k}"></td>`;
+  }).join('')}</tr>`;
+  const tots = v.players.map(p => E.totals(p));
+  const sheet = `<div class="sheet"><h2>Feuille de butin</h2><div class="scroll"><table class="card">
+    <thead>${head}</thead><tbody>
+    ${E.UPPER.map(row).join('')}
+    <tr class="sum sep"><td class="lbl"><b>Prime de l'équipage</b><span>+${E.BONUS} si le haut atteint ${E.BONUS_AT}</span></td>${tots.map((t, i) => `<td class="cell" data-cell="${i}:bonus">${t.bonus ? '+' + t.bonus : `<span style="font-size:14px">${t.up}/${E.BONUS_AT}</span><div class="bonusbar"><i style="width:${Math.min(100, t.up / E.BONUS_AT * 100).toFixed(0)}%"></i></div>`}</td>`).join('')}</tr>
+    ${E.LOWER.map(row).join('')}
+    <tr class="sum"><td class="lbl"><b>Krakens en plus</b><span>+${E.KRAKEN_BONUS} par Kraken supplémentaire</span></td>${tots.map((t, i) => `<td class="cell" data-cell="${i}:kb">${t.kb ? '+' + t.kb : ''}</td>`).join('')}</tr>
+    <tr class="total"><td class="lbl" style="font-family:'Pirata One';font-size:22px">Butin</td>${tots.map((t, i) => `<td data-cell="${i}:total" class="${v.phase==='over' && v.ranking && v.ranking[0]===i ? 'win' : ''}">${t.total}</td>`).join('')}</tr>
+    </tbody></table></div></div>`;
+
+  const others = v.players.map((p, i) => i===v.me ? '' : `${p.bot ? `<span class="badge">${esc(p.name)} · ${p.sub ? 'bot remplaçant' : 'bot'}</span>` : off(p.pid) ? `<span class="badge off">${esc(p.name)} · déconnecté</span>${NET && NET.host ? ` <button class="btn small" data-act="botify" data-i="${i}">Faire jouer un bot</button>` : ''}` : ''}`).join('');
+
+  $('app').innerHTML = `
+    ${hostGone ? '<p class="msg err">L\'hôte de la partie est déconnecté. La partie reprendra à son retour.</p>' : ''}
+    <div class="table">
+      <section aria-label="Le tonneau">
+        <div class="barrel"><div class="felt" id="felt">
+          <div class="who">${v.phase==='play' ? (v.turn===v.me ? '<span class="nm">À vous</span>' : `<span class="nm">${esc(cur.name)}</span>`) : '<span class="nm">Fin de la partie</span>'}</div>
+          <div class="tray" id="tray">${dice}</div>
+          <div class="rollbar">
+            <button type="button" id="cup" data-act="roll" class="${canRoll ? 'ready' : ''}" ${canRoll ? '' : 'disabled'} aria-label="Lancer les dés">${CUP}<span>${v.rolls===0 ? 'Lancer' : canRoll ? 'Relancer' : 'Gobelet'}</span></button>
+            <div><div class="rolls" title="Lancers utilisés">${rolls}</div><div class="small" style="margin-top:4px;color:#cfe7e2">${v.rolls}/${E.MAXROLLS} lancers</div></div>
+          </div>
+        </div></div>
+        <div class="status" aria-live="polite">
+          <div class="big">${esc(stx.big)}</div>
+          ${stx.hint ? `<div class="hint">${esc(stx.hint)}</div>` : ''}
+          ${UI.flash ? `<div class="flash" role="alert">${esc(UI.flash)}</div>` : ''}
+          <ul class="log">${v.log.slice(-3).reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+          ${others.trim() ? `<div class="opps">${others}</div>` : ''}
+        </div>
+      </section>
+      <section aria-label="Feuille de butin">${sheet}</section>
+    </div>`;
+}
+
+function renderOverlay(v){
+  const o = $('ov');
+  let html = '';
+  if(UI.ov==='rules') html = rulesHTML();
+  else if(v && v.phase==='over' && UI.ov!=='closed' && UI.hold <= Date.now() && v.ranking){
+    const rows = v.ranking.map((k, pos) => {
+      const p = v.players[k], t = E.totals(p);
+      return `<tr class="${pos===0 ? 'win' : ''}"><td>${pos+1}. <b>${esc(p.name)}</b>${k===v.me ? ' (vous)' : ''}</td>
+        <td class="num">${t.up}${t.bonus ? ' +' + t.bonus : ''}</td><td class="num">${t.low}</td><td class="num">${t.kb ? '+' + t.kb : '·'}</td><td class="num"><b class="cnt" data-to="${t.total}">${t.total}</b></td></tr>`;
+    }).join('');
+    const canNext = isLocal();
+    const win = v.players[v.ranking[0]];
+    const solo1 = v.players.length===1;
+    let rec = '';
+    if(MODE==='solo' && UI.recorded){ rec = UI.recorded.isNew ? `<p style="color:var(--gold);font-weight:800">Nouveau record : ${UI.recorded.total} pièces d'or !</p>` : `<p class="small">Votre record : ${UI.recorded.best}.</p>`; }
+    html = `<div class="box"><h2>${solo1 ? 'Votre butin : ' + E.totals(win).total + ' pièces d\'or' : v.ranking[0]===v.me ? 'Le trésor est à vous !' : esc(win.name) + ' rafle le butin'}</h2>
+      ${rec}
+      <table class="res"><thead><tr><th>Pirate</th><th class="num">Haut</th><th class="num">Bas</th><th class="num">Krakens</th><th class="num">Butin</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="row">${MODE==='solo' ? '<button class="btn primary" data-act="solo">Rejouer</button><button class="btn" data-act="closeov">Voir la feuille</button><button class="btn" data-act="quit">Menu</button>'
+          : canNext ? '<button class="btn primary" data-act="relobby">Nouvelle partie</button><button class="btn" data-act="closeov">Voir la feuille</button>' : '<button class="btn" data-act="closeov">Voir la feuille</button>'}</div></div>`;
+  }
+  const key = html ? (UI.ov==='rules' ? 'rules' : v.gid + ':over') : '';
+  if(key && key===o.dataset.key) return; // ne pas relancer les animations de la fenêtre déjà ouverte
+  o.dataset.key = key;
+  o.innerHTML = html ? `<div class="ov" role="dialog" aria-modal="true">${html}</div>` : '';
+  if(html && UI.ov!=='rules') endFx(v);
+}
+
+function rulesHTML(){
+  return `<div class="box rules"><h2>Règles de Butin</h2>
+  <h3>But</h3><p>Amasser le plus de pièces d'or en 13 tours. Chacun a une feuille de butin de 13 cases ; à chaque tour on en remplit une, et une seule.</p>
+  <h3>Un tour</h3><ol>
+    <li>Lancez les <b>5 dés</b>.</li>
+    <li>Gardez ceux qui vous plaisent (touchez-les) et relancez les autres. Vous avez <b>3 lancers</b> en tout ; un dé gardé peut être relâché au lancer suivant.</li>
+    <li>Après n'importe quel lancer, inscrivez le résultat dans une case libre. Si la combinaison n'y est pas, la case vaut 0 : parfois il faut sacrifier une case.</li></ol>
+  <h3>Les cases</h3><table>
+    ${E.CATS.map(k => `<tr><td><b>${esc(CAT[k].name)}</b></td><td>${esc(CAT[k].d)}</td></tr>`).join('')}
+  </table>
+  <h3>Primes</h3><ul>
+    <li><b>Prime de l'équipage</b> : si les six cases du haut font au moins ${E.BONUS_AT} au total (trois dés de chaque valeur, en moyenne), +${E.BONUS}.</li>
+    <li><b>Krakens en plus</b> : un nouveau Kraken alors que la case Kraken vaut déjà 50 rapporte +${E.KRAKEN_BONUS}. Et si la case du haut de cette valeur est déjà remplie, il sert de joker : Abordage, Petite et Grande traversée comptent alors leur valeur pleine.</li></ul>
+  <h3>Fin</h3><p>Quand toutes les feuilles sont pleines, le plus gros butin gagne.</p>
+  <button class="btn primary full" data-act="closerules">Compris</button></div>`;
+}
+
+/* ===== Effets visuels et sons : on rejoue en image la dernière action ===== */
+const R = el => el ? el.getBoundingClientRect() : null;
+function snapRects(){ return { cup:R(q('#cup svg')), tray:R(q('#tray')) }; }
+
+// Un dé vole du gobelet à sa place en tournoyant, ses faces changent en vol.
+function tumble(from, k, final, delay){
+  const node = q(`#tray [data-d="${k}"]`);
+  const done = () => { UI.flying.delete(k); const nd = q(`#tray [data-d="${k}"]`); if(nd){ nd.classList.remove('flying'); if(!FX.reduced()) nd.animate([{ transform:'translateY(-8px) scale(1.08)' }, { transform:'translateY(2px) scale(.97)' }, { transform:'' }], { duration:260, easing:'ease-out' }); } };
+  const to = R(node);
+  if(!node || !from || !to || FX.reduced()){ done(); return; }
+  const d = document.createElement('div');
+  d.innerHTML = dieHTML(1 + Math.floor(Math.random()*6), { cls:'fx' });
+  const die = d.firstChild;
+  die.style.cssText = `--ds:${to.width}px;position:fixed;z-index:41;pointer-events:none`;
+  document.body.appendChild(die);
+  const x0 = from.left + from.width/2 - to.width/2, y0 = from.top + from.height*0.15 - to.height/2;
+  const x1 = to.left, y1 = to.top;
+  const spin = (Math.random() < 0.5 ? -1 : 1) * (540 + Math.random()*360);
+  const mid = { x:(x0+x1)/2 + (Math.random()*60-30), y:Math.min(y0, y1) - 60 - Math.random()*60 };
+  const dur = 700 + Math.random()*250;
+  const a = die.animate([
+    { transform:`translate(${x0}px,${y0}px) rotate(0deg) scale(.6)`, opacity:0 },
+    { transform:`translate(${mid.x}px,${mid.y}px) rotate(${spin*0.5}deg) scale(1.1)`, opacity:1, offset:0.45 },
+    { transform:`translate(${x1}px,${y1 - 14}px) rotate(${spin*0.9}deg) scale(1)`, offset:0.8 },
+    { transform:`translate(${x1}px,${y1}px) rotate(${spin}deg) scale(1)` }
+  ], { duration:dur, delay, easing:'cubic-bezier(.3,.2,.4,1)', fill:'both' });
+  const iv = setInterval(() => setPips(die, 1 + Math.floor(Math.random()*6)), 70);
+  a.onfinish = a.oncancel = () => { clearInterval(iv); die.remove(); done(); };
+  setTimeout(() => { clearInterval(iv); setPips(die, final); }, delay + dur * 0.82);
+}
+
+function vfx(v, prev, old){
+  if(!FX) return;
+  const l = v.last || {}, me = v.me, mine = l.who===me, vol = mine ? 1 : 0.65;
+  const S = (n, vv, d, arg) => { if(SFX) SFX.play(n, vv === undefined ? vol : vv, d, arg); };
+  if(v.ver!==prev.ver+1 && l.t!=='roll' && l.t!=='score') return;
+
+  if(l.t==='roll'){
+    const cup = q('#cup svg');
+    const from = R(cup) || old.cup;
+    if(cup && !FX.reduced()) cup.animate([{ transform:'rotate(0)' }, { transform:'rotate(-18deg) translateY(-6px)' }, { transform:'rotate(14deg) translateY(-8px)' }, { transform:'rotate(-12deg)' }, { transform:'rotate(10deg)' }, { transform:'rotate(-70deg) translate(10px,-10px)', offset:0.85 }, { transform:'rotate(0)' }], { duration:650, easing:'ease-in-out' });
+    const n = l.keep.filter(x => !x).length;
+    S('shake', vol);
+    S('roll', vol, 0.45, n);
+    let j = 0;
+    l.keep.forEach((kk, k) => { if(!kk) tumble(from, k, l.dice[k], 380 + (j++) * 60); });
+    const landed = 380 + j * 60 + 900;
+    if(l.kraken){
+      setTimeout(() => { FX.kraken(); S('kraken', 1); FX.shake(q('.barrel'), 10); FX.sparkles(R(q('#tray')), ['#5fe0c8', '#f0b94a', '#fff'], 30, { radius:120 }); }, landed);
+    } else if(mine && l.n===E.MAXROLLS){ /* rien */ }
+    // Quatre identiques ou une grande traversée tout juste formés : petit éclat.
+    else {
+      const c = E.counts(l.dice);
+      if(c.some(x => x===4) || E.scoreFor('grande', l.dice, null)) setTimeout(() => { FX.sparkles(R(q('#tray')), ['#f0b94a', '#fff'], 16, { radius:90 }); S('good', 0.7); }, landed);
+    }
+  } else if(l.t==='score'){
+    const cell = q(`[data-cell="${l.who}:${l.cat}"]`);
+    const tray = R(q('#tray')) || old.tray;
+    const big = l.pts >= 25;
+    if(l.pts > 0){
+      FX.coins(tray, R(cell), Math.min(14, 3 + Math.round(l.pts / 5)), { gap:40 }).then(() => {
+        FX.float(R(cell), '+' + (l.pts + (l.kb || 0)), '#f0b94a');
+        FX.sparkles(R(cell), ['#f0b94a', '#fff3c4'], 10, { radius:40 });
+      });
+      S('score', vol, 0.1);
+      for(let i = 0; i < Math.min(10, 2 + Math.round(l.pts / 6)); i++) S('coin', vol * 0.8, 0.5 + i * 0.05);
+      if(COMBO[l.cat]){ setTimeout(() => FX.banner(COMBO[l.cat], '#f0b94a', { dur:1400 }), 250); S('combo', vol, 0.2); }
+      if(l.cat==='kraken'){ setTimeout(() => FX.banner('Kraken capturé !', '#5fe0c8', { dur:1600 }), 250); FX.splash(tray, 24); S('cannon', vol, 0.2); }
+      if(big && l.cat!=='kraken') FX.smoke(R(cell), { n:5, scale:0.5, color:'#f0b94a' });
+    } else {
+      FX.float(R(cell), '0', '#a07858');
+      FX.splash(tray, 10, { radius:80 });
+      S('zero', vol * 0.8);
+    }
+    if(l.kb){ setTimeout(() => { FX.banner('+' + l.kb + ' : nouveau Kraken !', '#5fe0c8', { top:28 }); FX.coins(tray, R(q(`[data-cell="${l.who}:kb"]`)), 16); }, 700); S('bonus', vol, 0.6); }
+    if(l.bonus){ setTimeout(() => { FX.banner('Prime de l\'équipage !', '#f0b94a', { top:30 }); FX.coins(tray, R(q(`[data-cell="${l.who}:bonus"]`)), 18, { gap:35 }); }, 900); S('bonus', vol, 0.9); }
+    // C'est à moi : la cloche du navire sonne et le gobelet s'illumine
+    if(v.phase==='play' && v.turn===me && prev.turn!==me){ setTimeout(() => { const c = q('#cup'); if(c) FX.sparkles(R(c), ['#f0b94a'], 10, { radius:50 }); }, 900); S('turn', 1, 0.9); }
+  }
+}
+
+// Fin de partie : le butin défile, la victoire fait pleuvoir des doublons.
+function endFx(v){
+  const box = q('#ov .box');
+  if(!box) return;
+  box.querySelectorAll('.cnt').forEach((e, i) => {
+    FX.count(e, 0, +e.dataset.to, 1100 + i * 120, () => { if(SFX && Math.random() < 0.3) SFX.play('count', 0.6); });
+  });
+  const won = v.ranking[0]===v.me;
+  if(SFX) SFX.play(won ? 'win' : 'lose');
+  FX.treasure(won ? 90 : 30);
+  if(won) FX.banner(v.players.length > 1 ? 'Victoire !' : 'À l\'abri dans le coffre !', '#f0b94a', { top:16, dur:2400 });
+}
+
+/* ===== Interactions ===== */
+function toggleHold(k){
+  const v = view();
+  if(!v || MODE==='menu' || MODE==='lobby') return;
+  if(!(v.phase==='play' && v.turn===v.me && v.rolls>0 && v.rolls<E.MAXROLLS) || (NET && NET.pending)) return;
+  UI.keep[k] = !UI.keep[k];
+  if(SFX) SFX.play(UI.keep[k] ? 'hold' : 'release');
+  renderGame(v);
+  const nd = q(`#tray [data-d="${k}"]`);
+  if(nd && !FX.reduced()) nd.animate(UI.keep[k] ? [{ transform:'translateY(0)' }, { transform:'translateY(calc(var(--ds)*-.3))' }, { transform:'translateY(calc(var(--ds)*-.22))' }] : [{ transform:'translateY(calc(var(--ds)*-.22))' }, { transform:'translateY(3px)' }, { transform:'translateY(0)' }], { duration:220, easing:'ease-out' });
+  if(nd) nd.focus();
+}
+function roll(){
+  const v = view();
+  if(!v || v.phase!=='play' || v.turn!==v.me) return;
+  act({ t:'roll', keep:UI.keep.slice() });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button,[data-act]');
+  if(!b || b.disabled) return;
+  if(b.dataset.d !== undefined && b.closest('#tray')) return toggleHold(+b.dataset.d);
+  if(b.dataset.cat) return act({ t:'score', cat:b.dataset.cat });
+  const a = b.dataset.act;
+  switch(a){
+    case 'rules': UI.ov = 'rules'; return render();
+    case 'sound': if(SFX) SFX.toggle(); return render();
+    case 'music': if(SFX) SFX.toggleMusic(); return render();
+    case 'closerules': UI.ov = null; return render();
+    case 'closeov': UI.ov = 'closed'; return render();
+    case 'roll': return roll();
+    case 'solo': {
+      const n = $('nick'); if(n) ls(NICK, n.value.trim().slice(0,20));
+      const nb = $('nbots'); if(nb) UI.soloBots = +nb.value;
+      const lv = $('level'); if(lv) UI.level = +lv.value;
+      if(NET) leaveRoom();
+      UI.recorded = null;
+      return startSolo();
+    }
+    case 'resume': {
+      try{ G = JSON.parse(ls('butin.solo')); }catch(err){ G = null; }
+      if(!G) return;
+      MODE = 'solo'; UI.ov = null; UI.hold = 0; UI.recorded = null; render(); return scheduleBot();
+    }
+    case 'create': {
+      const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur'; ls(NICK, nk);
+      return openRoom({ code:newCode(), nick:nk, host:true, bots:0, level:UI.level });
+    }
+    case 'quit':
+      if(MODE==='solo'){ clearTimeout(botT); G = null; MODE = 'menu'; UI.ov = null; UI.hold = 0; return render(); }
+      return leaveRoom();
+    case 'bots-': NET.bots = Math.max(0, Math.min(NET.bots, MAXP - lobbySeats().filter(s=>!s.bot).length) - 1); save(); pushPresence(); return render();
+    case 'bots+': NET.bots = Math.min(MAXP - 1, NET.bots + 1); save(); pushPresence(); return render();
+    case 'start': return startOnline();
+    case 'relobby': G = null; MODE = 'lobby'; UI.ov = null; UI.hold = 0; save(); pushPresence(); return render();
+    case 'botify': return botify(+b.dataset.i);
+  }
+});
+document.addEventListener('submit', e => {
+  if(e.target.id!=='joinform') return;
+  e.preventDefault();
+  const code = ($('joinin').value || '').trim().toUpperCase();
+  const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur';
+  if(!/^[A-Z0-9]{4}$/.test(code)){ UI.menuMsg = 'Le code fait 4 caractères.'; return render(); }
+  ls(NICK, nk); UI.menuMsg = '';
+  openRoom({ code, nick:nk, host:false });
+});
+document.addEventListener('change', e => {
+  if(e.target.id==='nbots') UI.soloBots = +e.target.value;
+  if(e.target.id==='level'){ UI.level = +e.target.value; ls('butin.level', String(UI.level)); }
+  if(e.target.id==='llevel' && NET && NET.host){ NET.level = +e.target.value; save(); pushPresence(); }
+});
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape' && UI.ov==='rules'){ UI.ov = null; return render(); }
+  if(MODE!=='solo' && MODE!=='multi') return;
+  if(e.target.closest && e.target.closest('input,select,textarea')) return;
+  if(UI.ov==='rules') return;
+  const onBtn = e.target.closest && e.target.closest('button,a');
+  if((e.key===' ' || e.key==='Enter') && !onBtn){ e.preventDefault(); const c = $('cup'); if(c && !c.disabled) roll(); return; }
+  if(/^[1-5]$/.test(e.key)) toggleHold(+e.key - 1);
+});
+
+// Record solo, noté une fois par partie.
+function noteRecord(){
+  if(MODE!=='solo' || !G || G.phase!=='over' || (UI.recorded && UI.recorded.gid===G.gid)) return;
+  const total = E.totals(G.players[0]).total, best = +(ls('butin.best') || 0);
+  UI.recorded = { gid:G.gid, total, best:Math.max(best, total), isNew:total > best };
+  if(total > best) ls('butin.best', String(total));
+}
+
+/* ===== Démarrage ===== */
+(function boot(){
+  let rec = null;
+  try{ rec = JSON.parse(ss('butin.multi') || 'null'); }catch(e){}
+  // Invitation depuis le hub Tablée : ?create=CODE (hôte) ou ?join=CODE (invité)
+  try{
+    const qp = new URLSearchParams(location.search), inv = (qp.get('join') || qp.get('create') || '').toUpperCase();
+    if(/^[A-Z0-9]{4}$/.test(inv)){
+      if(!rec || rec.code!==inv) rec = { code:inv, nick:nick() || 'Joueur', host:qp.has('create'), bots:0, level:UI.level };
+      history.replaceState(null, '', location.pathname);
+    }
+  }catch(e){}
+  if(rec && ONLINE && /^[A-Z0-9]{4}$/.test(rec.code || '')) openRoom(rec);
+  else render();
+})();
+})();
+</script>
+</body>
+</html>
