@@ -723,7 +723,8 @@
     const spare = p.hand.filter(id => {
       const c = CARDS[id];
       if (c.k === 'prop' || c.k === 'wild' || c.a === 'no') return false;
-      if (c.k === 'rent') return !(c.c[0] === '*' ? LAND_IDS : c.c).some(l => countIn(p, l));
+      // Un impôt sans terre à imposer, ou quand le trésor est presque vide, part en écus.
+      if (c.k === 'rent') return !(c.c[0] === '*' ? LAND_IDS : c.c).some(l => countIn(p, l)) || bankTotal(p) < 3;
       if (c.a === 'double') return true;
       if (c.a === 'house' || c.a === 'hotel') return !completeLands(p).some(l => LAND[l].build);
       return bankTotal(p) < 6 && c.v <= 3;

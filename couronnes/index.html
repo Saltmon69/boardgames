@@ -81,10 +81,27 @@ ul.seats li span:first-child{flex:1;font-weight:800}
 .card.action .head{height:28%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 120%,#b0233a,#6a1020);color:#ffe8b0}
 .card.action .head svg{width:calc(var(--cw)*.3);height:calc(var(--cw)*.3)}
 .card.action .ttl{font:800 calc(var(--cw)*.14)/1.05 Cinzel,serif;text-align:center;color:#6a1020;margin-top:3px}
-.card.act-no .head{background:radial-gradient(circle at 50% 120%,#e9b949,#7a5212)}
-.card.act-no .ttl{color:#7a5212}
+.card.action .head{background:radial-gradient(circle at 50% 120%,color-mix(in srgb,var(--tc) 75%,#fff),var(--tc))}
+.card.action .ttl{color:var(--tc)}
 .card.back{background:repeating-linear-gradient(45deg,#5a1630 0 8px,#4a1028 8px 16px);border:calc(var(--cw)*.04) solid #e9b949;box-shadow:0 3px 8px #0009}
 .card.back::after{content:"";position:absolute;inset:22%;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20'%3E%3Cpath d='M2 16 1 4l6 5 5-8 5 8 6-5-1 12z' fill='%23e9b949'/%3E%3C/svg%3E")}
+.card[class*=" ty-"]{box-shadow:0 3px 8px #0009,inset 0 0 0 1px #fff6,inset 0 0 0 calc(var(--cw)*.045) var(--tc)}
+.card .tp{position:absolute;top:calc(var(--cw)*.392 - var(--cw)*.135);right:3%;width:calc(var(--cw)*.27);height:calc(var(--cw)*.27);border-radius:50%;background:var(--tc);color:#fff;
+  display:grid;place-items:center;border:calc(var(--cw)*.018) solid #fff;box-shadow:0 1px 3px #0008;z-index:1}
+.card .tp svg{width:72%;height:72%}
+.tp.ty-money{color:#fff3c4}
+.card .body{padding-bottom:calc(var(--cw)*.22)}
+.card.money .tp{top:4%}
+.card .tlabel{position:absolute;right:5%;bottom:4%;font:800 calc(var(--cw)*.085)/1 Cinzel,serif;text-transform:uppercase;letter-spacing:.05em;color:var(--tc)}
+.card.money .tlabel{color:#7a4a10}
+.ty-money{--tc:#d9a628}.ty-prop{--tc:#2f7d5b}.ty-wild,.ty-free{--tc:#6b4aa8}.ty-rent{--tc:#1f63a8}.ty-attack{--tc:#b0233a}
+.ty-demand{--tc:#c4621c}.ty-defense{--tc:#8a6414}.ty-build{--tc:#4f5f72}.ty-bonus{--tc:#3b8a2f}.ty-boost{--tc:#a0307a}
+/* Dans une pile de fiefs, seul le haut des cartes se voit : le pictogramme reste lisible sur le bandeau. */
+.stack .card .tlabel{display:none}
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;font-size:15px}
+.legend div{display:flex;align-items:center;gap:8px;background:#0005;border-radius:8px;padding:5px 8px}
+.legend .tp{position:static;width:28px;height:28px;border-radius:50%;background:var(--tc);color:#fff;display:grid;place-items:center;border:2px solid #fff;flex:0 0 auto}
+.legend .tp svg{width:72%;height:72%}
 .card.ghost{opacity:.35;border:2px dashed #ffffff44;background:none;box-shadow:none}
 
 /* Main du joueur */
@@ -99,12 +116,11 @@ ul.seats li span:first-child{flex:1;font-weight:800}
 /* Royaumes */
 .realm{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;min-height:60px}
 .stack{display:flex;flex-direction:column;align-items:center;position:relative;padding:4px;border-radius:12px;border:1px solid transparent}
-.stack .card{margin-top:calc(var(--cw)*-1.12)}
-.stack .card:first-of-type{margin-top:0}
+.stack .card+.card{margin-top:calc(var(--cw)*-1.12)}
 .stack.done{border-color:#e9b94988;background:#e9b9491a;box-shadow:0 0 18px #e9b94933}
 .stack .meta{font-size:13px;font-weight:700;color:var(--mute);margin-top:3px;text-align:center;white-space:nowrap}
 .stack.done .meta{color:var(--gold)}
-.stack .bld{position:absolute;top:-8px;right:-8px;display:flex;gap:2px;z-index:2}
+.stack .bld{display:flex;justify-content:center;gap:4px;margin-top:4px}
 .stack .bld i{font-style:normal;width:24px;height:24px;border-radius:50%;background:#2b1a10;border:2px solid var(--gold);display:grid;place-items:center;font-size:13px}
 .pick{cursor:pointer;outline:3px dashed var(--gold);outline-offset:2px;animation:pulse 1.1s infinite}
 @keyframes pulse{50%{outline-color:#fff}}
@@ -245,16 +261,39 @@ const ACT = {
   hotel:{ t:'Sur un domaine avec Rempart : +4 à son impôt.', i:'<path d="M7 19V5l4-3 4 3v14z" fill="currentColor"/><path d="M5 9h12" stroke="currentColor" stroke-width="2"/><rect x="10" y="7" width="2" height="3" fill="#6a1020"/>' }
 };
 
+/* ===== Types de cartes : un pictogramme et une couleur de cadre chacun, pour les repérer d'un coup d'œil ===== */
+const TYPES = {
+  money: { name:'Écus', c:'#d9a628', i:'<circle cx="11" cy="11" r="8" fill="currentColor"/><circle cx="11" cy="11" r="5.2" fill="none" stroke="#7a4a10" stroke-width="1.4"/><path d="M8 13l.8-4 2.2 2 2.2-2 .8 4z" fill="#7a4a10"/>' },
+  prop: { name:'Fief', c:'#2f7d5b', i:'<path d="M5 20V3" stroke="currentColor" stroke-width="2"/><path d="M6 4h11l-3 4 3 4H6z" fill="currentColor"/>' },
+  wild: { name:'Frontalier', c:'#6b4aa8', i:'<path d="M4 20V3M18 20V3" stroke="currentColor" stroke-width="2"/><path d="M5 4h6v7H5z" fill="currentColor"/><path d="M11 6h6v7h-6z" fill="currentColor" opacity=".6"/>' },
+  free: { name:'Terre libre', c:'#6b4aa8', i:'<path d="M11 2l2.6 6 6.4.6-4.9 4.2 1.5 6.3L11 15.8 5.4 19.1l1.5-6.3L2 8.6 8.4 8z" fill="currentColor"/>' },
+  rent: { name:'Impôt', c:'#1f63a8', i:'<path d="M11 3v16M6 19h10M4 7h14" stroke="currentColor" stroke-width="1.8"/><path d="M4 7 1.5 13h5zM18 7l-2.5 6h5z" fill="currentColor"/><path d="M1.5 13a2.5 2 0 0 0 5 0M15.5 13a2.5 2 0 0 0 5 0" fill="currentColor"/>' },
+  attack: { name:'Attaque', c:'#b0233a', i:'<path d="M4 18 16 6l2-3-3 2L3 17z" fill="currentColor"/><path d="M3 15l4 4M2 19l2 1" stroke="currentColor" stroke-width="2"/>' },
+  demand: { name:'Exigence', c:'#c4621c', i:'<path d="M7 7h8l3 4c2 4-1 9-7 9s-9-5-7-9z" fill="currentColor"/><path d="M8 7 6 3h10l-2 4" fill="currentColor"/><path d="M11 10v7M9 12h3.5a1.3 1.3 0 0 1 0 2.5H9.5a1.3 1.3 0 0 0 0 2.5H13" stroke="#fff" stroke-width="1.2" fill="none"/>' },
+  defense: { name:'Défense', c:'#8a6414', i:'<path d="M11 2 3 5v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V5z" fill="currentColor"/><path d="M7 11l3 3 5-6" stroke="#fff" stroke-width="2" fill="none"/>' },
+  build: { name:'Bâtiment', c:'#4f5f72', i:'<path d="M4 20V8l2-2v-3h2v3h2V3h2v3h2V3h2v3l2 2v12h-5v-5h-4v5z" fill="currentColor"/>' },
+  bonus: { name:'Bonus', c:'#3b8a2f', i:'<rect x="3" y="5" width="10" height="14" rx="2" fill="currentColor" opacity=".55"/><rect x="7" y="3" width="10" height="14" rx="2" fill="currentColor"/><path d="M12 7v6M9 10h6" stroke="#fff" stroke-width="2"/>' },
+  boost: { name:'Renfort', c:'#a0307a', i:'<text x="11" y="16" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="800" font-size="13" fill="currentColor">×2</text>' }
+};
+const ACT_TYPE = { seize:'attack', steal:'attack', swap:'attack', debt:'demand', gift:'demand', no:'defense', house:'build', hotel:'build', draw:'bonus', double:'boost' };
+function typeOf(c){
+  if(c.k==='money' || c.k==='prop' || c.k==='rent') return c.k;
+  if(c.k==='wild') return c.c[0]==='*' ? 'free' : 'wild';
+  return ACT_TYPE[c.a] || 'bonus';
+}
+const typeIcon = (t, cls) => `<i class="tp ${cls || ''} ty-${t}" title="${esc(TYPES[t].name)}" aria-hidden="true"><svg viewBox="0 0 22 22">${TYPES[t].i}</svg></i>`;
+
 function cardHTML(id, o){
   o = o || {};
   const c = E.card(id);
   if(!c) return '';
   const tag = o.btn ? 'button' : 'div';
   const attrs = (o.attr || '') + (o.btn ? ' type="button"' : '') + ` data-r="card:${id}"`;
-  const cls = 'card ' + (o.cls || '');
-  const val = c.v ? `<b class="val">${c.v}</b>` : '';
+  const cls = 'card ' + (o.cls || '') + ' ty-' + typeOf(c);
+  const T = typeOf(c);
+  const val = (c.v ? `<b class="val">${c.v}</b>` : '') + typeIcon(T) + `<span class="tlabel">${esc(TYPES[T].name)}</span>`;
   let inner = '', k = c.k, label = '';
-  if(k==='money'){ inner = `<div class="big">${c.v}</div><div class="unit">${esc(U)}</div>`; label = c.v + ' ' + U; return `<${tag} class="${cls} money"${attrs} aria-label="${esc(label)}">${inner}</${tag}>`; }
+  if(k==='money'){ inner = `<div class="big">${c.v}</div><div class="unit">${esc(U)}</div>`; label = c.v + ' ' + U; return `<${tag} class="${cls} money"${attrs} aria-label="${esc(label + ' (' + TYPES.money.name + ')')}">${inner}${val}</${tag}>`; }
   if(k==='prop' || k==='wild'){
     const all = c.c[0]==='*';
     const l1 = all ? null : c.c[0], l2 = all ? null : (c.c[1] || c.c[0]);
@@ -267,19 +306,19 @@ function cardHTML(id, o){
       const L = E.LAND[l1];
       body = `<div class="kind">Fief</div><div class="ladder">${L.rent.map((r, j) => `<span><i>${j+1} fief${j?'s':''}</i><b>${r}</b></span>`).join('')}</div>`;
     } else body = `<div class="kind">${all ? 'Toute terre' : 'Frontalier'}</div><div class="txt">${all ? 'Rejoint n\'importe quelle terre. Ne vaut rien en paiement.' : 'Se pose sur l\'une des deux terres, déplaçable pendant votre tour.'}</div>`;
-    return `<${tag} class="${cls} ${k}"${attrs} aria-label="${esc(label)}">${band}<div class="body">${body}</div>${val}</${tag}>`;
+    return `<${tag} class="${cls} ${k}"${attrs} aria-label="${esc(label + ' (' + TYPES[T].name + ')')}">${band}<div class="body">${body}</div>${val}</${tag}>`;
   }
   if(k==='rent'){
     const all = c.c[0]==='*';
     label = (all ? N.rentAny : N.rent + ' : ' + c.c.map(ln).join(' ou '));
     const band = all ? `<div class="band rainbow"><b>${esc(N.rentAny)}</b></div>` : `<div class="band" style="--c:${LC[c.c[0]]};--c2:${LC[c.c[1]]}"><b>${esc(N.rent)}</b></div>`;
     const txt = all ? 'Un joueur de votre choix vous paie l\'impôt d\'une de vos terres.' : 'Tous les joueurs vous paient l\'impôt des ' + c.c.map(ln).join(' ou des ') + '.';
-    return `<${tag} class="${cls} rent"${attrs} aria-label="${esc(label)}">${band}<div class="body"><div class="kind">${all ? 'Toute terre' : esc(c.c.map(ln).join(' · '))}</div><div class="txt">${esc(txt)}</div></div>${val}</${tag}>`;
+    return `<${tag} class="${cls} rent"${attrs} aria-label="${esc(label + ' (' + TYPES[T].name + ')')}">${band}<div class="body"><div class="kind">${all ? 'Toute terre' : esc(c.c.map(ln).join(' · '))}</div><div class="txt">${esc(txt)}</div></div>${val}</${tag}>`;
   }
   // Action
   const A = ACT[c.a];
   label = N.actions[c.a];
-  return `<${tag} class="${cls} action act-${c.a}"${attrs} aria-label="${esc(label + ' : ' + A.t)}"><div class="head"><svg viewBox="0 0 22 22" aria-hidden="true">${A.i}</svg></div><div class="body"><div class="ttl">${esc(N.actions[c.a])}</div><div class="txt">${esc(A.t)}</div></div>${val}</${tag}>`;
+  return `<${tag} class="${cls} action act-${c.a}"${attrs} aria-label="${esc(label + ' (' + TYPES[T].name + ') : ' + A.t)}"><div class="head"><svg viewBox="0 0 22 22" aria-hidden="true">${A.i}</svg></div><div class="body"><div class="ttl">${esc(N.actions[c.a])}</div><div class="txt">${esc(A.t)}</div></div>${val}</${tag}>`;
 }
 const backHTML = o => `<div class="card back ${(o && o.cls) || ''}" aria-hidden="true"></div>`;
 const CROWN = c => `<svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 16 1 4l6 5 5-8 5 8 6-5-1 12z" fill="${c}" stroke="#6a4310" stroke-width="1.2"/></svg>`;
@@ -613,9 +652,9 @@ function barHTML(v){
         if(c.k==='wild') (c.c[0]==='*' ? E.LAND_IDS : c.c).forEach(l => opts.push(`<button class="btn small" data-act="putprop" data-l="${l}" style="border-color:${LC[l]}">${esc(ln(l))}${E.countIn(me, l) ? ' (' + E.countIn(me, l) + '/' + E.LAND[l].size + ')' : ''}</button>`));
         if(c.k==='action' || c.k==='rent'){
           if(playable(v, s.card) && c.a!=='no' && c.a!=='double') opts.push(`<button class="btn primary" data-act="play">Jouer : ${esc(c.k==='rent' ? (c.c[0]==='*' ? N.rentAny : N.rent) : N.actions[c.a])}</button>`);
-          opts.push(`<button class="btn" data-act="bank">Au trésor (${c.v} ${U})</button>`);
+          opts.push(`<button class="btn" data-act="bank">Mettre en écus au trésor (${c.v} ${U})</button>`);
         }
-        if(c.k==='money') opts.push(`<button class="btn primary" data-act="bank">Au trésor (${c.v} ${U})</button>`);
+        if(c.k==='money') opts.push(`<button class="btn primary" data-act="bank">Mettre au trésor (${c.v} ${U})</button>`);
       }
       const why = c.a==='no' ? 'Le Veto royal se garde en main : il se joue en réponse à une action.' : c.a==='double' ? 'L\'Édit se joue avec un Impôt (proposé au moment de lever l\'impôt).' : (c.k==='action' || c.k==='rent') && !playable(v, s.card) ? 'Cette carte n\'a pas de cible pour l\'instant.' : '';
       return `<div class="bar">${why ? `<div class="small">${esc(why)}</div>` : ''}<div class="opts">${opts.join('')}<button class="btn small" data-act="cancel">Annuler</button></div></div>`;
@@ -653,7 +692,7 @@ function realmHTML(v, k, o){
     const bld = [b.house!=null ? `<i title="Rempart" ${paying ? `data-paycard="${b.house}" class="${UI.pay.has(b.house)?'picked':''}" role="button"` : ''}>🏰</i>` : '', b.hotel!=null ? `<i title="Donjon" ${paying ? `data-paycard="${b.hotel}" class="${UI.pay.has(b.hotel)?'picked':''}" role="button"` : ''}>🗼</i>` : ''].join('');
     const rent = E.rentOf(p, l);
     return `<div class="stack${done ? ' done' : ''}${pickLand ? ' pick' : ''}" data-r="land:${k}:${l}"${pickLand ? ` data-pick="${step}" data-k="${k}" data-l="${l}" role="button" tabindex="0"` : ''}>
-      ${bld ? `<div class="bld">${bld}</div>` : ''}${cards}
+      ${cards}${bld ? `<div class="bld">${bld}</div>` : ''}
       <div class="meta">${done ? '👑 ' : ''}${n}/${L.size} · impôt ${rent}</div></div>`;
   }).join('')}</div>`;
 }
@@ -762,6 +801,8 @@ function rulesHTML(){
     <li>Un <b>fief frontalier</b> posé peut changer de terre gratuitement pendant votre tour. La <b>Terre libre</b> rejoint n'importe quelle terre.</li>
     <li>Finissez votre tour avec <b>7 cartes en main au plus</b> (défaussez le reste).</li></ol>
   <h3>Payer</h3><p>Quand on vous réclame des écus, vous payez avec votre trésor, vos fiefs posés ou vos bâtiments, jamais avec votre main. On ne rend pas la monnaie. Si vous n'avez pas assez, vous donnez tout ce que vous avez posé. Un fief donné rejoint le royaume de celui qui le reçoit.</p>
+  <h3>Les types de cartes</h3><p>Chaque carte porte en haut à droite le pictogramme de son type, et un cadre de la même couleur.</p>
+  <div class="legend">${[['money','Écus : se mettent au trésor'],['prop','Fief : se pose sur sa terre'],['wild','Frontalier : fief à deux terres'],['free','Terre libre : rejoint toute terre'],['rent','Impôt : les autres vous paient'],['attack','Attaque : Siège, Intrigue, Mariage'],['demand','Exigence : Rançon, Couronnement'],['defense','Défense : Veto royal'],['build','Bâtiment : Rempart, Donjon'],['bonus','Bonus : Récolte'],['boost','Renfort : Édit']].map(([t, d]) => `<div>${typeIcon(t)}<span>${esc(d)}</span></div>`).join('')}</div>
   <h3>Les cartes</h3>
   <div class="cards">${[first(c => c.k==='money' && c.v===3), first(c => c.k==='prop'), first(c => c.k==='wild' && c.c[0]!=='*'), first(c => c.k==='rent' && c.c[0]!=='*'), first(c => c.k==='rent' && c.c[0]==='*')].map(ex).join('')}</div>
   <div class="cards">${['draw','seize','no','steal','swap','debt','gift','double','house','hotel'].map(a => ex(first(c => c.a===a))).join('')}</div>
