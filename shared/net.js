@@ -16,22 +16,13 @@
 (function(){
 'use strict';
 
-const rid = () => Math.random().toString(36).slice(2, 10);
+const { rid } = window.TableeUtil;   // shared/util.js
 const TAKEOVER_MS = 9000;   // absence de l'hôte avant reprise (laisse le temps à un simple rechargement)
 const SAVE_MS = 900;        // au plus une sauvegarde en base toutes les 0,9 s
 const RESEND_MS = 2500;     // renvoi d'une action restée sans réponse
 
-function makeClient(){
-  if(window.Tablee && window.Tablee.client){
-    const c = window.Tablee.client();
-    if(c) return { sb:c, shared:true };
-  }
-  const C = window.TABLEE_CONFIG;
-  if(!C || !C.supabaseUrl || !C.supabaseKey || !window.supabase) return null;
-  const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey,
-    { auth:{ persistSession:false, autoRefreshToken:false, detectSessionInUrl:false, storageKey:'tablee-rt-' + rid() } });
-  return { sb, shared:false };
-}
+// Connexion : celle de shared/room.js (la connexion unique du joueur, voir shared/tablee.js).
+const makeClient = () => window.TableeRoom ? window.TableeRoom.client() : null;
 
 function create(A){
   const extras = A.extras || {};

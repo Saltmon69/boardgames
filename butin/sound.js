@@ -4,35 +4,7 @@
    window.ButinSound.play(nom, volume, délai) ; .muted ; .toggle() ; .music ; .toggleMusic() */
 (function (root) {
   'use strict';
-  const KEY = 'butin.sound', MKEY = 'butin.music';
-  let ctx = null, master = null, dry = null, wet = null, noiseBuf = null;
-  let muted = false, musicOn = false;
-  try { muted = localStorage.getItem(KEY) === 'off'; musicOn = localStorage.getItem(MKEY) === 'on'; } catch (e) {}
-
-  function init() {
-    if (ctx) return ctx;
-    const AC = root.AudioContext || root.webkitAudioContext;
-    if (!AC) return null;
-    ctx = new AC();
-    master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.5;
-    const comp = ctx.createDynamicsCompressor();
-    master.connect(comp); comp.connect(ctx.destination);
-    // Réverbération courte de cale en bois.
-    const len = Math.floor(ctx.sampleRate * 1.2), ir = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4); }
-    const conv = ctx.createConvolver(); conv.buffer = ir;
-    dry = ctx.createGain(); dry.gain.value = 1; dry.connect(master);
-    wet = ctx.createGain(); wet.gain.value = 0.25; wet.connect(conv); conv.connect(master);
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    if (musicOn) startMusic();
-    return ctx;
-  }
-  // Les navigateurs n'autorisent le son qu'après un geste de l'utilisateur.
-  const unlock = () => { if (init() && ctx.state === 'suspended') ctx.resume().catch(() => {}); };
-  ['pointerdown', 'keydown'].forEach(ev => root.addEventListener(ev, unlock, { capture: true, passive: true }));
+  let ctx = null, dry = null, wet = null, noiseBuf = null;
 
   function out(node, rev) {
     node.connect(dry);
@@ -136,7 +108,7 @@
 
   /* ===== Musique (désactivée par défaut) =====
      Chanson de marins en ré mineur, à trois temps : basse, accordéon, et les vagues. */
-  let mGain = null, mTimer = null, mNext = 0, mStep = 0;
+  let mGain = null, mStep = 0;
   // Mélodie : [note, durée en croches] ; 0 = silence. Air original.
   const MEL = [
     ['D4', 2], ['F4', 1], ['A4', 2], ['A4', 1], ['G4', 2], ['F4', 1], ['E4', 3],
@@ -157,11 +129,12 @@
     o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
   }
   let melI = 0, melT = 0;
-  function musicTick() {
-    if (!ctx || !mGain) return;
-    const e8 = 0.24; // une croche
-    while (mNext < ctx.currentTime + 0.6) {
-      const t = mNext, bar = Math.floor(mStep / 6), pos = mStep % 6;
+  const music = {
+    volume: 0.8, fadeIn: 2, lookahead: 0.6, interval: 200,
+    start(g) { mGain = g; mStep = 0; melI = 0; melT = 0; },
+    note(t) {
+      const e8 = 0.24; // une croche
+      const bar = Math.floor(mStep / 6), pos = mStep % 6;
       const ci = bar % CHORDS.length;
       // Basse sur le premier temps, accords « oom-pa-pa » sur les temps 2 et 3.
       if (pos === 0) mnote(NN[BASS[ci]] / (NN[BASS[ci]] > 200 ? 2 : 1), t, 0.09, e8 * 1.8, 'triangle', 600);
@@ -182,43 +155,16 @@
         g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 2.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 5.5);
         s.connect(f); f.connect(g); g.connect(mGain); s.start(t); s.stop(t + 5.6);
       }
-      mNext += e8; mStep++;
-    }
-  }
-  function startMusic() {
-    if (!ctx || mGain) return;
-    mGain = ctx.createGain(); mGain.gain.value = 0.0001; mGain.connect(master);
-    mGain.gain.exponentialRampToValueAtTime(0.8, ctx.currentTime + 2);
-    mNext = ctx.currentTime + 0.1; mStep = 0; melI = 0; melT = 0;
-    mTimer = setInterval(musicTick, 200);
-  }
-  function stopMusic() {
-    if (!mGain) return;
-    const g = mGain; mGain = null; clearInterval(mTimer);
-    try { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setValueAtTime(g.gain.value, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.8); } catch (e) {}
-    setTimeout(() => { try { g.disconnect(); } catch (e) {} }, 1000);
-  }
-
-  const api = {
-    get muted() { return muted; },
-    get music() { return musicOn; },
-    play(name, vol, delay, arg) {
-      if (muted || !SOUNDS[name]) return;
-      if (!init()) return;
-      try { SOUNDS[name](ctx.currentTime + 0.01 + (delay || 0), vol === undefined ? 1 : vol, arg); } catch (e) {}
-    },
-    toggle() {
-      muted = !muted;
-      try { localStorage.setItem(KEY, muted ? 'off' : 'on'); } catch (e) {}
-      if (init()) master.gain.setTargetAtTime(muted ? 0 : 0.5, ctx.currentTime, 0.05);
-      return muted;
-    },
-    toggleMusic() {
-      musicOn = !musicOn;
-      try { localStorage.setItem(MKEY, musicOn ? 'on' : 'off'); } catch (e) {}
-      if (init()) { if (musicOn) startMusic(); else stopMusic(); }
-      return musicOn;
+      mStep++;
+      return e8;
     }
   };
-  root.ButinSound = api;
+
+  root.ButinSound = root.TableeAudio.create({
+    key: 'butin', volume: 0.5,
+    reverb: { seconds: 1.2, decay: 4, wet: 0.25 },  // réverbération courte de cale en bois
+    noise: { seconds: 2 },
+    onInit: k => { ctx = k.ctx; dry = k.dry; wet = k.wet; noiseBuf = k.noiseBuf; },
+    sounds: SOUNDS, music
+  }).api;
 })(window);

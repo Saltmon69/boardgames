@@ -140,9 +140,11 @@ returns text language plpgsql security definer set search_path = public as $$
 declare r public.rooms;
 begin
   if octet_length(p_state::text) > 300000 then raise exception 'Partie trop volumineuse'; end if;
-  delete from public.rooms where updated_at < now() - interval '2 days';
   select * into r from public.rooms where game = p_game and code = p_code for update;
-  if found then
+  if not found then
+    -- Ménage des vieilles parties seulement à la création d'une sauvegarde, pas à chaque coup.
+    delete from public.rooms where updated_at < now() - interval '2 days';
+  else
     if r.secret <> p_secret and r.updated_at > now() - interval '12 hours' then return 'taken'; end if;
     if r.secret = p_secret and r.gid = p_gid and r.epoch > p_epoch then return 'stale'; end if;
   end if;
@@ -165,3 +167,28 @@ grant execute on function public.room_save(text, text, text, text, integer, json
 grant execute on function public.room_load(text, text, text) to anon, authenticated;
 grant usage on schema public to anon;
 notify pgrst, 'reload schema';
+
+-- ===== Présence « en ligne » : visible seulement par ses amis =====
+-- Chaque joueur s'annonce sur son propre canal temps réel privé « tablee-u-<son id> »
+-- (voir shared/presence.js). Seuls lui et ses amis (amitié acceptée) peuvent écouter ce canal,
+-- et seul lui peut s'y annoncer : un inconnu ne voit plus qui est en ligne.
+drop policy if exists "présence : écouter soi et ses amis" on realtime.messages;
+create policy "présence : écouter soi et ses amis" on realtime.messages
+  for select to authenticated using (
+    realtime.messages.extension = 'presence' and (
+      realtime.topic() = 'tablee-u-' || auth.uid()::text
+      or exists (
+        select 1 from public.friendships f
+        where f.status = 'accepted'
+          and ((f.requester = auth.uid() and realtime.topic() = 'tablee-u-' || f.addressee::text)
+            or (f.addressee = auth.uid() and realtime.topic() = 'tablee-u-' || f.requester::text))
+      )
+    )
+  );
+
+drop policy if exists "présence : s'annoncer sur son canal" on realtime.messages;
+create policy "présence : s'annoncer sur son canal" on realtime.messages
+  for insert to authenticated with check (
+    realtime.messages.extension = 'presence'
+    and realtime.topic() = 'tablee-u-' || auth.uid()::text
+  );
