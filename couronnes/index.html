@@ -652,9 +652,9 @@ function barHTML(v){
         if(c.k==='wild') (c.c[0]==='*' ? E.LAND_IDS : c.c).forEach(l => opts.push(`<button class="btn small" data-act="putprop" data-l="${l}" style="border-color:${LC[l]}">${esc(ln(l))}${E.countIn(me, l) ? ' (' + E.countIn(me, l) + '/' + E.LAND[l].size + ')' : ''}</button>`));
         if(c.k==='action' || c.k==='rent'){
           if(playable(v, s.card) && c.a!=='no' && c.a!=='double') opts.push(`<button class="btn primary" data-act="play">Jouer : ${esc(c.k==='rent' ? (c.c[0]==='*' ? N.rentAny : N.rent) : N.actions[c.a])}</button>`);
-          opts.push(`<button class="btn" data-act="bank">Au trésor (${c.v} ${U})</button>`);
+          opts.push(`<button class="btn" data-act="bank">Mettre en écus au trésor (${c.v} ${U})</button>`);
         }
-        if(c.k==='money') opts.push(`<button class="btn primary" data-act="bank">Au trésor (${c.v} ${U})</button>`);
+        if(c.k==='money') opts.push(`<button class="btn primary" data-act="bank">Mettre au trésor (${c.v} ${U})</button>`);
       }
       const why = c.a==='no' ? 'Le Veto royal se garde en main : il se joue en réponse à une action.' : c.a==='double' ? 'L\'Édit se joue avec un Impôt (proposé au moment de lever l\'impôt).' : (c.k==='action' || c.k==='rent') && !playable(v, s.card) ? 'Cette carte n\'a pas de cible pour l\'instant.' : '';
       return `<div class="bar">${why ? `<div class="small">${esc(why)}</div>` : ''}<div class="opts">${opts.join('')}<button class="btn small" data-act="cancel">Annuler</button></div></div>`;
