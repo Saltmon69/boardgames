@@ -140,8 +140,9 @@ returns text language plpgsql security definer set search_path = public as $$
 declare r public.rooms;
 begin
   if octet_length(p_state::text) > 300000 then raise exception 'Partie trop volumineuse'; end if;
-  delete from public.rooms where updated_at < now() - interval '2 days';
   select * into r from public.rooms where game = p_game and code = p_code for update;
+  -- Ménage des vieilles parties seulement à la création d'une sauvegarde, pas à chaque coup.
+  if not found then delete from public.rooms where updated_at < now() - interval '2 days'; end if;
   if found then
     if r.secret <> p_secret and r.updated_at > now() - interval '12 hours' then return 'taken'; end if;
     if r.secret = p_secret and r.gid = p_gid and r.epoch > p_epoch then return 'stale'; end if;
