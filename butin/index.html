@@ -5,14 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Butin · Tablée</title>
 <meta name="description" content="Butin : un jeu de dés de pirates. Secouez le gobelet, gardez vos meilleurs dés et remplissez votre feuille de butin : Abordage, Traversées, Kraken… Seul contre des bots ou entre amis.">
-<script src="../shared/config.js"></script>
-<script src="../shared/vendor/supabase.js"></script>
-<script src="../shared/presence.js"></script>
-<script src="../shared/tablee.js"></script>
-<script src="../shared/net.js"></script>
-<script src="engine.js"></script>
-<script src="sound.js"></script>
-<script src="fx.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🪙</text></svg>">
@@ -199,6 +191,15 @@ table.res tr.win td{color:var(--gold)}
 </div>
 <div id="ov"></div>
 
+<!-- Scripts en fin de page : l'en-tête et le décor s'affichent sans attendre leur téléchargement. -->
+<script src="../shared/config.js"></script>
+<script src="../shared/vendor/supabase.js"></script>
+<script src="../shared/presence.js"></script>
+<script src="../shared/tablee.js"></script>
+<script src="../shared/net.js"></script>
+<script src="engine.js"></script>
+<script src="sound.js"></script>
+<script src="fx.js"></script>
 <script>
 (function(){
 'use strict';

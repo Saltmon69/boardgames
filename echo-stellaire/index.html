@@ -6,11 +6,6 @@
 <title>Écho stellaire</title>
 <meta name="description" content="Écho stellaire : un jeu de déduction dans l'espace. Envoyez des lasers depuis les balises, lisez où ils ressortent et retrouvez les corps célestes cachés. En solo ou à deux.">
 <meta name="claude:search" content="Écho stellaire est un jeu de déduction en solo dans l'espace : des corps célestes colorés sont cachés dans un secteur de nébuleuse, le joueur envoie des lasers depuis les balises du bord et lit où ressort chaque laser et de quelle couleur. Il place ses hypothèses sur la grille, peut sonder une case, puis soumet sa carte. Un mode multijoueur à deux permet à chacun de cacher ses corps et de deviner ceux de l'autre, tour par tour. Casse-tête de rayons réfléchis et de mélange de couleurs, fond spatial violet sombre.">
-<script src="config.js"></script>
-<script src="../shared/config.js"></script>
-<script src="../shared/vendor/supabase.js"></script>
-<script src="../shared/presence.js"></script>
-<script src="../shared/tablee.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌌</text></svg>">
@@ -196,6 +191,12 @@ input{font:16px Nunito;min-height:44px;border-radius:10px;border:2px solid #3d38
   </aside>
 </main>
 <div class="overlay" id="ov"><div class="card"><h2 id="ovt"></h2><p id="ovp"></p><div class="row"><button class="btn" id="ovclose">Voir le secteur</button><button class="btn primary" data-new="again">Nouveau secteur</button></div></div></div>
+<!-- Scripts en fin de page : l'en-tête et le décor s'affichent sans attendre leur téléchargement. -->
+<script src="config.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/vendor/supabase.js"></script>
+<script src="../shared/presence.js"></script>
+<script src="../shared/tablee.js"></script>
 <script>
 {
 /* ===== Moteur pur (aucun DOM) : réutilisable côté serveur pour un futur mode multijoueur ===== */
