@@ -165,3 +165,28 @@ grant execute on function public.room_save(text, text, text, text, integer, json
 grant execute on function public.room_load(text, text, text) to anon, authenticated;
 grant usage on schema public to anon;
 notify pgrst, 'reload schema';
+
+-- ===== Présence « en ligne » : visible seulement par ses amis =====
+-- Chaque joueur s'annonce sur son propre canal temps réel privé « tablee-u-<son id> »
+-- (voir shared/presence.js). Seuls lui et ses amis (amitié acceptée) peuvent écouter ce canal,
+-- et seul lui peut s'y annoncer : un inconnu ne voit plus qui est en ligne.
+drop policy if exists "présence : écouter soi et ses amis" on realtime.messages;
+create policy "présence : écouter soi et ses amis" on realtime.messages
+  for select to authenticated using (
+    realtime.messages.extension = 'presence' and (
+      realtime.topic() = 'tablee-u-' || auth.uid()::text
+      or exists (
+        select 1 from public.friendships f
+        where f.status = 'accepted'
+          and ((f.requester = auth.uid() and realtime.topic() = 'tablee-u-' || f.addressee::text)
+            or (f.addressee = auth.uid() and realtime.topic() = 'tablee-u-' || f.requester::text))
+      )
+    )
+  );
+
+drop policy if exists "présence : s'annoncer sur son canal" on realtime.messages;
+create policy "présence : s'annoncer sur son canal" on realtime.messages
+  for insert to authenticated with check (
+    realtime.messages.extension = 'presence'
+    and realtime.topic() = 'tablee-u-' || auth.uid()::text
+  );

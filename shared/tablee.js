@@ -1,5 +1,5 @@
 // Tablée : le compte du joueur dans les jeux.
-// À inclure après shared/config.js et shared/vendor/supabase.js, puis :
+// À inclure après shared/config.js, shared/vendor/supabase.js et shared/presence.js, puis :
 //   Tablee.init({ game:'butin', nickKey:'butin.nick' });
 // et placer <span data-tablee-bar></span> là où la pastille du compte doit apparaître.
 //
@@ -61,7 +61,7 @@ function hue(name){ let h = 0; for(const c of String(name)) h = (h * 31 + c.char
 
 const T = {
   game:null, nickKey:null, sb:null, session:null, me:null,
-  friends:[], names:{}, online:new Map(), live:[], seenInvites:new Set(),
+  friends:[], names:{}, online:new Map(), live:[], presence:null, seenInvites:new Set(),
   listeners:[]
 };
 
@@ -141,9 +141,14 @@ async function loadFriends(){
     const r = await T.sb.from('profiles').select('id,username').in('id', missing);
     (r.data || []).forEach(p => T.names[p.id] = p.username);
   }
+  if(T.presence) T.presence.setFriends(T.friends);
 }
 
-function stopLive(){ T.live.forEach(c => T.sb.removeChannel(c)); T.live = []; T.online = new Map(); }
+function stopLive(){
+  T.live.forEach(c => T.sb.removeChannel(c)); T.live = [];
+  if(T.presence){ T.presence.stop(); T.presence = null; }
+  T.online = new Map();
+}
 
 function startLive(){
   stopLive();
@@ -153,18 +158,12 @@ function startLive(){
     .on('postgres_changes', { event:'INSERT', schema:'public', table:'invites', filter:'recipient=eq.' + uid }, ({ new:inv }) => { if(inv) showInvite(inv); })
     .on('postgres_changes', { event:'*', schema:'public', table:'friendships' }, async () => { await loadFriends(); renderBar(); })
     .subscribe();
-  // Présence commune avec le hub : on apparaît « en ligne, joue à … » chez ses amis.
-  const pres = T.sb.channel('tablee-online', { config:{ presence:{ key:uid } } });
-  pres.on('presence', { event:'sync' }, () => {
-    const state = pres.presenceState(), m = new Map();
-    for(const [id, metas] of Object.entries(state)){
-      const g = (metas || []).map(x => x && x.g).find(Boolean) || null;
-      m.set(id, g);
-    }
-    m.delete(uid);
-    T.online = m; renderBar();
-  }).subscribe(s => { if(s === 'SUBSCRIBED') pres.track({ u:T.me.username, g:T.game }).catch(() => {}); });
-  T.live = [db, pres];
+  // Présence « en ligne, joue à … », visible seulement par ses amis (shared/presence.js).
+  if(window.TableePresence){
+    T.presence = window.TableePresence.start(T.sb, uid, { g:T.game }, online => { T.online = online; renderBar(); });
+    T.presence.setFriends(T.friends);
+  }
+  T.live = [db];
 }
 
 async function onSession(session){

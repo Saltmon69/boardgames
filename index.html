@@ -7,6 +7,7 @@
 <meta name="description" content="Tablée : des jeux de société à jouer dans le navigateur, seul ou avec ses amis.">
 <script src="shared/config.js"></script>
 <script src="shared/vendor/supabase.js"></script>
+<script src="shared/presence.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎲</text></svg>">
@@ -158,7 +159,7 @@ const cfg = window.TABLEE_CONFIG;
 const sb = cfg && cfg.supabaseUrl && cfg.supabaseKey && window.supabase ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey) : null;
 const st = { session:null, me:null, profileChecked:false, tab:'in', authMsg:null, recovery:false,
              links:[], names:{}, invites:[], online:new Set(), playing:{}, friendMsg:null, busy:false };
-let live = [];
+let live = [], presence = null;
 
 function setAuthMsg(text, kind){ st.authMsg = text ? {text, kind:kind||'err'} : null; }
 function frErr(e){
@@ -280,6 +281,12 @@ async function loadSocial(){
   const missing = [...ids].filter(id=>!st.names[id]);
   if(missing.length){ const { data } = await sb.from('profiles').select('id,username').in('id', missing); (data||[]).forEach(p=>st.names[p.id]=p.username); }
   st.names[st.me.id] = st.me.username;
+  if(presence) presence.setFriends(friendIds());
+}
+// Amis confirmés : ce sont les seuls dont on voit la présence (shared/presence.js).
+function friendIds(){
+  const uid = st.me && st.me.id;
+  return st.links.filter(l=>l.status==='accepted').map(l=>l.requester===uid ? l.addressee : l.requester);
 }
 let reloadT = null;
 function scheduleReload(){ clearTimeout(reloadT); reloadT = setTimeout(async()=>{ await loadSocial(); render(); }, 150); }
@@ -292,17 +299,18 @@ async function startLive(){
     .on('postgres_changes', {event:'*', schema:'public', table:'friendships'}, scheduleReload)
     .on('postgres_changes', {event:'*', schema:'public', table:'invites'}, scheduleReload)
     .subscribe();
-  const pres = sb.channel('tablee-online', {config:{presence:{key:uid}}});
-  pres.on('presence', {event:'sync'}, ()=>{
-    const state = pres.presenceState();
-    st.online = new Set(Object.keys(state));
-    // Les jeux annoncent aussi à quoi on joue (champ g, voir shared/tablee.js).
-    st.playing = {}; Object.entries(state).forEach(([id, metas])=>{ const g = (metas||[]).map(m=>m && m.g).find(Boolean); if(g) st.playing[id] = g; });
-    renderFriends(); })
-      .subscribe(s=>{ if(s==='SUBSCRIBED') pres.track({u:st.me.username}).catch(()=>{}); });
-  live = [db, pres];
+  // Présence visible seulement par ses amis (canaux privés, voir shared/presence.js et schema.sql).
+  if(window.TableePresence){
+    presence = window.TableePresence.start(sb, uid, {}, online=>{
+      st.online = new Set(online.keys());
+      st.playing = {}; online.forEach((g, id)=>{ if(g) st.playing[id] = g; });
+      renderFriends();
+    });
+    presence.setFriends(friendIds());
+  }
+  live = [db];
 }
-function stopLive(){ live.forEach(c=>sb.removeChannel(c)); live = []; st.online = new Set(); }
+function stopLive(){ live.forEach(c=>sb.removeChannel(c)); live = []; if(presence){ presence.stop(); presence = null; } st.online = new Set(); st.playing = {}; }
 
 async function onSession(session){
   const prev = st.session && st.session.user.id;
