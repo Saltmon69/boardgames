@@ -178,7 +178,9 @@ notify pgrst, 'reload schema';
 drop policy if exists "présence : écouter soi et ses amis" on realtime.messages;
 create policy "présence : écouter soi et ses amis" on realtime.messages
   for select to authenticated using (
-    realtime.messages.extension = 'presence' and (
+    -- « broadcast » aussi : selon la version du serveur temps réel, l'entrée dans un canal privé
+    -- peut vérifier les deux. Aucun message n'y est envoyé, seuls lui et ses amis y ont accès.
+    realtime.messages.extension in ('presence', 'broadcast') and (
       realtime.topic() = 'tablee-u-' || auth.uid()::text
       or exists (
         select 1 from public.friendships f
