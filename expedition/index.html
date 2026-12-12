@@ -7,6 +7,8 @@
 <meta name="description" content="Expédition : un jeu de cartes à étapes. Franchissez les 10 étapes de la jungle avant vos adversaires, seul contre des bots ou entre amis.">
 <script src="../shared/config.js"></script>
 <script src="../shared/vendor/supabase.js"></script>
+<script src="../shared/tablee.js"></script>
+<script src="../shared/net.js"></script>
 <script src="engine.js"></script>
 <script src="sound.js"></script>
 <script src="fx.js"></script>
@@ -152,6 +154,7 @@ table.res td.num{text-align:right;font-variant-numeric:tabular-nums}
     <a class="back" href="../">← Tablée</a>
     <h1><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 3c-5 6-9 9-12 10 4 1 8 5 12 14 4-9 8-13 12-14-3-1-7-4-12-10z" fill="#23864d"/><path d="M15 6v20" stroke="#f2b84b" stroke-width="2"/></svg>Expédition</h1>
     <span class="sp"></span>
+    <span data-tablee-bar></span>
     <span class="small" id="roundinfo"></span>
     <button class="btn small" id="snd" data-act="sound"></button>
     <button class="btn small" data-act="rules">Règles</button>
@@ -213,7 +216,7 @@ const UI = { fresh:null, sel:new Set(), sort:'v', preview:null, storm:null, flas
 
 const isLocal = () => MODE==='solo' || (NET && NET.host);
 function view(){
-  if(isLocal()) return G ? E.view(G, 0) : null;
+  if(isLocal()) return G ? E.view(G, NK.seat()) : null;
   return V;
 }
 
@@ -222,7 +225,7 @@ function act(a){
   UI.flash = '';
   if(isLocal()){
     if(!G) return;
-    const err = E.apply(G, 0, a);
+    const err = E.apply(G, NK.seat(), a);
     if(err){ UI.flash = err; render(); return; }
     changed();
   } else if(NET && V){
@@ -262,7 +265,7 @@ function scheduleBot(){
 
 function save(){
   if(MODE==='solo' && G) ls('expedition.solo', JSON.stringify(G));
-  if(NET) ss('expedition.multi', JSON.stringify({ code:NET.code, pid:NET.pid, nick:NET.nick, host:NET.host, bots:NET.bots, G:NET.host ? G : null }));
+  if(NET) ss('expedition.multi', JSON.stringify(NK.record()));
 }
 
 /* ===== Solo ===== */
@@ -275,127 +278,26 @@ function startSolo(){
   changed();
 }
 
-/* ===== En ligne (Supabase Realtime) =====
-   L'hôte (celui qui crée la partie) garde l'état complet dans son navigateur et fait jouer les bots.
-   Il envoie à chaque joueur sa propre vue (les mains des autres réduites à un nombre) ;
-   les invités envoient leurs actions. Rien n'est stocké en base : seulement un canal temps réel. */
+/* ===== En ligne : salon, présence et reprise de partie dans shared/net.js =====
+   L'hôte garde l'état complet dans son navigateur et fait jouer les bots ; il envoie à chaque joueur
+   sa propre vue, les invités envoient leurs actions. L'hôte sauvegarde aussi la partie en base :
+   s'il part, un autre joueur la reprend et les absents sont remplacés par un bot jusqu'à leur retour. */
 const CFG = window.TABLEE_CONFIG;
-const ONLINE = !!(CFG && CFG.supabaseUrl && CFG.supabaseKey && window.supabase);
-
-function openRoom(rec){
-  NET = { code:rec.code, pid:rec.pid || rid()+rid(), nick:rec.nick || 'Joueur', host:!!rec.host, bots:rec.bots ?? 0,
-          sb:null, ch:null, peers:[], seen:[], pending:null, lastPres:'', status:'connexion' };
-  G = rec.host ? (rec.G || null) : null; V = null;
-  MODE = G ? 'multi' : 'lobby';
-  save();
-  const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth:{ persistSession:false, autoRefreshToken:false, detectSessionInUrl:false, storageKey:'expedition-rt-'+NET.pid } });
-  const ch = sb.channel('expedition-'+NET.code.toLowerCase(), { config:{ presence:{ key:NET.pid }, broadcast:{ self:false } } });
-  NET.sb = sb; NET.ch = ch;
-  const me = NET;
-  ch.on('presence', { event:'sync' }, () => { if(NET===me) onPresence(); });
-  ch.on('broadcast', { event:'view' }, ({ payload }) => { if(NET===me) onView(payload); });
-  ch.on('broadcast', { event:'act' }, ({ payload }) => { if(NET===me) onAct(payload); });
-  ch.on('broadcast', { event:'hello' }, ({ payload }) => { if(NET===me && NET.host && payload) sendView(payload.from); });
-  ch.subscribe(s => {
-    if(NET!==me) return;
-    if(s==='SUBSCRIBED'){ NET.status = 'ok'; NET.lastPres = ''; pushPresence(true); if(!NET.host) send('hello', { from:NET.pid }); if(NET.host) broadcastViews(); }
-    else if(s==='CHANNEL_ERROR' || s==='TIMED_OUT'){ NET.status = 'erreur'; }
-    render();
-  });
-  render();
-  if(G) scheduleBot();
-}
-function leaveRoom(){
-  if(NET){ const { sb, ch } = NET; try{ ch.untrack(); }catch(e){} sb.removeChannel(ch).catch(()=>{}); try{ sb.realtime.disconnect(); }catch(e){} }
-  clearTimeout(botT);
-  NET = null; G = null; V = null; ss('expedition.multi', null);
-  MODE = 'menu'; UI.ov = null; UI.sel.clear(); UI.preview = null;
-  render();
-}
-function send(event, payload){ if(NET && NET.ch && NET.status==='ok') NET.ch.send({ type:'broadcast', event, payload }).catch(()=>{}); }
-function sendAct(){ if(NET && NET.pending) send('act', { from:NET.pid, a:NET.pending.a, ver:NET.pending.ver }); }
-function pushPresence(force){
-  if(!NET || NET.status!=='ok') return;
-  const p = { g:'expedition', pid:NET.pid, nick:NET.nick, host:NET.host };
-  if(NET.host){ p.gid = G ? G.gid : null; p.lobby = lobbySeats().map(s => s.name); }
-  const j = JSON.stringify(p);
-  if(!force && j===NET.lastPres) return;
-  NET.lastPres = j; NET.ch.track({ p }).catch(()=>{});
-}
-const present = pid => !!NET && (pid===NET.pid || NET.peers.some(x => x.pid===pid));
-function onPresence(){
-  const st = NET.ch.presenceState();
-  NET.peers = Object.values(st).map(a => (a[a.length-1] || {}).p).filter(p => p && p.g==='expedition' && typeof p.pid==='string');
-  NET.peers.forEach(p => { if(!NET.seen.includes(p.pid)) NET.seen.push(p.pid); });
-  if(NET.host){
-    if(G){ // un joueur remplacé par un bot qui revient reprend sa place
-      let ch = false;
-      G.players.forEach(p => { if(p.sub && present(p.pid)){ p.bot = false; p.sub = false; ch = true; } });
-      if(ch){ changed(); return; }
-    }
-    pushPresence(); broadcastViews();
-  } else {
-    const h = hostPeer();
-    if(h && V && h.gid!==V.gid){ V = null; MODE = 'lobby'; UI.ov = null; }
-    if(h && h.gid && !V) send('hello', { from:NET.pid });
-  }
-  render();
-}
-const hostPeer = () => NET && NET.peers.filter(p => p.host).sort((a,b) => a.pid<b.pid?-1:1)[0];
-function lobbySeats(){
-  if(!NET) return [];
-  const humans = [{ name:NET.nick, pid:NET.pid }].concat(
-    NET.seen.filter(pid => pid!==NET.pid).map(pid => NET.peers.find(p => p.pid===pid && !p.host)).filter(Boolean).map(p => ({ name:String(p.nick||'Joueur').slice(0,20), pid:p.pid })));
-  const h = humans.slice(0, 6);
-  const nb = Math.max(0, Math.min(NET.bots, 6 - h.length));
-  return h.concat(BOTS.slice(0, nb).map(b => ({ name:b, bot:true })));
-}
-function startOnline(){
-  const seats = lobbySeats();
-  if(seats.length < 2) return;
-  G = E.newGame(seats); G.gid = rid();
-  MODE = 'multi'; UI.ov = null; UI.sel.clear();
-  pushPresence(); changed();
-}
-function sendView(pid, err){
-  if(!NET || !NET.host || !G) return;
-  const i = G.players.findIndex(p => p.pid===pid);
-  send('view', { to:pid, gid:G.gid, v:i>=0 ? E.view(G, i) : null, err:err || null });
-}
-function broadcastViews(){
-  if(!G) return;
-  G.players.forEach(p => { if(p.pid && p.pid!==NET.pid && present(p.pid)) sendView(p.pid); });
-}
-function onView(m){
-  if(!m || m.to!==NET.pid) return;
-  if(!m.v){ NET.full = true; render(); return; }
-  if(V && V.gid===m.gid && m.v.ver < V.ver) return;
-  if(!V || V.gid!==m.gid || m.v.ver!==V.ver) NET.pending = null;
-  V = Object.assign(m.v, { gid:m.gid });
-  MODE = 'multi';
-  if(m.err) UI.flash = m.err;
-  changed();
-}
-function onAct(m){
-  if(!NET.host || !G || !m) return;
-  const i = G.players.findIndex(p => p.pid===m.from && !p.bot);
-  if(i < 0 || !m.a || m.a.t==='next') return;
-  if(m.ver!==G.ver){ sendView(m.from); return; }
-  const err = E.apply(G, i, m.a);
-  if(err){ sendView(m.from, err); return; }
-  changed();
-}
-setInterval(() => { // renvoi d'une action restée sans réponse
-  if(NET && !NET.host && NET.pending && V){
-    if(V.ver!==NET.pending.ver){ NET.pending = null; return; }
-    if(Date.now() - NET.pending.at > 2500){ NET.pending.at = Date.now(); sendAct(); }
-  }
-}, 800);
-function botify(i){
-  if(!G || !G.players[i] || G.players[i].bot) return;
-  G.players[i].bot = true; G.players[i].sub = true;
-  changed();
-}
+const ONLINE = !!(CFG && CFG.supabaseUrl && CFG.supabaseKey && window.supabase && window.TableeNet);
+const NK = window.TableeNet.create({
+  game:'expedition', maxPlayers:6, bots:BOTS, engine:E,
+  get:() => ({ G, V, NET, MODE }),
+  set:o => { if('G' in o) G = o.G; if('V' in o) V = o.V; if('NET' in o) NET = o.NET; if('MODE' in o) MODE = o.MODE; },
+  extras:{},
+  newGame:seats => E.newGame(seats),
+  ignoreAct:a => a.t==='next',
+  renderOnAck:false,
+  resetUI:() => { UI.ov = null; UI.sel.clear(); },
+  onLeave:() => { clearTimeout(botT); ss('expedition.multi', null); UI.ov = null; UI.sel.clear(); UI.preview = null; },
+  onView:err => { if(err) UI.flash = err; changed(); },
+  render:() => render(), changed:() => changed(), scheduleBot:() => scheduleBot(), save:() => save()
+});
+const { open:openRoom, leave:leaveRoom, send, sendAct, pushPresence, present, hostPeer, lobbySeats, startOnline, sendView, broadcastViews, botify } = NK;
 
 /* ===== Sons : on compare chaque nouvel état au précédent ===== */
 const SFX = window.ExpeditionSound;
@@ -652,7 +554,7 @@ function renderGame(v){
   }
 
   $('app').innerHTML = `
-    ${hostGone ? '<p class="msg err">L\'hôte de la partie est déconnecté. La partie reprendra à son retour.</p>' : ''}
+    ${hostGone ? `<p class="msg err">${NET.lost ? 'L\'hôte est parti et la partie n\'a pas pu être reprise (sauvegarde introuvable).' : 'L\'hôte s\'est déconnecté. Si personne ne revient, un joueur reprend la partie dans quelques secondes…'}</p>` : ''}
     <section class="opps" aria-label="Adversaires">${opps}</section>
     <section class="center" aria-label="Table">
       <button type="button" class="pile${canDraw ? ' can' : ''}" data-act="draw" ${canDraw ? '' : 'disabled'} aria-label="Piocher (${v.deck} cartes)">${v.deck ? backHTML() : '<div class="empty-pile"></div>'}<span>Pioche · ${v.deck}</span></button>
@@ -819,5 +721,6 @@ document.addEventListener('keydown', e => { if(e.key==='Escape' && (UI.ov==='rul
 })();
 })();
 </script>
+<script>Tablee.init({ game:'expedition', nickKey:'expedition.nick' });</script>
 </body>
 </html>

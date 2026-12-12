@@ -77,6 +77,7 @@ details.menu .pop hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
 details.menu .pop .danger{color:var(--bad)}
 .dot{width:9px;height:9px;border-radius:50%;background:#5a5370;flex:0 0 auto}
 .dot.on{background:var(--ok);box-shadow:0 0 0 3px #7be0a833}
+.name .playing{display:block;font-size:12px;font-weight:700;color:var(--ok)}
 h3.sub{font-family:Nunito,sans-serif;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:14px 0 0}
 .invite{border:1px solid var(--acc);background:#ffb45414;border-radius:12px;padding:10px 12px;margin-top:8px}
 .invite p{margin:0 0 8px}
@@ -154,7 +155,7 @@ renderGames();
 const cfg = window.TABLEE_CONFIG;
 const sb = cfg && cfg.supabaseUrl && cfg.supabaseKey && window.supabase ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey) : null;
 const st = { session:null, me:null, profileChecked:false, tab:'in', authMsg:null, recovery:false,
-             links:[], names:{}, invites:[], online:new Set(), friendMsg:null, busy:false };
+             links:[], names:{}, invites:[], online:new Set(), playing:{}, friendMsg:null, busy:false };
 let live = [];
 
 function setAuthMsg(text, kind){ st.authMsg = text ? {text, kind:kind||'err'} : null; }
@@ -233,9 +234,15 @@ function renderFriendsInner(){
     <form id="f-add" class="row"><input id="addname" aria-label="Pseudo de l'ami à ajouter" placeholder="Pseudo d'un ami" maxlength="20" required><button class="btn" type="submit"${st.busy?' disabled':''}>Ajouter</button></form>${fm}
     ${incoming.length ? `<h3 class="sub">Demandes reçues</h3><ul class="list">${incoming.map(l=>`<li><span class="name">${nm(l.requester)}</span><button class="btn small primary" data-accept="${l.requester}">Accepter</button><button class="btn small" data-remove="${l.requester}" aria-label="Refuser ${nm(l.requester)}">Refuser</button></li>`).join('')}</ul>` : ''}
     <h3 class="sub">Mes amis${acc.length?` · ${acc.filter(x=>st.online.has(x.id)).length} en ligne`:''}</h3>
-    ${acc.length ? `<ul class="list">${acc.map(x=>`<li><span class="dot${st.online.has(x.id)?' on':''}" title="${st.online.has(x.id)?'En ligne':'Hors ligne'}"></span><span class="name" title="${nm(x.id)}">${nm(x.id)}</span><details class="menu"><summary aria-label="Actions pour ${nm(x.id)}" title="Inviter, retirer…">⋯</summary><div class="pop">${inviteGames.map(g=>`<button data-invite="${x.id}" data-game="${esc(g.id)}">Inviter à ${esc(g.name)}</button>`).join('')}<hr><button class="danger" data-remove="${x.id}" data-confirmable="1">Retirer de mes amis</button></div></details></li>`).join('')}</ul>`
+    ${acc.length ? `<ul class="list">${acc.map(x=>`<li><span class="dot${st.online.has(x.id)?' on':''}" title="${st.online.has(x.id)?'En ligne':'Hors ligne'}"></span><span class="name" title="${nm(x.id)}">${nm(x.id)}${playingTxt(x.id)}</span><details class="menu"><summary aria-label="Actions pour ${nm(x.id)}" title="Inviter, retirer…">⋯</summary><div class="pop">${inviteGames.map(g=>`<button data-invite="${x.id}" data-game="${esc(g.id)}">Inviter à ${esc(g.name)}</button>`).join('')}<hr><button class="danger" data-remove="${x.id}" data-confirmable="1">Retirer de mes amis</button></div></details></li>`).join('')}</ul>`
       : '<p class="empty">Pas encore d\'amis. Ajoutez-en avec leur pseudo.</p>'}
     ${outgoing.length ? `<h3 class="sub">En attente de réponse</h3><ul class="list">${outgoing.map(l=>`<li><span class="name">${nm(l.addressee)}</span><button class="btn small" data-remove="${l.addressee}">Annuler</button></li>`).join('')}</ul>` : ''}`;
+}
+
+function playingTxt(id){
+  const gid = st.online.has(id) && st.playing[id]; if(!gid) return '';
+  const g = GAMES.find(x=>x.id===gid);
+  return `<small class="playing">joue à ${esc(g ? g.name : gid)}</small>`;
 }
 
 function renderInvites(){
@@ -284,7 +291,12 @@ async function startLive(){
     .on('postgres_changes', {event:'*', schema:'public', table:'invites'}, scheduleReload)
     .subscribe();
   const pres = sb.channel('tablee-online', {config:{presence:{key:uid}}});
-  pres.on('presence', {event:'sync'}, ()=>{ st.online = new Set(Object.keys(pres.presenceState())); renderFriends(); })
+  pres.on('presence', {event:'sync'}, ()=>{
+    const state = pres.presenceState();
+    st.online = new Set(Object.keys(state));
+    // Les jeux annoncent aussi à quoi on joue (champ g, voir shared/tablee.js).
+    st.playing = {}; Object.entries(state).forEach(([id, metas])=>{ const g = (metas||[]).map(m=>m && m.g).find(Boolean); if(g) st.playing[id] = g; });
+    renderFriends(); })
       .subscribe(s=>{ if(s==='SUBSCRIBED') pres.track({u:st.me.username}).catch(()=>{}); });
   live = [db, pres];
 }
