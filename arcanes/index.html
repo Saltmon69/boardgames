@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcanes · Tablée</title>
+<meta name="description" content="Arcanes : un duel de mages à deux, sur les règles de la Crapette. Videz votre grimoire, montez les autels, maudissez votre rival et criez « Contresort ! » à ses fautes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔮</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Crimson+Pro:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Arcanes : la salle haute d'une tour de mage, table d'obsidienne, cartes de lumière (crème) et d'ombre (indigo).
+   COULEURS nuit #0b0918, violet #b46bff, or #e8c56a, lumière #fff3dc, ombre #1d1840
+   ÉLÉMENTS Lune #9fb4ff, Flamme #d2461f, Soleil #b97c00, Givre #5fdcff
+   TYPE Cinzel (titres, rangs) + Crimson Pro (texte) */
+:root{color-scheme:dark;--bg:#0b0918;--panel:#17122c;--panel2:#211a3d;--line:#3a2f66;--ink:#efe8ff;--mute:#b3a6d6;--gold:#e8c56a;--arc:#b46bff;
+  --ok:#8fe3b0;--bad:#ff7a8a;--cw:clamp(30px,5.4vw,66px);--gap:clamp(4px,.8vw,9px)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:
+  radial-gradient(900px 520px at 50% 55%,#2a1a5a55 0,transparent 70%),
+  radial-gradient(600px 380px at 0 -80px,#b46bff22 0,transparent 70%),
+  radial-gradient(600px 380px at 100% 0,#5fdcff18 0,transparent 70%),var(--bg);
+  color:var(--ink);font:18px/1.4 'Crimson Pro',Georgia,serif;min-height:100vh;overflow-x:hidden}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:800;margin:0;line-height:1.1;letter-spacing:.03em}
+a{color:var(--gold)}
+.wrap{max-width:1280px;margin:0 auto;padding:0 12px 40px;position:relative;z-index:1}
+header.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0}
+header.top h1{display:flex;align-items:center;gap:10px;font-size:28px;color:var(--gold);text-shadow:0 0 18px #b46bff66}
+header .sp{flex:1}
+.back{color:var(--mute);text-decoration:none;font-size:15px}
+.btn{font:700 16px 'Crimson Pro',Georgia,serif;color:var(--ink);background:linear-gradient(180deg,#2c2350,#1a1433);border:1px solid #574a8f;border-radius:10px;padding:8px 14px;cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s}
+.btn:hover:not(:disabled){border-color:var(--gold);transform:translateY(-1px)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:linear-gradient(180deg,#f2d27a,#c9962c);color:#1d1408;border-color:#f6dc8c;box-shadow:0 4px 14px #e8c56a44}
+.btn.arc{background:linear-gradient(180deg,#c68bff,#7b2fd6);border-color:#e2c4ff;color:#fff;box-shadow:0 0 18px #b46bff88}
+.btn.small{padding:5px 10px;font-size:14px}
+.btn.full{width:100%;margin-top:8px}
+.hidden{display:none!important}
+.small{font-size:15px;color:var(--mute)}
+.msg{padding:8px 12px;border-radius:10px;background:#0006;margin:8px 0}
+.msg.err{color:var(--bad);border:1px solid #ff7a8a55}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input,select{width:100%;font:600 17px 'Crimson Pro',serif;color:var(--ink);background:#0a0816;border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.row>*{flex:1}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 10px 30px #0008}
+.panel h2{font-size:22px;color:var(--gold);margin-bottom:6px}
+.badge{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:99px;background:#0007;border:1px solid #ffffff22;color:var(--mute)}
+.badge.off{color:var(--bad)}
+
+/* ----- Menu ----- */
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:center;margin:10px 0 18px}
+.hero .fan{position:relative;height:200px;--cw:84px}
+.hero .fan .card{position:absolute;left:50%;top:16px;transform-origin:50% 130%}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.hero,.modes{grid-template-columns:1fr}.hero .fan{height:170px;--cw:70px}}
+.lobby{max-width:640px;margin:10px auto}
+.code{font-family:Cinzel,serif;font-size:48px;letter-spacing:.16em;color:var(--gold);text-shadow:0 0 18px #b46bff99}
+ul.seats{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.seats li{display:flex;align-items:center;gap:10px;background:#0a0816;border-radius:10px;padding:8px 12px}
+ul.seats li span:first-child{flex:1;font-weight:800}
+
+/* ----- Cartes ----- */
+.card{position:relative;flex:0 0 auto;width:var(--cw);height:calc(var(--cw)*1.4);border-radius:calc(var(--cw)*.12);user-select:none;-webkit-user-select:none;
+  box-shadow:0 2px 5px #000a;color:var(--c);overflow:hidden}
+.card.light{background:radial-gradient(circle at 70% 75%,#ffffff 0,#fff3dc 40%,#ecd4a6 100%);border:1px solid #c9a35a}
+.card.dark{background:radial-gradient(circle at 70% 75%,#352c6e 0,#1d1840 50%,#120e2a 100%);border:1px solid #6d62b8}
+.card .rk{position:absolute;left:7%;top:3%;font:800 calc(var(--cw)*.31)/1 Cinzel,Georgia,serif;letter-spacing:-.04em}
+.card .rk2{left:auto;right:7%}
+.card .sm{position:absolute;left:9%;top:27%;width:24%}
+.card .sm2{left:auto;right:9%}
+.card .big{position:absolute;left:50%;top:62%;width:56%;transform:translate(-50%,-50%);opacity:.95;filter:drop-shadow(0 0 3px currentColor)}
+.card .fig{position:absolute;left:50%;top:30%;width:26%;transform:translateX(-50%);opacity:.9}
+.card .dk{position:absolute;right:6%;bottom:4%;width:calc(var(--cw)*.09);height:calc(var(--cw)*.09);border-radius:50%}
+.card .dk.d0{background:#b46bff}.card .dk.d1{background:#3fd3b0}
+.card.back{background:repeating-linear-gradient(45deg,#ffffff10 0 4px,#0000 4px 9px),radial-gradient(circle,#4b2b8f,#1d1040);border:2px solid #8e6bdc}
+.card.back.d1{background:repeating-linear-gradient(-45deg,#ffffff10 0 4px,#0000 4px 9px),radial-gradient(circle,#1d6b66,#0b2a2c);border-color:#4fd1b9}
+.card.back::after{content:'';position:absolute;inset:18%;border:1px solid #ffffff44;border-radius:50%;box-shadow:inset 0 0 10px #ffffff22}
+.slot{flex:0 0 auto;width:var(--cw);height:calc(var(--cw)*1.4);border-radius:calc(var(--cw)*.12);border:1.5px dashed #5a4c94;background:#ffffff06;display:flex;align-items:center;justify-content:center;color:#5a4c94;font:700 calc(var(--cw)*.32) Cinzel,serif}
+[data-src]{cursor:grab;touch-action:none}
+[data-src]:hover{filter:brightness(1.08)}
+[data-src]:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.card.sel{transform:translateY(-8px) rotate(-2deg);box-shadow:0 0 0 3px var(--gold),0 0 22px #e8c56aaa,0 10px 20px #000c;z-index:5}
+.card.new{animation:reveal .45s ease-out}
+@keyframes reveal{from{transform:rotateY(90deg) scale(.9);filter:brightness(2)}}
+.ok{outline:3px solid #8fe3b0;outline-offset:3px;border-radius:10px;animation:okp 1.1s ease-in-out infinite;cursor:pointer}
+@keyframes okp{50%{outline-color:#e2c4ff}}
+.ghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;filter:drop-shadow(0 14px 22px #000c)}
+
+/* ----- Table ----- */
+.board{position:relative;display:flex;flex-direction:column;gap:clamp(8px,1.4vw,16px);padding:clamp(8px,1.4vw,16px);border-radius:22px;
+  background:radial-gradient(ellipse at 50% 50%,#251a4c 0,#140f2b 60%,#0c0a1c 100%);border:1px solid #3a2f66;box-shadow:inset 0 0 60px #000a,0 20px 50px #000a}
+.board::before{content:'';position:absolute;left:50%;top:50%;width:min(60vw,520px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
+  border:1px solid #b46bff22;box-shadow:0 0 80px #b46bff18,inset 0 0 60px #b46bff12;pointer-events:none;animation:spin 80s linear infinite}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.side{display:flex;align-items:center;gap:clamp(8px,1.6vw,20px);flex-wrap:wrap;padding:8px 12px;border-radius:16px;background:#0006;border:1px solid #ffffff10;transition:box-shadow .3s,border-color .3s}
+.side.active{border-color:#b46bff99;box-shadow:0 0 0 1px #b46bff55,0 0 26px #b46bff44}
+.side .who{flex:1 1 140px;display:flex;flex-direction:column;gap:2px}
+.side .who b{font-family:Cinzel,serif;font-size:18px}
+.side .who .small{font-size:14px}
+.piles{display:flex;gap:clamp(6px,1.2vw,14px);align-items:flex-end}
+.pz{display:flex;flex-direction:column;align-items:center;gap:3px}
+.pz .lbl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+.stack{position:relative;border-radius:calc(var(--cw)*.12)}
+.stack.thick .card,.stack.thick .slot{box-shadow:1px 1px 0 #6d62b8,2px 2px 0 #2a2350,3px 3px 0 #6d62b8,4px 4px 0 #1a1433,0 6px 10px #000a}
+.stack .cnt{position:absolute;right:-6px;top:-8px;z-index:3;min-width:22px;padding:0 5px;height:22px;border-radius:11px;background:#0b0918;border:1px solid #b46bff;font:700 13px/20px Cinzel,serif;text-align:center;color:var(--ink)}
+.stock{cursor:pointer}
+.stock.can .card{box-shadow:0 0 0 2px var(--gold),0 0 18px #e8c56a88}
+.mid{display:grid;grid-template-columns:1fr auto 1fr;gap:clamp(6px,1.2vw,14px);align-items:stretch}
+.wing{display:flex;flex-direction:column;gap:var(--gap);container-type:inline-size}
+.lane{display:flex;align-items:center;height:calc(var(--cw)*1.4);border-radius:10px;--n1:1}
+.lane.l{justify-content:flex-end}
+.lane.r{flex-direction:row-reverse;justify-content:flex-end}
+.lane .card+.card,.lane .slot+.card{margin-left:calc(min(var(--cw)*.42,(100cqw - var(--cw)) / var(--n1)) - var(--cw))}
+.lane.r .card+.card{margin-left:0;margin-right:calc(min(var(--cw)*.42,(100cqw - var(--cw)) / var(--n1)) - var(--cw))}
+.lane:empty::before{content:'';width:var(--cw);height:calc(var(--cw)*1.4);border-radius:calc(var(--cw)*.12);border:1.5px dashed #4a3f80}
+.altars{display:grid;grid-template-columns:repeat(2,var(--cw));gap:var(--gap);padding:0 clamp(4px,1vw,12px);border-left:1px solid #b46bff33;border-right:1px solid #b46bff33}
+.altar{position:relative;width:var(--cw);height:calc(var(--cw)*1.4);border-radius:calc(var(--cw)*.12)}
+.altar .slot{border-style:solid;border-color:#b46bff44;background:radial-gradient(circle,#b46bff22,#0000 70%);color:#b46bff66}
+.altar .cnt{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);font:700 11px Cinzel,serif;color:var(--mute);background:#0b0918;border-radius:6px;padding:0 4px;z-index:3}
+.altar.full .card{box-shadow:0 0 0 2px var(--gold),0 0 18px #e8c56a99}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.bar .st{flex:1 1 260px;font-size:17px}
+.bar .st b{color:var(--gold)}
+#callbtn{font:800 20px Cinzel,serif;letter-spacing:.04em;padding:10px 18px}
+#callbtn:not(:disabled){animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 30px #b46bffcc}}
+.flash{color:var(--bad);font-weight:700}
+ul.log{list-style:none;margin:10px 0 0;padding:0;font-size:14px;color:var(--mute);display:flex;flex-direction:column-reverse;gap:2px}
+ul.log li:last-child{color:var(--ink)}
+@media (max-width:560px){.side{padding:6px 8px}.pz .lbl{font-size:10px}.side .who b{font-size:15px}}
+
+/* ----- Fenêtres ----- */
+.ov{position:fixed;inset:0;background:#07051099;backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:30;animation:fade .3s ease-out}
+.ov .box{background:linear-gradient(180deg,#241c46,#130f28);border:1px solid #5d4fa0;border-radius:18px;padding:20px 22px;max-width:700px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 60px #000c,0 0 40px #b46bff33;animation:pop .45s cubic-bezier(.2,.9,.3,1.25)}
+.ov h2{font-size:30px;margin-bottom:10px;color:var(--gold)}
+table.res{width:100%;border-collapse:collapse;margin:10px 0}
+table.res th,table.res td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:16px}
+table.res th{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+table.res .num{text-align:right}
+table.res tr.win td{color:var(--gold)}
+.rules h3{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#d9b8ff;margin:14px 0 4px}
+.rules p,.rules li{font-size:17px}
+.rules ul,.rules ol{padding-left:22px;margin:4px 0}
+.rules .cards{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;--cw:58px}
+@keyframes pop{from{transform:scale(.92);opacity:0}}
+@keyframes fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}.board::before{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="../">← Tablée</a>
+    <h1><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="#b46bff" stroke-width="1.4"/><path d="M12 2.5l2.6 6.4 6.9.5-5.3 4.4 1.7 6.7L12 16.8l-5.9 3.7 1.7-6.7-5.3-4.4 6.9-.5z" fill="#e8c56a" stroke="#6a4310" stroke-width=".8"/></svg>Arcanes</h1>
+    <span class="sp"></span>
+    <span data-tablee-bar></span>
+    <button class="btn small" id="mus" data-act="music"></button>
+    <button class="btn small" id="snd" data-act="sound"></button>
+    <button class="btn small" data-act="rules">Règles</button>
+    <button class="btn small hidden" id="quit" data-act="quit">Quitter</button>
+  </header>
+  <main id="app"></main>
+</div>
+<div id="ov"></div>
+
+<!-- Scripts en fin de page : l'en-tête s'affiche sans attendre leur téléchargement. -->
+<script src="../shared/util.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/vendor/supabase.js"></script>
+<script src="../shared/presence.js"></script>
+<script src="../shared/tablee.js"></script>
+<script src="../shared/room.js"></script>
+<script src="../shared/net.js"></script>
+<script src="engine.js"></script>
+<script src="../shared/audio.js"></script>
+<script src="sound.js"></script>
+<script src="fx.js"></script>
+<script>
+(function(){
+'use strict';
+const E = window.ArcanesEngine;
+const SFX = window.ArcanesSound;
+const FX = window.ArcanesFX;
+const $ = id => document.getElementById(id);
+const q = s => document.querySelector(s);
+const { esc, ls, ss, rid, newCode } = window.TableeUtil;   // shared/util.js
+const MAXP = E.NP;
+const NICK = 'arcanes.nick';
+const nick = () => (ls(NICK) || '').trim().slice(0, 20);
+const LEVELS = [
+  { name:'Apprenti', level:0, bot:'Zéphyrin' },
+  { name:'Mage', level:1, bot:'Dame Elvire' },
+  { name:'Archimage', level:2, bot:'Maître Balthazar' }
+];
+const N = E.NAMES;
+
+/* ===== Les éléments : couleur et symbole =====
+   Lumière (Flamme, Soleil) sur cartes crème, ombre (Lune, Givre) sur cartes indigo :
+   on alterne lumière et ombre dans le cercle. */
+const SUIT = [
+  { side:'dark', col:'#9fb4ff', g:'<path d="M13.5 1.5a8.5 8.5 0 1 0 5 14.5A7.2 7.2 0 0 1 13.5 1.5z" fill="currentColor"/>' },
+  { side:'light', col:'#d2461f', g:'<path d="M10 .8c1.2 4 6.3 6 6.3 11.4a6.3 6.3 0 0 1-12.6 0c0-3.2 2.1-4.5 3.1-6.6.1 2.1 1 3.3 2.1 3.4 0-3.2-1.1-5.3 1.1-8.2z" fill="currentColor"/>' },
+  { side:'light', col:'#b97c00', g:'<circle cx="10" cy="10" r="4.4" fill="currentColor"/><g stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M10 .9v3M10 16.1v3M.9 10h3M16.1 10h3M3.6 3.6l2.1 2.1M14.3 14.3l2.1 2.1M3.6 16.4l2.1-2.1M14.3 5.7l2.1-2.1"/></g>' },
+  { side:'dark', col:'#5fdcff', g:'<g stroke="currentColor" stroke-width="1.9" stroke-linecap="round" fill="none"><path d="M10 1v18M2.2 5.5l15.6 9M2.2 14.5l15.6-9"/><path d="M7.6 2.6 10 5l2.4-2.4M7.6 17.4 10 15l2.4 2.4M2 9l2.4 1L2 11M18 9l-2.4 1L18 11"/></g>' }
+];
+// Figures : 11 Apprenti (chapeau), 12 Enchanteresse (étoile), 13 Archimage (bâton).
+const FIG = {
+  11:'<path d="M10 1 4.5 15h11z" fill="currentColor"/><rect x="1.5" y="15" width="17" height="2.6" rx="1.3" fill="currentColor"/>',
+  12:'<path d="M10 1l2.4 6.2 6.6.4-5 4.3 1.6 6.6L10 15l-5.6 3.5L6 11.9 1 7.6l6.6-.4z" fill="currentColor"/>',
+  13:'<rect x="9" y="7" width="2" height="12.5" rx="1" fill="currentColor"/><circle cx="10" cy="4.6" r="3.8" fill="currentColor"/><path d="M5 7.5 3 5.5M15 7.5l2-2" stroke="currentColor" stroke-width="1.4"/>'
+};
+const suitOf = id => SUIT[E.card(id).s];
+
+function cardHTML(id, o){
+  o = o || {};
+  const c = E.card(id);
+  if(!c) return '';
+  const S = SUIT[c.s];
+  const attrs = ` data-r="card:${id}"` + (o.src ? ` data-src="${o.src}" tabindex="0" role="button"` : '') + (o.attr || '');
+  const g = `<svg class="sm" viewBox="0 0 20 20" aria-hidden="true">${S.g}</svg>`;
+  return `<div class="card ${S.side} ${o.cls || ''}" style="--c:${S.col};${o.style || ''}"${attrs} aria-label="${esc(E.cardName(id))}">`
+    + `<span class="rk">${c.r}</span><span class="rk rk2">${c.r}</span>${g}${g.replace('class="sm"', 'class="sm sm2"')}`
+    + (FIG[c.r] ? `<svg class="fig" viewBox="0 0 20 20" aria-hidden="true">${FIG[c.r]}</svg>` : '')
+    + `<svg class="big" viewBox="0 0 20 20" aria-hidden="true">${S.g}</svg><i class="dk d${c.d}"></i></div>`;
+}
+const backHTML = d => `<div class="card back d${d}" aria-hidden="true"></div>`;
+
+/* ===== État de la page ===== */
+let MODE = 'menu';           // menu | solo | lobby | multi
+let G = null;                // état complet (solo et hôte)
+let V = null;                // vue reçue de l'hôte (invité)
+let NET = null;              // salon en ligne
+let botT = null, callT = null;
+const UI = { flash:'', ov:null, hold:0, menuMsg:'', sel:null, seen:0, rolled:null, counted:null,
+  level:+(ls('arcanes.level') ?? 1), strict:ls('arcanes.strict')==='1' };
+if(!LEVELS[UI.level]) UI.level = 1;
+
+const isLocal = () => MODE==='solo' || (NET && NET.host);
+function view(){
+  if(isLocal()) return G ? Object.assign(E.view(G, NK.seat()), { gid:G.gid }) : null;
+  return V;
+}
+const myTurn = v => !!v && v.phase==='play' && v.turn===v.me && !(NET && NET.pending);
+// Cibles possibles d'une source, calculées sur la vue avec les règles du moteur.
+const targetsOf = (v, from) => E.moves(E.viewState(v), v.me).filter(m => m.from===from).map(m => m.to);
+
+/* ===== Actions de jeu ===== */
+function act(a){
+  UI.flash = '';
+  UI.sel = null;
+  if(isLocal()){
+    if(!G) return;
+    const err = E.apply(G, NK.seat(), a);
+    if(err){ UI.flash = err; if(SFX) SFX.play('err'); render(); return; }
+    changed();
+  } else if(NET && V){
+    NET.pending = { a, ver:V.ver, at:Date.now() };
+    sendAct(); render();
+  }
+}
+function changed(){
+  save();
+  if(NET && NET.host) broadcastViews();
+  render();
+  scheduleBot();
+}
+function scheduleBot(){
+  clearTimeout(botT);
+  if(!isLocal() || !G || G.phase!=='play'){ clearTimeout(callT); return; }
+  const lv = G.level ?? 1;
+  // Un bot peut crier « Contresort ! » sur la faute d'un humain (tiré une fois par faute).
+  const f = G.fault;
+  if(f && !G.players[f.by].bot && G.players[1 - f.by].bot && UI.rolled!==f.n){
+    UI.rolled = f.n;
+    const o = 1 - f.by;
+    if(E.botCall(G, o, { level:lv })){
+      clearTimeout(callT);
+      callT = setTimeout(() => {
+        if(!G || G.phase!=='play' || !G.fault || G.fault.n!==f.n) return;
+        if(!E.apply(G, o, { t:'crapette' })) changed();
+      }, [1600, 1100, 750][lv] + Math.random() * 300);
+    }
+  }
+  const j = E.actor(G);
+  if(j < 0 || !G.players[j].bot) return;
+  const l = G.last || {};
+  let delay = l.t==='turn' || l.t==='start' ? 1100 : l.t==='call' || l.t==='false' ? 1700 : l.t==='recycle' ? 900 : l.t==='draw' ? 760 : 640;
+  // Le bot vient de faire une faute devant un humain : on lui laisse le temps de crier.
+  if(f && f.by===j && !G.players[1 - j].bot) delay = 2300;
+  botT = setTimeout(() => {
+    if(!G || G.phase!=='play') return;
+    const k = E.actor(G);
+    if(k < 0 || !G.players[k].bot) return;
+    const a = E.botAction(G, k, { level:G.level ?? 1 });
+    let err = a ? E.apply(G, k, a) : 'aucune action';
+    if(err){ // filet de sécurité : ne jamais bloquer la partie
+      console.warn('bot', err, a);
+      const p = G.players[k], fm = E.foundMoves(G, k)[0];
+      if(fm) err = E.apply(G, k, { t:'move', from:fm.from, to:fm.to });
+      else if(G.held!=null) err = E.apply(G, k, { t:'discard' });
+      else if(p.stock.length || p.waste.length) err = E.apply(G, k, { t:'draw' });
+      else err = E.apply(G, k, { t:'pass' });
+      if(err) console.warn('bot (secours)', err);
+    }
+    changed();
+  }, delay);
+}
+
+function save(){
+  if(MODE==='solo' && G) ls('arcanes.solo', JSON.stringify(G));
+  if(NET) ss('arcanes.multi', JSON.stringify(NK.record()));
+}
+
+/* ===== Solo ===== */
+function startSolo(){
+  ls('arcanes.level', String(UI.level)); ls('arcanes.strict', UI.strict ? '1' : '0');
+  const L = LEVELS[UI.level];
+  G = E.newGame([{ name:nick() || 'Mage' }, { name:L.bot, bot:true }], { strict:UI.strict });
+  G.gid = rid(); G.level = L.level;
+  MODE = 'solo'; resetUI();
+  changed();
+}
+function resetUI(){ UI.ov = null; UI.hold = 0; UI.sel = null; UI.seen = 0; UI.flash = ''; UI.rolled = null; clearTimeout(callT); }
+
+/* ===== En ligne : salon, présence et reprise de partie dans shared/net.js =====
+   L'hôte garde l'état complet et fait jouer le bot ; chaque joueur reçoit sa vue
+   (tout est visible sauf l'ordre des pioches et le dessous des grimoires). */
+const CFG = window.TABLEE_CONFIG;
+const ONLINE = !!(CFG && CFG.supabaseUrl && CFG.supabaseKey && window.supabase && window.TableeNet);
+const NK = window.TableeNet.create({
+  game:'arcanes', maxPlayers:MAXP, engine:E,
+  get bots(){ return [LEVELS[NET && LEVELS[NET.level] ? NET.level : 1].bot]; },
+  get:() => ({ G, V, NET, MODE }),
+  set:o => { if('G' in o) G = o.G; if('V' in o) V = o.V; if('NET' in o) NET = o.NET; if('MODE' in o) MODE = o.MODE; },
+  extras:{ level:rec => LEVELS[rec.level] ? rec.level : 1, strict:rec => !!rec.strict },
+  newGame:seats => { const g = E.newGame(seats, { strict:NET.strict }); g.level = LEVELS[NET.level].level; return g; },
+  // « Contresort ! » se crie pendant le tour de l'autre : il ne dépend pas de la version de l'état.
+  skipVersion:a => !!a && a.t==='crapette',
+  resetUI:() => resetUI(),
+  onLeave:() => { clearTimeout(botT); clearTimeout(callT); ss('arcanes.multi', null); resetUI(); },
+  onView:err => { if(err){ UI.flash = err; if(SFX) SFX.play('err'); } render(); },
+  render:() => render(), changed:() => changed(), scheduleBot:() => scheduleBot(), save:() => save()
+});
+const { open:openRoom, leave:leaveRoom, sendAct, pushPresence, hostPeer, lobbySeats, startOnline, broadcastViews, botify } = NK;
+
+/* ===== Affichage ===== */
+let PV = null;
+function snap(){ const m = {}; document.querySelectorAll('[data-r]').forEach(n => { m[n.dataset.r] = n.getBoundingClientRect(); }); return m; }
+function render(){
+  $('quit').classList.toggle('hidden', MODE==='menu');
+  $('quit').textContent = MODE==='solo' ? 'Menu' : 'Quitter';
+  const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  if(SFX){
+    $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted));
+    $('mus').textContent = SFX.music ? '🎵 Musique' : '🎵 Musique : non'; $('mus').setAttribute('aria-pressed', String(SFX.music));
+  } else { $('snd').classList.add('hidden'); $('mus').classList.add('hidden'); }
+  if(v && v.phase!=='over' && UI.ov==='closed') UI.ov = null;
+  const prev = PV && v && PV.gid===v.gid ? PV : null;
+  const old = prev && prev.ver!==v.ver ? snap() : null;
+  if(v && prev && prev.phase!=='over' && v.phase==='over') UI.hold = Date.now() + 1800;
+  if(v && (!prev || prev.gid!==v.gid)) UI.seen = v.ev && v.ev.length ? v.ev[v.ev.length - 1].n : 0;
+  if(v && (!myTurn(v) || (UI.sel && !targetsOf(v, UI.sel).length && !E.srcCard(E.viewState(v), v.me, UI.sel)))) UI.sel = null;
+  if(MODE==='menu') renderMenu();
+  else if(MODE==='lobby') renderLobby();
+  else if(v) renderGame(v, prev);
+  else $('app').innerHTML = '<p class="small">Chargement de la partie…</p>';
+  renderOverlay(v);
+  if(v){
+    try{ if(old) vfx(v, old); }catch(e){ console.warn(e); }
+    if(v.ev && v.ev.length) UI.seen = Math.max(UI.seen, v.ev[v.ev.length - 1].n);
+    PV = JSON.parse(JSON.stringify(v));
+  } else PV = null;
+  if(UI.hold > Date.now()){ clearTimeout(UI.holdT); UI.holdT = setTimeout(render, UI.hold - Date.now() + 20); }
+}
+
+function renderMenu(){
+  let saved = null;
+  try{ saved = JSON.parse(ls('arcanes.solo') || 'null'); }catch(e){}
+  const resume = saved && saved.phase==='play' && saved.players && saved.tab;
+  const wins = +(ls('arcanes.wins') || 0);
+  const fan = [E.CARDS[13*1 + 12].id, E.CARDS[11].id, E.CARDS[52 + 39 + 0].id, E.CARDS[26 + 11].id, E.CARDS[52 + 13 + 6].id];
+  const lvlSel = (id, cur) => `<select id="${id}">${LEVELS.map((l, i) => `<option value="${i}"${i===cur?' selected':''}>${l.name} (${esc(l.bot)})</option>`).join('')}</select>`;
+  const strictSel = (id, cur) => `<select id="${id}"><option value="0"${cur?'':' selected'}>Classique : on crie « Contresort ! »</option><option value="1"${cur?' selected':''}>Indulgente : coups fautifs refusés</option></select>`;
+  $('app').innerHTML = `
+  <section class="hero">
+    <div>
+      <h2 style="font-size:clamp(30px,4.4vw,46px);margin-bottom:10px;color:var(--gold)">Le duel des grimoires</h2>
+      <p>Deux mages, deux grimoires, une seule table. Videz votre <b>grimoire</b> et votre pioche avant votre rival : montez les <b>autels</b> de 1 à 13, élément par élément, alternez lumière et ombre dans le <b>cercle</b>, et <b>maudissez</b> votre adversaire en chargeant sa pile de vos cartes. Mais gare aux priorités : à la moindre faute, il criera <b>« Contresort ! »</b> et vous volera la main.</p>
+      <p class="small">Les règles de la Crapette traditionnelle, à deux.</p>
+      <button class="btn small" data-act="rules">Lire les règles</button>
+      ${wins ? `<p class="small" style="margin-top:10px">Duels gagnés en solo : <b style="color:var(--gold)">${wins}</b>.</p>` : ''}
+    </div>
+    <div class="fan" aria-hidden="true">${fan.map((id, i) => cardHTML(id, { style:`transform:translateX(-50%) rotate(${(i-2)*13}deg)` })).join('')}</div>
+  </section>
+  <div class="modes">
+    <div class="panel">
+      <h2>Solo</h2>
+      <p class="small">Un duel contre un mage bot.</p>
+      <label for="nick">Votre nom</label>
+      <input id="nick" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <div class="row">
+        <div><label for="level">Adversaire</label>${lvlSel('level', UI.level)}</div>
+        <div><label for="strict">Fautes</label>${strictSel('strict', UI.strict)}</div>
+      </div>
+      <button class="btn primary full" data-act="solo">Nouveau duel</button>
+      ${resume ? `<button class="btn full" data-act="resume">Reprendre le duel en cours</button>` : ''}
+    </div>
+    <div class="panel">
+      <h2>Entre amis</h2>
+      ${ONLINE ? `<p class="small">Un duel à deux en ligne. Les comptes Tablée permettent d'inviter un ami depuis l'accueil, mais un code suffit.</p>
+      <label for="nick2">Votre nom</label>
+      <input id="nick2" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <button class="btn primary full" data-act="create">Créer un duel</button>
+      <form id="joinform"><label for="joinin">Ou rejoindre avec un code</label>
+      <div class="row"><input id="joinin" maxlength="4" placeholder="ABCD" style="text-transform:uppercase" autocomplete="off"><button class="btn" type="submit" style="flex:0 0 auto">Rejoindre</button></div></form>
+      ${UI.menuMsg ? `<p class="msg err">${esc(UI.menuMsg)}</p>` : ''}`
+      : '<p class="small">Le jeu en ligne n\'est pas configuré (voir shared/config.js). Le solo reste disponible.</p>'}
+    </div>
+  </div>`;
+}
+
+function renderLobby(){
+  const host = NET.host;
+  const link = location.origin + location.pathname + '?join=' + NET.code;
+  let body;
+  if(NET.full) body = '<p>Ce duel a déjà commencé sans vous, ou il est complet.</p>';
+  else if(host){
+    const seats = lobbySeats(), humans = seats.filter(s => !s.bot).length;
+    body = `<p class="small">Donnez ce code à votre adversaire, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p>
+      <h3 class="small" style="margin-top:14px;font-family:inherit">Les duellistes (${seats.length}/${MAXP})</h3>
+      <ul class="seats">${seats.map(s => `<li><span>${esc(s.name)}${s.pid===NET.pid?' (vous)':''}</span><span class="badge">${s.bot?'bot':'joueur'}</span></li>`).join('')}</ul>
+      ${humans < MAXP ? `<button class="btn small" data-act="${NET.bots ? 'bots-' : 'bots+'}">${NET.bots ? 'Retirer le bot' : 'Jouer contre un bot en attendant'}</button>` : ''}
+      <div class="row">
+        <div><label for="llevel">Niveau du bot</label><select id="llevel">${LEVELS.map((l, i) => `<option value="${i}"${i===NET.level?' selected':''}>${l.name} (${esc(l.bot)})</option>`).join('')}</select></div>
+        <div><label for="lstrict">Fautes</label><select id="lstrict"><option value="0"${NET.strict?'':' selected'}>Classique : « Contresort ! »</option><option value="1"${NET.strict?' selected':''}>Indulgente</option></select></div>
+      </div>
+      <button class="btn primary full" data-act="start" ${seats.length<2||NET.status!=='ok'?'disabled':''}>Ouvrir le duel</button>
+      ${seats.length<2 ? '<p class="small">Il faut 2 duellistes : attendez votre adversaire ou ajoutez un bot.</p>' : ''}`;
+  } else {
+    const h = hostPeer();
+    body = h ? `<p>Duel de <b>${esc(h.nick)}</b>.</p><ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'Le duel commence…' : 'En attente du signal de l\'hôte.'}</p>`
+      : '<p class="small">En attente de l\'hôte du duel…</p>';
+  }
+  $('app').innerHTML = `<div class="panel lobby">
+    <p class="small" style="margin:0">Code du duel</p>
+    <div class="code">${esc(NET.code)}</div>
+    ${NET.status==='erreur' ? '<p class="msg err">Connexion au salon impossible pour l\'instant. Réessayez dans un moment.</p>' : NET.status!=='ok' ? '<p class="small">Connexion…</p>' : ''}
+    ${body}
+  </div>`;
+}
+
+/* ----- La table ----- */
+const left = p => p.crapN + p.stockN + p.wasteN;
+function sideHTML(v, k, prev){
+  const p = v.players[k], me = k===v.me, turn = v.phase==='play' && v.turn===k, mine = me && myTurn(v);
+  const sel = s => UI.sel===s ? ' sel' : '';
+  // Grimoire
+  let crap = p.crapN ? cardHTML(p.crapTop, { src:mine ? 'c' : null, cls:sel('c') + (prev && prev.players[k].crapTop!==p.crapTop ? ' new' : '') }) : `<div class="slot">✦</div>`;
+  const crapDrop = !me ? ' data-drop="oc"' : '';
+  crap = `<div class="stack${p.crapN > 1 ? ' thick' : ''}" data-r="crap:${k}"${crapDrop}>${crap}${p.crapN ? `<span class="cnt">${p.crapN}</span>` : ''}</div>`;
+  // Pioche
+  const canDraw = mine && v.held==null && (p.stockN || p.wasteN);
+  const stock = `<div class="stack stock${p.stockN > 1 ? ' thick' : ''}${canDraw ? ' can' : ''}" data-r="stock:${k}"${canDraw ? ' data-act="draw" role="button" tabindex="0" aria-label="Retourner une carte"' : ''}>${p.stockN ? backHTML(k) : `<div class="slot">${canDraw ? '↻' : ''}</div>`}${p.stockN ? `<span class="cnt">${p.stockN}</span>` : ''}</div>`;
+  // Carte en main (celle qu'on vient de retourner)
+  const held = turn && v.held!=null ? cardHTML(v.held, { src:mine ? 'h' : null, cls:sel('h') }) : `<div class="slot" style="opacity:.4"></div>`;
+  // Défausse
+  const canDisc = mine && v.held!=null;
+  const wasteDrop = !me ? ' data-drop="ow"' : '';
+  const waste = `<div class="stack${p.wasteN > 1 ? ' thick' : ''}" data-r="waste:${k}"${wasteDrop}${canDisc ? ' data-act="discard" role="button" tabindex="0" aria-label="Défausser la carte en main" style="cursor:pointer"' : ''}>${p.wasteN ? cardHTML(p.wasteTop) : '<div class="slot"></div>'}${p.wasteN ? `<span class="cnt">${p.wasteN}</span>` : ''}</div>`;
+  const status = p.sub ? ' <span class="badge off">absent · bot</span>' : p.bot ? ' <span class="badge">bot</span>' : '';
+  const kick = NET && NET.host && !me && !p.bot && !NK.present(p.pid) ? ` <button class="btn small" data-act="botify" data-i="${k}">Remplacer par un bot</button>` : '';
+  return `<div class="side ${me ? 'me' : 'opp'}${turn ? ' active' : ''}" data-r="side:${k}">
+    <div class="who"><b>${esc(p.name)}${me ? ' (vous)' : ''}</b><span class="small">${left(p)} carte${left(p) > 1 ? 's' : ''} à écouler${status}${kick}</span></div>
+    <div class="piles">
+      <div class="pz"><span class="lbl">Grimoire</span>${crap}</div>
+      <div class="pz"><span class="lbl">Pioche</span>${stock}</div>
+      <div class="pz"><span class="lbl">Main</span><div data-r="held:${k}">${held}</div></div>
+      <div class="pz"><span class="lbl">Défausse</span>${waste}</div>
+    </div>
+  </div>`;
+}
+function laneHTML(v, t, dir){
+  const pile = v.tab[t], mine = myTurn(v), n = pile.length;
+  const cards = pile.map((id, j) => j===n - 1 ? cardHTML(id, { src:mine ? 't' + t : null, cls:UI.sel==='t' + t ? 'sel' : '' }) : cardHTML(id)).join('');
+  return `<div class="lane ${dir}" data-drop="t${t}" data-r="t:${t}" style="--n1:${Math.max(1, n - 1)}">${cards}</div>`;
+}
+function altarHTML(v, f){
+  const a = v.found[f];
+  const inner = a.top==null ? `<div class="slot">1</div>` : cardHTML(a.top);
+  return `<div class="altar${a.n===13 ? ' full' : ''}" data-drop="f${f}" data-r="f:${f}">${inner}${a.n ? `<span class="cnt">${a.n}/13</span>` : ''}</div>`;
+}
+function statusText(v){
+  const p = v.players[v.turn], o = v.players[1 - v.me];
+  if(v.phase==='over') return `<b>${esc(v.players[v.winner].name)}</b> remporte le duel.`;
+  if(NET && NET.pending) return 'Sort en cours…';
+  if(v.turn===v.me){
+    if(v.held!=null) return 'Placez la carte retournée, ou <b>défaussez-la</b> (clic sur votre défausse) pour finir votre tour.';
+    return 'À vous : jouez vos cartes (clic ou glisser), puis <b>retournez</b> une carte de votre pioche.';
+  }
+  return `<b>${esc(p.name)}</b> joue…` + (v.strict ? '' : ' Guettez ses fautes et criez « Contresort ! »');
+}
+function renderGame(v, prev){
+  const opp = 1 - v.me, mine = myTurn(v);
+  const sel = UI.sel && mine ? targetsOf(v, UI.sel) : [];
+  const me = v.players[v.me];
+  const canPass = mine && v.held==null && !me.stockN && !me.wasteN;
+  const canCall = v.phase==='play' && v.turn!==v.me && !v.strict;
+  $('app').innerHTML = `<section class="board" id="board">
+    ${sideHTML(v, opp, prev)}
+    <div class="mid">
+      <div class="wing">${[0,1,2,3].map(t => laneHTML(v, t, 'l')).join('')}</div>
+      <div class="altars">${[0,1,2,3,4,5,6,7].map(f => altarHTML(v, f)).join('')}</div>
+      <div class="wing">${[4,5,6,7].map(t => laneHTML(v, t, 'r')).join('')}</div>
+    </div>
+    ${sideHTML(v, v.me, prev)}
+  </section>
+  <div class="bar">
+    <div class="st">${statusText(v)}${UI.flash ? `<br><span class="flash">${esc(UI.flash)}</span>` : ''}</div>
+    ${mine && v.held==null && (me.stockN || me.wasteN) ? '<button class="btn" data-act="draw">Retourner une carte</button>' : ''}
+    ${mine && v.held!=null ? '<button class="btn" data-act="discard">Défausser</button>' : ''}
+    ${canPass ? '<button class="btn" data-act="pass">Passer</button>' : ''}
+    ${UI.sel ? '<button class="btn small" data-act="cancel">Annuler</button>' : ''}
+    ${canCall ? `<button class="btn arc" id="callbtn" data-act="call" ${v.noCall===v.me || (NET && NET.pending) ? 'disabled' : ''} title="Raccourci : touche C">Contresort !</button>` : ''}
+  </div>
+  <ul class="log">${(v.log || []).slice(-5).map(s => `<li>${esc(s)}</li>`).join('')}</ul>`;
+  // Cibles possibles de la carte choisie.
+  sel.forEach(t => { const z = q(`[data-drop="${t}"]`); if(z) z.classList.add('ok'); });
+}
+
+function renderOverlay(v){
+  const o = $('ov');
+  let html = '';
+  if(UI.ov==='rules') html = rulesHTML();
+  else if(v && v.phase==='over' && UI.ov!=='closed' && UI.hold <= Date.now() && v.winner!=null){
+    const order = [v.winner, 1 - v.winner];
+    const rows = order.map(k => { const p = v.players[k]; return `<tr class="${k===v.winner ? 'win' : ''}"><td><b>${esc(p.name)}</b>${k===v.me ? ' (vous)' : ''}</td><td class="num">${p.crapN}</td><td class="num">${p.stockN + p.wasteN}</td></tr>`; }).join('');
+    html = `<div class="box"><h2>${v.winner===v.me ? 'Le duel est à vous !' : esc(v.players[v.winner].name) + ' remporte le duel'}</h2>
+      ${v.why ? `<p class="small">${esc(v.why)}</p>` : ''}
+      <table class="res"><thead><tr><th>Mage</th><th class="num">Grimoire</th><th class="num">Pioche et défausse</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="row">${MODE==='solo' ? '<button class="btn primary" data-act="solo">Revanche</button><button class="btn" data-act="closeov">Voir la table</button><button class="btn" data-act="quit">Menu</button>'
+          : isLocal() ? '<button class="btn primary" data-act="relobby">Nouveau duel</button><button class="btn" data-act="closeov">Voir la table</button>' : '<button class="btn" data-act="closeov">Voir la table</button>'}</div></div>`;
+  }
+  const key = html ? (UI.ov==='rules' ? 'rules' : v.gid + ':over') : '';
+  if(key && key===o.dataset.key) return;
+  o.dataset.key = key;
+  o.innerHTML = html ? `<div class="ov" role="dialog" aria-modal="true">${html}</div>` : '';
+  if(html && UI.ov!=='rules') endFx(v);
+}
+
+function rulesHTML(){
+  const C = (s, r) => s * 13 + r - 1;
+  return `<div class="box rules"><h2>Règles d'Arcanes</h2>
+  <p class="small">Arcanes reprend la Crapette, jeu de cartes traditionnel à deux.</p>
+  <h3>Le matériel</h3><p>Chaque mage a son paquet de 52 cartes : quatre éléments, de 1 à 13 (11 Apprenti, 12 Enchanteresse, 13 Archimage). La <b>Flamme</b> et le <b>Soleil</b> sont de la lumière (cartes crème), la <b>Lune</b> et le <b>Givre</b> de l'ombre (cartes indigo).</p>
+  <div class="cards">${[C(1,1), C(2,7), C(0,11), C(3,12), C(1,13)].map(id => cardHTML(id)).join('')}</div>
+  <p>Au départ, chacun a son <b>grimoire</b> (13 cartes, seule celle du dessus est visible), pose 4 cartes dans le <b>cercle</b> (8 piles communes) et garde le reste en <b>pioche</b>. Le mage dont le grimoire montre la plus petite carte commence.</p>
+  <h3>But</h3><p>Être le premier à écouler toutes ses cartes : grimoire, pioche et défausse.</p>
+  <h3>Où va une carte</h3><ul>
+    <li><b>Autels</b> (au centre) : par élément, de 1 à 13. N'importe quel 1 ouvre un autel vide.</li>
+    <li><b>Cercle</b> : en descendant, en alternant lumière et ombre (un 6 de Lune sur un 7 de Flamme). Une pile vide accueille n'importe quelle carte.</li>
+    <li><b>Maudire</b> l'adversaire : poser une carte sur son grimoire ou sa défausse, du même élément, une de plus ou une de moins.</li>
+  </ul><p>On ne joue que la carte du dessus d'une pile, une à la fois, depuis son grimoire, sa carte en main ou le cercle. Jamais depuis sa propre défausse.</p>
+  <h3>Le tour</h3><ol>
+    <li>Jouez autant de coups que vous voulez.</li>
+    <li>Retournez la carte du dessus de votre pioche : elle est « en main ». Placez-la si vous pouvez, puis retournez la suivante.</li>
+    <li>Quand vous défaussez la carte en main, votre tour s'arrête. Pioche vide : votre défausse est retournée pour en refaire une.</li></ol>
+  <h3>Les priorités et le « Contresort ! »</h3><ul>
+    <li>Une carte qui peut monter sur un autel doit y monter avant tout autre coup.</li>
+    <li>La carte du grimoire doit être jouée, si elle le peut, avant de retourner une carte de la pioche.</li>
+  </ul><p>Si votre adversaire enfreint une priorité, criez <b>« Contresort ! »</b> (bouton ou touche C) avant son coup suivant : son tour s'arrête et c'est à vous. Attention, une fausse alerte vous empêche de crier jusqu'au prochain tour. En variante indulgente, les coups fautifs sont simplement refusés.</p>
+  <h3>Commandes</h3><p>Cliquez une carte puis sa destination, ou glissez-la. Cliquez deux fois une carte pour l'envoyer à la meilleure place (autel d'abord). Cliquez votre pioche pour retourner une carte, votre défausse pour finir le tour.</p>
+  <button class="btn primary full" data-act="closerules">Compris</button></div>`;
+}
+
+/* ===== Effets visuels et sons : on rejoue en image les événements nouveaux ===== */
+const R = el => el ? el.getBoundingClientRect() : null;
+const rectOf = (key, old) => R(q(`[data-r="${key}"]`)) || (old && old[key]) || null;
+const dropKey = (to, who) => to[0]==='f' ? 'f:' + to[1] : to[0]==='t' ? 't:' + to[1] : to==='oc' ? 'crap:' + (1 - who) : 'waste:' + (1 - who);
+const srcKey = (from, who) => from==='c' ? 'crap:' + who : from==='h' ? 'held:' + who : 't:' + from[1];
+const later = (ms, f) => setTimeout(() => { try{ f(); }catch(e){ console.warn(e); } }, ms);
+function flyCard(id, from, d){
+  const el = q(`[data-r="card:${id}"]`);
+  if(!el || !from) return R(el);
+  const to = R(el);
+  if(Math.abs(to.left - from.left) + Math.abs(to.top - from.top) < 3) return to;
+  el.style.visibility = 'hidden';
+  FX.fly(el.outerHTML.replace(/ data-(r|src)="[^"]*"/g, ''), from, to, { delay:d }).then(() => { el.style.visibility = ''; });
+  return to;
+}
+function vfx(v, old){
+  const evs = (v.ev || []).filter(e => e.n > UI.seen);
+  let d = 0;
+  evs.forEach(e => {
+    const who = e.who;
+    if(e.t==='move'){
+      const from = old['card:' + e.card] || old[srcKey(e.from, who)] || null;
+      const to = flyCard(e.card, from, d) || rectOf(dropKey(e.to, who), old);
+      const col = suitOf(e.card).col, r = E.card(e.card).r;
+      later(d + 380, () => {
+        if(e.to[0]==='f'){
+          if(SFX) SFX.play(e.king ? 'king' : 'altar', 1, 0, r);
+          FX.sparks(to, col, e.king ? 40 : 16); FX.rune(to, e.king ? '#e8c56a' : col);
+          if(e.king) FX.stars([col, '#e8c56a', '#ffffff']);
+        } else if(e.to==='oc' || e.to==='ow'){
+          if(SFX) SFX.play('curse');
+          FX.curse(from, to);
+        } else if(SFX) SFX.play('card');
+      });
+      d += 140;
+    } else if(e.t==='draw'){
+      flyCard(e.card, old['stock:' + who], d);
+      later(d, () => { if(SFX) SFX.play('draw'); });
+      d += 140;
+    } else if(e.t==='discard'){
+      flyCard(e.card, old['card:' + e.card] || old['held:' + who], d);
+      later(d + 200, () => { if(SFX) SFX.play('discard'); });
+      d += 160;
+    } else if(e.t==='recycle'){
+      const a = old['waste:' + who], b = rectOf('stock:' + who, old);
+      for(let k = 0; k < 4; k++) FX.fly(backHTML(who), a, b, { delay:d + k * 60, lift:20, rot:0 });
+      later(d, () => { if(SFX) SFX.play('recycle'); });
+      d += 400;
+    } else if(e.t==='call'){
+      later(d, () => {
+        if(SFX) SFX.play('call');
+        FX.call(rectOf('side:' + who, old), '#c88bff', $('board'));
+        FX.banner('Contresort !', '#d9b8ff', esc(v.players[who].name) + ' prend la main');
+      });
+      d += 600;
+    } else if(e.t==='false'){
+      later(d, () => {
+        if(SFX) SFX.play('false');
+        FX.fizzle(rectOf('side:' + who, old));
+        FX.banner('Fausse alerte', '#9a93a8', who===v.me ? 'Plus de cri possible ce tour-ci' : esc(v.players[who].name) + ' s\'est trompé');
+      });
+    } else if(e.t==='turn'){
+      later(d + 150, () => { if(SFX && who===v.me && e.why!=='call') SFX.play('turn'); });
+    }
+  });
+}
+function endFx(v){
+  if(v.winner===v.me){ if(SFX) SFX.play('win'); FX.stars(['#e8c56a', '#b46bff', '#5fdcff', '#ff9a6a', '#ffffff']); FX.banner('Victoire', '#e8c56a'); }
+  else if(SFX) SFX.play('lose');
+}
+
+/* ===== Commandes ===== */
+// Meilleure place pour une carte : un autel, puis une malédiction, puis le cercle.
+function autoMove(v, from){
+  const ts = targetsOf(v, from);
+  const rank = t => t[0]==='f' ? 0 : t==='oc' ? 1 : t==='ow' ? 2 : v.tab[+t[1]].length ? 3 : 4;
+  ts.sort((a, b) => rank(a) - rank(b));
+  if(!ts.length){ UI.sel = null; UI.flash = 'Aucune place pour cette carte.'; if(SFX) SFX.play('err'); return render(); }
+  act({ t:'move', from, to:ts[0] });
+}
+function pickSource(v, from){
+  if(UI.sel===from) return autoMove(v, from);
+  UI.sel = from; UI.flash = '';
+  if(SFX) SFX.play('tick');
+  render();
+}
+
+// Glisser-déposer (souris et doigt) : au-delà de 7 px, la carte suit le pointeur.
+let drag = null, suppress = false;
+function dropAt(x, y){ const n = document.elementFromPoint(x, y); return n ? n.closest('[data-drop]') : null; }
+document.addEventListener('pointerdown', e => {
+  const s = e.target.closest('[data-src]');
+  if(!s || (e.button && e.button!==0)) return;
+  const v = view();
+  if(!myTurn(v)) return;
+  drag = { from:s.dataset.src, el:s, x:e.clientX, y:e.clientY, id:e.pointerId, on:false };
+});
+document.addEventListener('pointermove', e => {
+  if(!drag || e.pointerId!==drag.id) return;
+  if(!drag.on){
+    if(Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
+    const v = view();
+    if(!myTurn(v) || !drag.el.isConnected){ drag = null; return; }
+    const r = drag.el.getBoundingClientRect();
+    drag.on = true; drag.ox = drag.x - r.left; drag.oy = drag.y - r.top;
+    drag.g = drag.el.cloneNode(true);
+    ['data-r', 'data-src', 'tabindex', 'role'].forEach(a => drag.g.removeAttribute(a));
+    drag.g.classList.add('ghost'); drag.g.classList.remove('sel');
+    drag.g.style.width = r.width + 'px'; drag.g.style.height = r.height + 'px';
+    document.body.appendChild(drag.g);
+    drag.el.style.opacity = '.3';
+    drag.ts = targetsOf(v, drag.from);
+    drag.ts.forEach(t => { const z = q(`[data-drop="${t}"]`); if(z) z.classList.add('ok'); });
+    if(SFX) SFX.play('tick');
+  }
+  drag.g.style.transform = `translate(${e.clientX - drag.ox}px,${e.clientY - drag.oy}px) rotate(4deg) scale(1.06)`;
+});
+function endDrag(e, cancel){
+  if(!drag || e.pointerId!==drag.id) return;
+  const d = drag; drag = null;
+  if(!d.on) return;
+  suppress = true; setTimeout(() => { suppress = false; }, 0);
+  d.g.remove(); d.el.style.opacity = '';
+  document.querySelectorAll('.ok').forEach(z => z.classList.remove('ok'));
+  const z = cancel ? null : dropAt(e.clientX, e.clientY);
+  if(z && d.ts.includes(z.dataset.drop)) return act({ t:'move', from:d.from, to:z.dataset.drop });
+  UI.sel = null; render();
+}
+document.addEventListener('pointerup', e => endDrag(e, false));
+document.addEventListener('pointercancel', e => endDrag(e, true));
+
+document.addEventListener('click', e => {
+  if(suppress){ suppress = false; return; }
+  const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  if(v && myTurn(v)){
+    const dz = e.target.closest('[data-drop]'), sc = e.target.closest('[data-src]');
+    if(UI.sel && dz && targetsOf(v, UI.sel).includes(dz.dataset.drop)) return act({ t:'move', from:UI.sel, to:dz.dataset.drop });
+    if(sc) return pickSource(v, sc.dataset.src);
+  }
+  const b = e.target.closest('button,[data-act]');
+  if(!b || b.disabled){ if(UI.sel && !e.target.closest('#ov')){ UI.sel = null; render(); } return; }
+  const a = b.dataset.act;
+  switch(a){
+    case 'rules': UI.ov = 'rules'; return render();
+    case 'sound': if(SFX) SFX.toggle(); return render();
+    case 'music': if(SFX) SFX.toggleMusic(); return render();
+    case 'closerules': UI.ov = null; return render();
+    case 'closeov': UI.ov = 'closed'; return render();
+    case 'cancel': UI.sel = null; return render();
+    case 'draw': return act({ t:'draw' });
+    case 'discard': return act({ t:'discard' });
+    case 'pass': return act({ t:'pass' });
+    case 'call': return act({ t:'crapette' });
+    case 'solo': {
+      const n = $('nick'); if(n) ls(NICK, n.value.trim().slice(0,20));
+      const lv = $('level'); if(lv) UI.level = +lv.value;
+      const sv = $('strict'); if(sv) UI.strict = sv.value==='1';
+      if(NET) leaveRoom();
+      UI.counted = null;
+      return startSolo();
+    }
+    case 'resume': {
+      try{ G = JSON.parse(ls('arcanes.solo')); }catch(err){ G = null; }
+      if(!G) return;
+      MODE = 'solo'; resetUI(); render(); return scheduleBot();
+    }
+    case 'create': {
+      const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur'; ls(NICK, nk);
+      return openRoom({ code:newCode(), nick:nk, host:true, bots:0, level:UI.level, strict:UI.strict });
+    }
+    case 'quit':
+      if(MODE==='solo'){ clearTimeout(botT); clearTimeout(callT); G = null; MODE = 'menu'; resetUI(); return render(); }
+      return leaveRoom();
+    case 'bots-': NET.bots = 0; save(); pushPresence(); return render();
+    case 'bots+': NET.bots = 1; save(); pushPresence(); return render();
+    case 'start': return startOnline();
+    case 'relobby': G = null; MODE = 'lobby'; resetUI(); save(); pushPresence(); return render();
+    case 'botify': return botify(+b.dataset.i);
+  }
+});
+document.addEventListener('dblclick', e => { if(e.target.closest('[data-src]')) e.preventDefault(); });
+document.addEventListener('keydown', e => {
+  if(e.target.matches && e.target.matches('input,select,textarea')) return;
+  if(e.key==='Escape'){
+    if(UI.ov==='rules'){ UI.ov = null; return render(); }
+    if(UI.sel){ UI.sel = null; return render(); }
+  }
+  if(e.key==='c' || e.key==='C'){ const b = $('callbtn'); if(b && !b.disabled){ e.preventDefault(); return b.click(); } }
+  // Clavier : Entrée ou Espace sur une carte, la pioche ou la défausse.
+  if((e.key==='Enter' || e.key===' ') && e.target.matches && e.target.matches('[data-src],[data-act]') && e.target.tagName!=='BUTTON'){ e.preventDefault(); e.target.click(); }
+});
+document.addEventListener('submit', e => {
+  if(e.target.id!=='joinform') return;
+  e.preventDefault();
+  const code = ($('joinin').value || '').trim().toUpperCase();
+  const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur';
+  if(!/^[A-Z0-9]{4}$/.test(code)){ UI.menuMsg = 'Le code fait 4 caractères.'; return render(); }
+  ls(NICK, nk); UI.menuMsg = '';
+  openRoom({ code, nick:nk, host:false });
+});
+document.addEventListener('change', e => {
+  if(e.target.id==='level'){ UI.level = +e.target.value; ls('arcanes.level', String(UI.level)); }
+  if(e.target.id==='strict'){ UI.strict = e.target.value==='1'; ls('arcanes.strict', UI.strict ? '1' : '0'); }
+  if(e.target.id==='llevel' && NET && NET.host){ NET.level = +e.target.value; save(); pushPresence(); render(); }
+  if(e.target.id==='lstrict' && NET && NET.host){ NET.strict = e.target.value==='1'; save(); pushPresence(); }
+});
+
+// Victoires en solo, comptées une fois par partie.
+setInterval(() => {
+  if(MODE!=='solo' || !G || G.phase!=='over' || UI.counted===G.gid) return;
+  UI.counted = G.gid;
+  if(G.winner===0) ls('arcanes.wins', String(+(ls('arcanes.wins') || 0) + 1));
+}, 1000);
+
+/* ===== Démarrage ===== */
+(function boot(){
+  let rec = null;
+  try{ rec = JSON.parse(ss('arcanes.multi') || 'null'); }catch(e){}
+  // Invitation depuis le hub Tablée : ?create=CODE (hôte) ou ?join=CODE (invité)
+  try{
+    const qp = new URLSearchParams(location.search), inv = (qp.get('join') || qp.get('create') || '').toUpperCase();
+    if(/^[A-Z0-9]{4}$/.test(inv)){
+      if(!rec || rec.code!==inv) rec = { code:inv, nick:nick() || 'Joueur', host:qp.has('create'), bots:0, level:UI.level, strict:UI.strict };
+      history.replaceState(null, '', location.pathname);
+    }
+  }catch(e){}
+  if(rec && ONLINE && /^[A-Z0-9]{4}$/.test(rec.code || '')) openRoom(rec);
+  else render();
+})();
+})();
+</script>
+<script>Tablee.init({ game:'arcanes', nickKey:'arcanes.nick' });</script>
+</body>
+</html>
