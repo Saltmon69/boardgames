@@ -7,6 +7,7 @@
 <meta name="description" content="Butin : un jeu de dés de pirates. Secouez le gobelet, gardez vos meilleurs dés et remplissez votre feuille de butin : Abordage, Traversées, Kraken… Seul contre des bots ou entre amis.">
 <script src="../shared/config.js"></script>
 <script src="../shared/vendor/supabase.js"></script>
+<script src="../shared/tablee.js"></script>
 <script src="engine.js"></script>
 <script src="sound.js"></script>
 <script src="fx.js"></script>
@@ -183,6 +184,7 @@ table.res tr.win td{color:var(--gold)}
     <a class="back" href="../">← Tablée</a>
     <h1><svg width="40" height="36" viewBox="0 0 40 36" aria-hidden="true"><path d="M4 14C4 7 10 3 20 3s16 4 16 11z" fill="#8a4a22" stroke="#2a1608" stroke-width="1.6"/><rect x="4" y="14" width="32" height="19" rx="2" fill="#6b3a1a" stroke="#2a1608" stroke-width="1.6"/><path d="M4 20h32M11 4v29M29 4v29" stroke="#c98a24" stroke-width="2"/><rect x="17" y="16" width="6" height="7" rx="1" fill="#f0b94a" stroke="#2a1608"/><circle cx="14" cy="13" r="2.4" fill="#f6c860"/><circle cx="20" cy="11.5" r="2.4" fill="#ffe08a"/><circle cx="26" cy="13" r="2.4" fill="#f6c860"/></svg>Butin</h1>
     <span class="sp"></span>
+    <span data-tablee-bar></span>
     <span class="small" id="roundinfo"></span>
     <button class="btn small" id="mus" data-act="music"></button>
     <button class="btn small" id="snd" data-act="sound"></button>
@@ -880,5 +882,6 @@ function noteRecord(){
 })();
 })();
 </script>
+<script>Tablee.init({ game:'butin', nickKey:'butin.nick' });</script>
 </body>
 </html>

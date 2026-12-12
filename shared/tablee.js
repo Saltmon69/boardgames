@@ -1,0 +1,207 @@
+// Tablée : le compte du joueur dans les jeux.
+// À inclure après shared/config.js et shared/vendor/supabase.js, puis :
+//   Tablee.init({ game:'butin', nickKey:'butin.nick' });
+// et placer <span data-tablee-bar></span> là où la pastille du compte doit apparaître.
+//
+// Ce que fait ce module :
+// - lit la session du hub (même stockage que l'accueil), sans jamais en ouvrir une nouvelle ;
+// - reprend le pseudo du profil comme pseudo de jeu ;
+// - affiche une pastille : pseudo, amis en ligne (et à quoi ils jouent), lien vers l'accueil ;
+// - signale le joueur « en ligne, joue à … » à ses amis ;
+// - affiche une bannière quand un ami vous invite, même en pleine partie.
+// Les jeux restent jouables sans compte : sans session, la pastille propose simplement de se connecter.
+(function(){
+'use strict';
+
+const GAME_NAMES = {
+  'echo-stellaire':'Écho stellaire', 'expedition':'Expédition', 'neocite':'Néocité',
+  'chaudron':'Chaudron', 'butin':'Butin'
+};
+const gameName = id => GAME_NAMES[id] || id;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hub = () => new URL('../', location.href).href;
+const gameUrl = (id, code) => new URL('../' + id + '/?join=' + encodeURIComponent(code), location.href).href;
+
+const CSS = `
+.tb-chip{position:relative;display:inline-block;font:700 14px/1.2 Nunito,system-ui,sans-serif;color:var(--ink,#f3eee6)}
+.tb-chip summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;padding:4px 10px 4px 4px;border-radius:99px;
+  background:#0006;border:1px solid #ffffff22;font:inherit;white-space:nowrap}
+.tb-chip summary::-webkit-details-marker{display:none}
+.tb-chip summary:hover,.tb-chip[open] summary{border-color:#ffffff55}
+.tb-chip summary:focus-visible{outline:2px solid #ffb454;outline-offset:2px}
+.tb-av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:13px;color:#1a1208;flex:0 0 auto}
+.tb-on{color:#7be0a8;font-weight:800}
+.tb-on::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#7be0a8;margin-right:5px;vertical-align:1px}
+.tb-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:230px;max-width:300px;background:#1b1728;border:1px solid #ffffff2a;
+  border-radius:14px;padding:10px 12px;box-shadow:0 12px 30px #000a;font-weight:600}
+.tb-pop h4{margin:2px 0 6px;font:800 12px/1.2 Nunito,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#b3abc6}
+.tb-pop ul{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:5px}
+.tb-pop li{display:flex;gap:6px;align-items:baseline}
+.tb-pop li small{color:#b3abc6;font-weight:600}
+.tb-pop p{margin:0 0 8px;color:#b3abc6;font-size:13px}
+.tb-pop a{color:#ffb454;font-weight:800;text-decoration:none}
+.tb-pop a:hover{text-decoration:underline}
+a.tb-login{display:inline-block;font:800 14px/1.2 Nunito,system-ui,sans-serif;color:var(--ink,#f3eee6);text-decoration:none;padding:6px 12px;
+  border-radius:99px;background:#0006;border:1px solid #ffffff22;white-space:nowrap}
+a.tb-login:hover{border-color:#ffffff55}
+.tb-toasts{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:8px;
+  width:min(420px,calc(100vw - 24px));pointer-events:none}
+.tb-toast{pointer-events:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#1b1728;color:#f3eee6;border:1px solid #ffb45488;
+  border-radius:14px;padding:10px 12px;box-shadow:0 12px 30px #000c;font:600 15px/1.35 Nunito,system-ui,sans-serif;animation:tb-in .25s ease-out}
+.tb-toast p{margin:0;flex:1 1 180px}
+.tb-toast button{font:800 14px Nunito,system-ui,sans-serif;border-radius:10px;padding:6px 12px;cursor:pointer;border:1px solid #ffffff33;background:#2a2340;color:#f3eee6}
+.tb-toast button.tb-go{background:#ffb454;border-color:#ffb454;color:#2a1a05}
+@keyframes tb-in{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){.tb-toast{animation:none}}
+@media (max-width:560px){.tb-chip .tb-name{display:none}}
+`;
+
+// Couleur d'avatar stable, tirée du pseudo.
+function hue(name){ let h = 0; for(const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; }
+
+const T = {
+  game:null, nickKey:null, sb:null, session:null, me:null,
+  friends:[], names:{}, online:new Map(), live:[], seenInvites:new Set(),
+  listeners:[]
+};
+
+function client(){
+  const cfg = window.TABLEE_CONFIG;
+  if(!cfg || !cfg.supabaseUrl || !cfg.supabaseKey || !window.supabase) return null;
+  // Même stockage que le hub : la session ouverte sur l'accueil est reprise ici.
+  // detectSessionInUrl:false car les jeux ont leurs propres paramètres d'URL (?join=CODE).
+  return window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth:{ detectSessionInUrl:false } });
+}
+
+/* ===== Pastille ===== */
+function bars(){ return Array.from(document.querySelectorAll('[data-tablee-bar]')); }
+
+function renderBar(){
+  const html = barHTML();
+  bars().forEach(el => {
+    const wasOpen = !!el.querySelector('details[open]');
+    el.innerHTML = html;
+    if(wasOpen){ const d = el.querySelector('details'); if(d) d.open = true; }
+  });
+}
+
+function barHTML(){
+  if(!T.sb) return '';
+  if(!T.session) return `<a class="tb-login" href="${esc(hub())}" title="Créez un compte ou connectez-vous pour retrouver vos amis">Se connecter</a>`;
+  if(!T.me) return `<a class="tb-login" href="${esc(hub())}" title="Choisissez votre pseudo sur l'accueil">Choisir un pseudo</a>`;
+  const on = T.friends.filter(id => T.online.has(id))
+    .sort((a, b) => (T.names[a] || '').localeCompare(T.names[b] || ''));
+  const name = T.me.username;
+  const list = on.length
+    ? `<ul>${on.map(id => { const g = T.online.get(id); return `<li><span class="tb-on"></span><span>${esc(T.names[id] || '…')}</span>${g ? `<small>joue à ${esc(gameName(g))}</small>` : '<small>sur l\'accueil</small>'}</li>`; }).join('')}</ul>`
+    : `<p>${T.friends.length ? 'Aucun ami en ligne pour le moment.' : 'Pas encore d\'amis : ajoutez-en depuis l\'accueil.'}</p>`;
+  return `<details class="tb-chip">
+    <summary title="Votre compte Tablée"><span class="tb-av" style="background:hsl(${hue(name)} 75% 68%)">${esc(name[0].toUpperCase())}</span><span class="tb-name">${esc(name)}</span>${on.length ? `<span class="tb-on">${on.length}</span>` : ''}</summary>
+    <div class="tb-pop"><h4>Amis en ligne</h4>${list}<a href="${esc(hub())}">Amis et invitations sur l'accueil →</a></div>
+  </details>`;
+}
+
+/* ===== Bannières d'invitation ===== */
+function toastBox(){
+  let box = document.querySelector('.tb-toasts');
+  if(!box){ box = document.createElement('div'); box.className = 'tb-toasts'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
+  return box;
+}
+
+async function showInvite(inv){
+  if(T.seenInvites.has(inv.id)) return;
+  T.seenInvites.add(inv.id);
+  if(!T.names[inv.sender]){
+    const { data } = await T.sb.from('profiles').select('id,username').eq('id', inv.sender).maybeSingle();
+    if(data) T.names[data.id] = data.username;
+  }
+  const el = document.createElement('div');
+  el.className = 'tb-toast';
+  el.innerHTML = `<p><b>${esc(T.names[inv.sender] || 'Un ami')}</b> vous invite à ${esc(gameName(inv.game))}.</p>
+    <button class="tb-go" type="button">Rejoindre</button><button type="button">Plus tard</button>`;
+  const [go, later] = el.querySelectorAll('button');
+  go.addEventListener('click', async () => {
+    go.disabled = true;
+    await T.sb.from('invites').delete().eq('id', inv.id);
+    location.href = gameUrl(inv.game, inv.code);
+  });
+  // « Plus tard » garde l'invitation : elle reste visible sur l'accueil.
+  later.addEventListener('click', () => el.remove());
+  toastBox().appendChild(el);
+}
+
+/* ===== Données ===== */
+async function loadFriends(){
+  const uid = T.me.id;
+  const { data } = await T.sb.from('friendships').select('requester,addressee,status').eq('status', 'accepted');
+  T.friends = (data || []).map(l => l.requester === uid ? l.addressee : l.requester);
+  const missing = T.friends.filter(id => !T.names[id]);
+  if(missing.length){
+    const r = await T.sb.from('profiles').select('id,username').in('id', missing);
+    (r.data || []).forEach(p => T.names[p.id] = p.username);
+  }
+}
+
+function stopLive(){ T.live.forEach(c => T.sb.removeChannel(c)); T.live = []; T.online = new Map(); }
+
+function startLive(){
+  stopLive();
+  const uid = T.me.id;
+  // Invitations reçues et changements d'amitié, en direct.
+  const db = T.sb.channel('tablee-game-' + uid + '-' + Math.random().toString(36).slice(2, 8))
+    .on('postgres_changes', { event:'INSERT', schema:'public', table:'invites', filter:'recipient=eq.' + uid }, ({ new:inv }) => { if(inv) showInvite(inv); })
+    .on('postgres_changes', { event:'*', schema:'public', table:'friendships' }, async () => { await loadFriends(); renderBar(); })
+    .subscribe();
+  // Présence commune avec le hub : on apparaît « en ligne, joue à … » chez ses amis.
+  const pres = T.sb.channel('tablee-online', { config:{ presence:{ key:uid } } });
+  pres.on('presence', { event:'sync' }, () => {
+    const state = pres.presenceState(), m = new Map();
+    for(const [id, metas] of Object.entries(state)){
+      const g = (metas || []).map(x => x && x.g).find(Boolean) || null;
+      m.set(id, g);
+    }
+    m.delete(uid);
+    T.online = m; renderBar();
+  }).subscribe(s => { if(s === 'SUBSCRIBED') pres.track({ u:T.me.username, g:T.game }).catch(() => {}); });
+  T.live = [db, pres];
+}
+
+async function onSession(session){
+  const prev = T.session && T.session.user.id;
+  T.session = session;
+  if(!session){ T.me = null; T.friends = []; stopLive(); renderBar(); emit(); return; }
+  if(prev === session.user.id && T.me) return;
+  const { data } = await T.sb.from('profiles').select('id,username').eq('id', session.user.id).maybeSingle();
+  T.me = data || null;
+  if(T.me){
+    T.names[T.me.id] = T.me.username;
+    if(T.nickKey){ try{ localStorage.setItem(T.nickKey, T.me.username); }catch(e){} }
+    // Pré-remplit les champs « Pseudo » encore vides.
+    document.querySelectorAll('input#nick, input#nick2').forEach(i => { if(!i.value.trim()) i.value = T.me.username; });
+    await loadFriends();
+    startLive();
+    // Invitations arrivées pendant le chargement de la page (moins de 10 minutes).
+    const r = await T.sb.from('invites').select('id,sender,recipient,game,code,created_at')
+      .eq('recipient', T.me.id).gte('created_at', new Date(Date.now() - 10 * 60e3).toISOString());
+    (r.data || []).forEach(inv => { if(!(inv.game === T.game && new URLSearchParams(location.search).get('join') === inv.code)) showInvite(inv); });
+  } else stopLive();
+  renderBar(); emit();
+}
+
+function emit(){ const p = T.me ? { id:T.me.id, username:T.me.username } : null; T.listeners.forEach(f => { try{ f(p); }catch(e){} }); }
+
+/* ===== API ===== */
+window.Tablee = {
+  init(opts){
+    T.game = opts && opts.game || null;
+    T.nickKey = opts && opts.nickKey || null;
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    T.sb = client();
+    if(!T.sb){ renderBar(); return; }
+    T.sb.auth.onAuthStateChange((event, session) => { setTimeout(() => onSession(session), 0); });
+  },
+  // Appelé avec { id, username } quand le profil est connu, ou null sans compte.
+  onProfile(fn){ T.listeners.push(fn); if(T.me) fn({ id:T.me.id, username:T.me.username }); },
+  get profile(){ return T.me ? { id:T.me.id, username:T.me.username } : null; }
+};
+})();

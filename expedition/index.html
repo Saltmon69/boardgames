@@ -7,6 +7,7 @@
 <meta name="description" content="Expédition : un jeu de cartes à étapes. Franchissez les 10 étapes de la jungle avant vos adversaires, seul contre des bots ou entre amis.">
 <script src="../shared/config.js"></script>
 <script src="../shared/vendor/supabase.js"></script>
+<script src="../shared/tablee.js"></script>
 <script src="engine.js"></script>
 <script src="sound.js"></script>
 <script src="fx.js"></script>
@@ -152,6 +153,7 @@ table.res td.num{text-align:right;font-variant-numeric:tabular-nums}
     <a class="back" href="../">← Tablée</a>
     <h1><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 3c-5 6-9 9-12 10 4 1 8 5 12 14 4-9 8-13 12-14-3-1-7-4-12-10z" fill="#23864d"/><path d="M15 6v20" stroke="#f2b84b" stroke-width="2"/></svg>Expédition</h1>
     <span class="sp"></span>
+    <span data-tablee-bar></span>
     <span class="small" id="roundinfo"></span>
     <button class="btn small" id="snd" data-act="sound"></button>
     <button class="btn small" data-act="rules">Règles</button>
@@ -819,5 +821,6 @@ document.addEventListener('keydown', e => { if(e.key==='Escape' && (UI.ov==='rul
 })();
 })();
 </script>
+<script>Tablee.init({ game:'expedition', nickKey:'expedition.nick' });</script>
 </body>
 </html>

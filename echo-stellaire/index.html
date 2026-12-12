@@ -6,7 +6,9 @@
 <title>Écho stellaire</title>
 <meta name="claude:search" content="Écho stellaire est un jeu de déduction en solo dans l'espace : des corps célestes colorés sont cachés dans un secteur de nébuleuse, le joueur envoie des lasers depuis les balises du bord et lit où ressort chaque laser et de quelle couleur. Il place ses hypothèses sur la grille, peut sonder une case, puis soumet sa carte. Un mode multijoueur à deux permet à chacun de cacher ses corps et de deviner ceux de l'autre, tour par tour. Casse-tête de rayons réfléchis et de mélange de couleurs, fond spatial violet sombre.">
 <script src="config.js"></script>
+<script src="../shared/config.js"></script>
 <script src="../shared/vendor/supabase.js"></script>
+<script src="../shared/tablee.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -22,7 +24,8 @@
 html,body{margin:0}
 body{background:radial-gradient(1200px 600px at 20% -10%,#2a1a55 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 h1,h2,.num,summary{font-family:"Chakra Petch",Nunito,sans-serif}
-.home{flex-basis:100%;color:var(--mute);text-decoration:none;font-weight:700;font-size:14px}.home:hover{color:var(--acc)}
+.homebar{flex-basis:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px}
+.home{color:var(--mute);text-decoration:none;font-weight:700;font-size:14px}.home:hover{color:var(--acc)}
 .top{padding:18px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;max-width:1240px;margin:0 auto}
 h1{margin:0;font-size:clamp(30px,4.5vw,44px);line-height:1.05;letter-spacing:-.01em}
 .top p{margin:0;color:var(--mute);max-width:62ch}
@@ -112,7 +115,7 @@ input{font:16px Nunito;min-height:44px;border-radius:10px;border:2px solid #3d38
 </head>
 <body>
 <header class="top">
-  <a class="home" href="../">← Tablée</a>
+  <div class="homebar"><a class="home" href="../">← Tablée</a><span data-tablee-bar></span></div>
   <h1>Écho stellaire</h1>
   <p>Des corps célestes se cachent dans ce secteur de la nébuleuse. Envoyez des lasers depuis les balises, notez où ils ressortent et de quelle couleur, puis dressez la carte du secteur.</p>
 </header>
@@ -843,5 +846,6 @@ window.claude?.hot?.snapshot?.(()=>SOLO||S);
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }
 </script>
+<script>Tablee.init({ game:'echo-stellaire', nickKey:'echo.nick' });</script>
 </body>
 </html>

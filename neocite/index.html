@@ -7,6 +7,7 @@
 <meta name="description" content="Néocité : achetez les secteurs d'une mégapole sous les néons, équipez-les d'antennes et de tours, encaissez les loyers. Seul contre des bots ou entre amis.">
 <script src="../shared/config.js"></script>
 <script src="../shared/vendor/supabase.js"></script>
+<script src="../shared/tablee.js"></script>
 <script src="engine.js"></script>
 <script src="sound.js"></script>
 <script src="fx.js"></script>
@@ -215,6 +216,7 @@ label.mod small{display:block;color:var(--mute);font-size:12.5px;line-height:1.3
     <a class="back" href="../">← Tablée</a>
     <h1><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M4 27V13h5v14M11 27V5h6v22M19 27V10h7v17" fill="none" stroke="#ff3df2" stroke-width="2" style="filter:drop-shadow(0 0 4px #ff3df2)"/><path d="M14 2v3" stroke="#3df2ff" stroke-width="2"/></svg><span class="neon">Néocité</span></h1>
     <span class="sp"></span>
+    <span data-tablee-bar></span>
     <span class="small" id="roundinfo"></span>
     <button class="btn small" id="snd" data-act="sound"></button>
     <button class="btn small" id="mus" data-act="music"></button>
@@ -1158,5 +1160,6 @@ document.addEventListener('keydown', e => {
 })();
 })();
 </script>
+<script>Tablee.init({ game:'neocite', nickKey:'neocite.nick' });</script>
 </body>
 </html>
