@@ -134,6 +134,7 @@
   function musicTick() {
     if (!ctx || !mGain) return;
     const beat = 0.5;
+    if (mNext < ctx.currentTime) mNext = ctx.currentTime + 0.05; // onglet en arrière-plan : on ne rattrape pas les notes manquées
     while (mNext < ctx.currentTime + 0.6) {
       const t = mNext, bar = Math.floor(mStep / 16), pos = mStep % 16;
       if (pos === 0) DRONES[bar % 4].forEach(f => { mnote(f, t, 0.05, beat * 16 + 0.5, 'triangle', 1.2); mnote(f * 1.003, t, 0.03, beat * 16 + 0.5, 'sine', 1.5); });

@@ -160,6 +160,7 @@
   function musicTick() {
     if (!ctx || !mGain) return;
     const e8 = 0.24; // une croche
+    if (mNext < ctx.currentTime) mNext = ctx.currentTime + 0.05; // onglet en arrière-plan : on ne rattrape pas les notes manquées
     while (mNext < ctx.currentTime + 0.6) {
       const t = mNext, bar = Math.floor(mStep / 6), pos = mStep % 6;
       const ci = bar % CHORDS.length;

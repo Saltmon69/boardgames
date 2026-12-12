@@ -13,6 +13,8 @@
 <script src="sound.js"></script>
 <script src="fx.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌃</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* Néocité : une mégapole la nuit, pluie et enseignes au néon.
@@ -183,12 +185,15 @@ table.t tr.cur td{color:var(--gold);font-weight:700}
 .logo{animation:flick 7s infinite}
 @keyframes flick{0%,91%,93%,96%,100%{opacity:1}92%,95%{opacity:.35}}
 header.top h1 .neon{animation:flick 9s infinite 2s}
-.rainfx{position:fixed;inset:-40% 0 0;pointer-events:none;z-index:-1;opacity:.35;
-  background:repeating-linear-gradient(100deg,transparent 0 46px,#3df2ff22 46px 47px,transparent 47px 140px),repeating-linear-gradient(98deg,transparent 0 80px,#ff3df21c 80px 81px,transparent 81px 210px);
-  background-size:300px 300px,420px 420px;animation:rainfall 1.4s linear infinite}
-@keyframes rainfall{to{background-position:-50px 300px,-60px 420px}}
+/* Pluie : deux calques déplacés par transform (animé par la carte graphique, sans repeindre l'écran à chaque image). */
+.rainfx{position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.35;overflow:hidden}
+.rainfx::before,.rainfx::after{content:"";position:absolute;left:0;right:-60px;top:-420px;bottom:0;will-change:transform;animation:rainA 1.4s linear infinite}
+.rainfx::before{background:repeating-linear-gradient(100deg,transparent 0 46px,#3df2ff22 46px 47px,transparent 47px 140px);background-size:300px 300px}
+.rainfx::after{background:repeating-linear-gradient(98deg,transparent 0 80px,#ff3df21c 80px 81px,transparent 81px 210px);background-size:420px 420px;animation-name:rainB}
+@keyframes rainA{to{transform:translate(-50px,300px)}}
+@keyframes rainB{to{transform:translate(-60px,420px)}}
 .pl .cash{transition:text-shadow .2s}
-@media (prefers-reduced-motion:reduce){.rainfx,.logo,header.top h1 .neon,.pawn.turn{animation:none}.gcard.flip{animation:none}}
+@media (prefers-reduced-motion:reduce){.rainfx::before,.rainfx::after,.logo,header.top h1 .neon,.pawn.turn{animation:none}.gcard.flip{animation:none}}
 .mods{border:1px solid var(--line);border-radius:10px;margin:12px 0 0;padding:6px 10px 8px}
 .mods legend{font:800 12px Orbitron,sans-serif;letter-spacing:.1em;color:var(--acc);padding:0 6px}
 label.mod{display:flex;gap:8px;align-items:flex-start;margin:6px 0 0;color:var(--ink);font-weight:500;cursor:pointer}
