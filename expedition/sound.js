@@ -3,33 +3,7 @@
    window.ExpeditionSound.play(nom, volume) ; .muted ; .toggle() */
 (function (root) {
   'use strict';
-  const KEY = 'expedition.sound';
   let ctx = null, master = null, noiseBuf = null;
-  let muted = false;
-  try { muted = localStorage.getItem(KEY) === 'off'; } catch (e) {}
-
-  function init() {
-    if (ctx) return ctx;
-    const AC = root.AudioContext || root.webkitAudioContext;
-    if (!AC) return null;
-    ctx = new AC();
-    master = ctx.createGain();
-    master.gain.value = 0.55;
-    const comp = ctx.createDynamicsCompressor();
-    master.connect(comp); comp.connect(ctx.destination);
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < d.length; i++) { // bruit « brun », plus doux que le blanc
-      const w = Math.random() * 2 - 1;
-      last = (last + 0.02 * w) / 1.02;
-      d[i] = i % 2 ? last * 3.5 : w * 0.5 + last * 1.5;
-    }
-    return ctx;
-  }
-  // Les navigateurs n'autorisent le son qu'après un geste de l'utilisateur.
-  const unlock = () => { if (init() && ctx.state === 'suspended') ctx.resume().catch(() => {}); };
-  ['pointerdown', 'keydown'].forEach(ev => root.addEventListener(ev, unlock, { capture: true, passive: true }));
 
   function env(g, t, a, peak, dec) {
     g.gain.setValueAtTime(0.0001, t);
@@ -95,16 +69,10 @@
     lose: (t, v) => { [N.A5, N.E5, N.B4, N.A4].forEach((f, i) => marimba(f, t + i * 0.16, 0.3 * v, 0.7)); drum(80, t + 0.64, 0.4 * v); }
   };
 
-  const api = {
-    get muted() { return muted; },
-    toggle() { muted = !muted; try { localStorage.setItem(KEY, muted ? 'off' : 'on'); } catch (e) {} if (!muted) api.play('turn'); return muted; },
-    play(name, vol, delay) {
-      if (muted || !SOUNDS[name]) return;
-      if (!init() || ctx.state === 'closed') return;
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-      try { SOUNDS[name](ctx.currentTime + 0.01 + (delay || 0), vol === undefined ? 1 : vol); } catch (e) {}
-    },
-    names: Object.keys(SOUNDS)
-  };
-  root.ExpeditionSound = api;
+  root.ExpeditionSound = root.TableeAudio.create({
+    key: 'expedition', volume: 0.55,
+    noise: { seconds: 2, brown: true },
+    onInit: k => { ctx = k.ctx; master = k.master; noiseBuf = k.noiseBuf; },
+    sounds: SOUNDS, unmuteSound: 'turn'
+  }).api;
 })(window);

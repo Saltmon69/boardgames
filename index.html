@@ -113,6 +113,7 @@ footer{color:var(--mute);font-size:13px;padding:0 0 30px}
 </div>
 
 <!-- Scripts en fin de page : l'en-tête et le décor s'affichent sans attendre leur téléchargement. -->
+<script src="shared/util.js"></script>
 <script src="shared/config.js"></script>
 <script src="shared/vendor/supabase.js"></script>
 <script src="shared/presence.js"></script>
@@ -142,11 +143,9 @@ const GAMES = [
     art:`<svg class="art" viewBox="0 0 300 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="btn" cx=".5" cy="1" r="1"><stop offset="0" stop-color="#1d4a5a"/><stop offset=".6" stop-color="#12222c"/><stop offset="1" stop-color="#0c1620"/></radialGradient></defs><rect width="300" height="120" fill="url(#btn)"/><path d="M0 104 Q37 94 75 104 T150 104 T225 104 T300 104 V120 H0z" fill="#16384a"/><path d="M236 120 C230 90 250 70 262 56 C272 44 266 30 256 34" fill="none" stroke="#2f8f7f" stroke-width="9" stroke-linecap="round"/><g fill="#f0b94a" stroke="#8a5a14" stroke-width="1.2"><circle cx="58" cy="88" r="9"/><circle cx="74" cy="94" r="8"/><circle cx="64" cy="76" r="8"/></g><g transform="translate(112 52) rotate(-12)"><rect x="-17" y="-17" width="34" height="34" rx="7" fill="#f1e4c8"/><g fill="#7a2018"><circle cx="-8" cy="-8" r="3.2"/><circle cx="8" cy="8" r="3.2"/><circle cx="0" cy="0" r="3.2"/><circle cx="8" cy="-8" r="3.2"/><circle cx="-8" cy="8" r="3.2"/></g></g><g transform="translate(160 62) rotate(8)"><rect x="-17" y="-17" width="34" height="34" rx="7" fill="#f1e4c8"/><g fill="#7a2018"><circle cx="-8" cy="-8" r="3.2"/><circle cx="8" cy="8" r="3.2"/><circle cx="0" cy="0" r="3.2"/><circle cx="8" cy="-8" r="3.2"/><circle cx="-8" cy="8" r="3.2"/></g></g><g transform="translate(205 48) rotate(-4)"><rect x="-17" y="-17" width="34" height="34" rx="7" fill="#f1e4c8"/><g fill="#7a2018"><circle cx="-8" cy="-8" r="3.2"/><circle cx="8" cy="8" r="3.2"/><circle cx="0" cy="0" r="3.2"/><circle cx="8" cy="-8" r="3.2"/><circle cx="-8" cy="8" r="3.2"/></g></g></svg>` }
 ];
 const NICK_KEYS = { 'echo-stellaire':'echo.nick', 'expedition':'expedition.nick', 'neocite':'neocite.nick', 'chaudron':'chaudron.nick', 'butin':'butin.nick' };
-const AL = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const { AL, esc, newCode } = window.TableeUtil;   // shared/util.js
 
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const newCode = () => Array.from({length:4}, () => AL[Math.floor(Math.random()*AL.length)]).join('');
 const here = () => location.origin + location.pathname;
 
 function renderGames(){

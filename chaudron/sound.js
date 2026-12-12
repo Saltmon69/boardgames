@@ -3,35 +3,7 @@
    window.ChaudronSound.play(nom, volume, délai) ; .muted ; .toggle() ; .music ; .toggleMusic() */
 (function (root) {
   'use strict';
-  const KEY = 'chaudron.sound', MKEY = 'chaudron.music';
-  let ctx = null, master = null, dry = null, wet = null, noiseBuf = null;
-  let muted = false, musicOn = false;
-  try { muted = localStorage.getItem(KEY) === 'off'; musicOn = localStorage.getItem(MKEY) === 'on'; } catch (e) {}
-
-  function init() {
-    if (ctx) return ctx;
-    const AC = root.AudioContext || root.webkitAudioContext;
-    if (!AC) return null;
-    ctx = new AC();
-    master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.5;
-    const comp = ctx.createDynamicsCompressor();
-    master.connect(comp); comp.connect(ctx.destination);
-    // Réverbération : réponse impulsionnelle fabriquée avec du bruit qui décroît.
-    const len = Math.floor(ctx.sampleRate * 2.4), ir = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
-    const conv = ctx.createConvolver(); conv.buffer = ir;
-    dry = ctx.createGain(); dry.gain.value = 1; dry.connect(master);
-    wet = ctx.createGain(); wet.gain.value = 0.32; wet.connect(conv); conv.connect(master);
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    if (musicOn) startMusic();
-    return ctx;
-  }
-  // Les navigateurs n'autorisent le son qu'après un geste de l'utilisateur.
-  const unlock = () => { if (init() && ctx.state === 'suspended') ctx.resume().catch(() => {}); };
-  ['pointerdown', 'keydown'].forEach(ev => root.addEventListener(ev, unlock, { capture: true, passive: true }));
+  let ctx = null, dry = null, wet = null, noiseBuf = null;
 
   function out(node, rev) {
     node.connect(dry);
@@ -120,7 +92,7 @@
 
   /* ===== Musique d'ambiance (désactivée par défaut) =====
      Une nappe grave en ré dorien, des notes de harpe au hasard et le chaudron qui bouillonne. */
-  let mGain = null, mTimer = null, mNext = 0, mStep = 0;
+  let mGain = null, mStep = 0;
   const HARP = [NT.D4, NT.E4, NT.F4, NT.A4, NT.B4, NT.C5, NT.D5, NT.E5, NT.F5, NT.A5];
   const DRONES = [[73.42, 110, 146.83], [65.41, 98, 130.81], [87.31, 130.81, 174.61], [73.42, 110, 164.81]];
   function mnote(f, t, vol, dec, type, a) {
@@ -131,52 +103,25 @@
     const s = ctx.createGain(); s.gain.value = 0.8; g.connect(s); s.connect(wet);
     o.start(t); o.stop(t + dec + 0.05);
   }
-  function musicTick() {
-    if (!ctx || !mGain) return;
-    const beat = 0.5;
-    if (mNext < ctx.currentTime) mNext = ctx.currentTime + 0.05; // onglet en arrière-plan : on ne rattrape pas les notes manquées
-    while (mNext < ctx.currentTime + 0.6) {
-      const t = mNext, bar = Math.floor(mStep / 16), pos = mStep % 16;
+  const music = {
+    volume: 0.9, fadeIn: 2, lookahead: 0.6, interval: 200,
+    start(g) { mGain = g; mStep = 0; },
+    note(t) {
+      const beat = 0.5;
+      const bar = Math.floor(mStep / 16), pos = mStep % 16;
       if (pos === 0) DRONES[bar % 4].forEach(f => { mnote(f, t, 0.05, beat * 16 + 0.5, 'triangle', 1.2); mnote(f * 1.003, t, 0.03, beat * 16 + 0.5, 'sine', 1.5); });
       if (Math.random() < 0.38) mnote(HARP[Math.floor(Math.random() * HARP.length)], t, 0.045, 2.2, 'triangle');
       if (Math.random() < 0.12) { const f = 250 + Math.random() * 400; const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 2.2, t + 0.06); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.03, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08); o.connect(g); g.connect(mGain); o.start(t); o.stop(t + 0.1); }
-      mNext += beat; mStep++;
-    }
-  }
-  function startMusic() {
-    if (!ctx || mGain) return;
-    mGain = ctx.createGain(); mGain.gain.value = 0.0001; mGain.connect(master);
-    mGain.gain.exponentialRampToValueAtTime(0.9, ctx.currentTime + 2);
-    mNext = ctx.currentTime + 0.1; mStep = 0;
-    mTimer = setInterval(musicTick, 200);
-  }
-  function stopMusic() {
-    if (!mGain) return;
-    const g = mGain; mGain = null; clearInterval(mTimer);
-    try { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setValueAtTime(g.gain.value, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.8); } catch (e) {}
-    setTimeout(() => { try { g.disconnect(); } catch (e) {} }, 1000);
-  }
-
-  const api = {
-    get muted() { return muted; },
-    get music() { return musicOn; },
-    play(name, vol, delay) {
-      if (muted || !SOUNDS[name]) return;
-      if (!init()) return;
-      try { SOUNDS[name](ctx.currentTime + 0.01 + (delay || 0), vol === undefined ? 1 : vol); } catch (e) {}
-    },
-    toggle() {
-      muted = !muted;
-      try { localStorage.setItem(KEY, muted ? 'off' : 'on'); } catch (e) {}
-      if (init()) master.gain.setTargetAtTime(muted ? 0 : 0.5, ctx.currentTime, 0.05);
-      return muted;
-    },
-    toggleMusic() {
-      musicOn = !musicOn;
-      try { localStorage.setItem(MKEY, musicOn ? 'on' : 'off'); } catch (e) {}
-      if (init()) { if (musicOn) startMusic(); else stopMusic(); }
-      return musicOn;
+      mStep++;
+      return beat;
     }
   };
-  root.ChaudronSound = api;
+
+  root.ChaudronSound = root.TableeAudio.create({
+    key: 'chaudron', volume: 0.5,
+    reverb: { seconds: 2.4, decay: 3, wet: 0.32 },  // réverbération de crypte
+    noise: { seconds: 1 },
+    onInit: k => { ctx = k.ctx; dry = k.dry; wet = k.wet; noiseBuf = k.noiseBuf; },
+    sounds: SOUNDS, music
+  }).api;
 })(window);

@@ -192,12 +192,15 @@ table.res tr.win td{color:var(--gold)}
 <div id="ov"></div>
 
 <!-- Scripts en fin de page : l'en-tête et le décor s'affichent sans attendre leur téléchargement. -->
+<script src="../shared/util.js"></script>
 <script src="../shared/config.js"></script>
 <script src="../shared/vendor/supabase.js"></script>
 <script src="../shared/presence.js"></script>
 <script src="../shared/tablee.js"></script>
+<script src="../shared/room.js"></script>
 <script src="../shared/net.js"></script>
 <script src="engine.js"></script>
+<script src="../shared/audio.js"></script>
 <script src="sound.js"></script>
 <script src="fx.js"></script>
 <script>
@@ -208,12 +211,7 @@ const SFX = window.ButinSound;
 const FX = window.ButinFX;
 const $ = id => document.getElementById(id);
 const q = s => document.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ return null; } }
-function ss(k,v){ try{ if(v===undefined) return sessionStorage.getItem(k); if(v===null) sessionStorage.removeItem(k); else sessionStorage.setItem(k,v); }catch(e){ return null; } }
-const AL = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const rid = () => Math.random().toString(36).slice(2, 10);
-const newCode = () => Array.from({length:4}, () => AL[Math.floor(Math.random()*AL.length)]).join('');
+const { AL, esc, ls, ss, rid, newCode } = window.TableeUtil;   // shared/util.js
 const BOTS = ['Barbe-Grise','Jambe-de-Bois','Anne la Rousse','Le Borgne','Perroquet','Mains-Sales'];
 const MAXP = E.MAXP;
 const NICK = 'butin.nick';

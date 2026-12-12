@@ -13,10 +13,13 @@ Des jeux de société à jouer dans le navigateur, seul ou entre amis. La page d
 ## Organisation
 
 - `index.html` : le hub Tablée. Pour ajouter un jeu, ajoutez une entrée au tableau `GAMES` en haut du script.
+- `shared/util.js` : petits outils communs (échappement HTML, stockage du navigateur, codes de partie). À inclure en premier.
 - `shared/config.js` : adresse du projet Supabase et clé publique (publishable / anon), communes à tout le site.
 - `shared/tablee.js` : le compte Tablée dans les jeux (pseudo du profil, pastille « amis en ligne », bannière d'invitation, présence « joue à … »). Chaque jeu l'inclut et appelle `Tablee.init({ game, nickKey })`, avec un `<span data-tablee-bar></span>` dans son en-tête.
 - `shared/presence.js` : la présence « en ligne, joue à … », visible seulement par ses amis (un canal temps réel privé par joueur, réservé à lui et à ses amis par les règles de `schema.sql`). Utilisé par le hub et `shared/tablee.js`.
-- `shared/net.js` : le multijoueur en ligne commun (salon, présence, vues, actions), avec sauvegarde de la partie en base et reprise par un autre joueur si l'hôte part. Utilisé par Expédition, Néocité, Chaudron et Butin.
+- `shared/room.js` : salon temps réel générique (présence + messages) sur la connexion unique du joueur. Base de `shared/net.js`, utilisé directement par Écho stellaire (où chaque joueur répond lui-même aux questions sur son secteur caché).
+- `shared/net.js` : le multijoueur en ligne commun (salon, présence, vues, actions), avec sauvegarde de la partie en base et reprise par un autre joueur si l'hôte part. Utilisé par Expédition, Néocité, Chaudron et Butin (modèle « hôte »).
+- `shared/audio.js` : moteur de son commun (contexte audio, volume, réverbération, réglages son et musique, ordonnanceur de musique). Chaque jeu garde ses sons et sa musique dans son `sound.js`.
 - `shared/vendor/supabase.js` : supabase-js 2.119.1 (licence MIT), utilisé par le hub et les jeux.
 - `supabase/schema.sql` : tables et règles de sécurité des comptes (profils, amitiés, invitations) et sauvegarde des parties en ligne (`rooms`, fonctions `room_save` / `room_load`).
 - `tools/check-scripts.js` : vérifie la syntaxe de tous les scripts (à lancer en local : `node tools/check-scripts.js`). Les parties simulées de chaque jeu sont dans `<jeu>/test/sim.js`.

@@ -1,5 +1,5 @@
 // Tablée : le compte du joueur dans les jeux.
-// À inclure après shared/config.js, shared/vendor/supabase.js et shared/presence.js, puis :
+// À inclure après shared/util.js, shared/config.js, shared/vendor/supabase.js et shared/presence.js, puis :
 //   Tablee.init({ game:'butin', nickKey:'butin.nick' });
 // et placer <span data-tablee-bar></span> là où la pastille du compte doit apparaître.
 //
@@ -18,7 +18,7 @@ const GAME_NAMES = {
   'chaudron':'Chaudron', 'butin':'Butin'
 };
 const gameName = id => GAME_NAMES[id] || id;
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const { esc } = window.TableeUtil;   // shared/util.js
 const hub = () => new URL('../', location.href).href;
 const gameUrl = (id, code) => new URL('../' + id + '/?join=' + encodeURIComponent(code), location.href).href;
 

@@ -192,11 +192,12 @@ input{font:16px Nunito;min-height:44px;border-radius:10px;border:2px solid #3d38
 </main>
 <div class="overlay" id="ov"><div class="card"><h2 id="ovt"></h2><p id="ovp"></p><div class="row"><button class="btn" id="ovclose">Voir le secteur</button><button class="btn primary" data-new="again">Nouveau secteur</button></div></div></div>
 <!-- Scripts en fin de page : l'en-tête et le décor s'affichent sans attendre leur téléchargement. -->
-<script src="config.js"></script>
+<script src="../shared/util.js"></script>
 <script src="../shared/config.js"></script>
 <script src="../shared/vendor/supabase.js"></script>
 <script src="../shared/presence.js"></script>
 <script src="../shared/tablee.js"></script>
+<script src="../shared/room.js"></script>
 <script>
 {
 /* ===== Moteur pur (aucun DOM) : réutilisable côté serveur pour un futur mode multijoueur ===== */
@@ -294,7 +295,7 @@ function generate(seed,mode){
 window.EchoEngine = {W,H,PORTS,PIECES,MIXES,generate,boardMap,trace,orient,piecesFor};
 
 /* ===== État de partie : actions sérialisables (prêtes à transiter par le réseau plus tard) ===== */
-const AL='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const { AL, esc, ls, ss, rid } = window.TableeUtil;   // shared/util.js
 const newCode=m=>Array.from({length:4},()=>AL[Math.floor(Math.random()*AL.length)]).join('')+'-'+m;
 let S, SOL, SMAP;
 function fresh(code){ return {code, mode:code.slice(-1), shots:[], hypo:{}, tries:2, status:'play', sel:null, rot:0, flip:false, focus:null, probe:false}; }
@@ -337,8 +338,6 @@ const cellName=(x,y)=>`colonne ${x+1}, ligne ${y+1}`;
 const art=col=>({R:'un corps rouge',Y:'un corps jaune',B:'un corps bleu',W:'un corps blanc',T:'un prisme',K:'un trou noir'})[col];
 function hypoMap(){ return boardMap(Object.entries(S.hypo).map(([id,h])=>({id,cells:h.cells}))); }
 function msg(t){ S.msg=t; }
-function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v);}catch(e){return null} }
-function ss(k,v){ try{ if(v===undefined) return sessionStorage.getItem(k); if(v===null) sessionStorage.removeItem(k); else sessionStorage.setItem(k,v);}catch(e){return null} }
 function save(){ if(S.lobby) return; if(S.multi) ss('echo4.multi', JSON.stringify(S)); else ls('echo4.state', JSON.stringify(S)); }
 function saveBest(){ const k='echo.best'+S.mode, b=+ls(k)||0; if(!b||S.shots.length<b) ls(k,String(S.shots.length)); }
 function bestTxt(){ const b=+ls('echo.best'+S.mode); return b?`Votre record en mode ${S.mode==='E'?'expert':'base'} : ${b}.`:''; }
@@ -483,8 +482,6 @@ let ROOMNS, ROOM=null, MULTI=null, SOLO=null, OPP=null, lastPres='';
 const LOBBY={multi:true, lobby:true, phase:'setup', ready:true, mine:{}, hypo:{}, qs:[], shots:[], status:'play', mode:'B', code:'', msg:''};
 const BASE=piecesFor('B');
 const SOLID={S:[0,1,2,3],tl:[0,3],tr:[0,1],br:[1,2],bl:[2,3]};
-const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const rid=()=>Array.from({length:8},()=>AL[Math.floor(Math.random()*AL.length)]).join('');
 function freshM(code,nick,host){ return {multi:true, room:code, code, pid:rid(), nick, host:!!host, phase:'setup', ready:false, mine:{}, qs:[], hypo:{}, shots:[], sel:'w', rot:0, flip:false, probe:false, focus:null, status:'play', mode:'B', msg:'', tries:0}; }
 function tgt(){ return S.multi && S.phase==='setup' ? S.mine : S.hypo; }
 function canEdit(){ if(S.lobby||S.status!=='play') return false; if(!S.multi) return true; return S.phase==='setup' ? !S.ready : S.phase==='play'; }
@@ -751,7 +748,7 @@ function act(a){
 function renderMP(){
   const mp=document.getElementById('mp');
   if(ROOMNS===undefined){ mp.innerHTML='<p class="small">Connexion au salon…</p>'; return; }
-  if(ROOMNS===null){ mp.innerHTML = window.ECHO_CONFIG ? '<h2>Multijoueur non configuré</h2><p class="small">Renseignez l\'adresse et la clé Supabase dans config.js (voir le README). Le mode solo reste disponible.</p>' : '<h2>Multijoueur indisponible ici</h2><p class="small">Le jeu à deux passe par claude.ai : ouvrez la page en étant connecté. Votre ami doit avoir été invité sur cette page (menu Partager). Le mode solo reste disponible.</p>'; return; }
+  if(ROOMNS===null){ mp.innerHTML = window.TABLEE_CONFIG ? '<h2>Multijoueur non configuré</h2><p class="small">Renseignez l\'adresse et la clé Supabase dans shared/config.js (voir le README). Le mode solo reste disponible.</p>' : '<h2>Multijoueur indisponible ici</h2><p class="small">Le jeu à deux passe par claude.ai : ouvrez la page en étant connecté. Votre ami doit avoir été invité sur cette page (menu Partager). Le mode solo reste disponible.</p>'; return; }
   if(S.lobby){
     mp.innerHTML=`<h2>Jouer à deux</h2>
       <label class="small" for="nick">Votre pseudo</label>
@@ -802,26 +799,10 @@ document.querySelector('.modes').addEventListener('click',e=>{
   const b=e.target.closest('[data-view]'); if(!b) return; hideOv();
   S = b.dataset.view==='solo' ? SOLO : (MULTI||LOBBY); render();
 });
-/* Supabase Realtime (hébergement indépendant) : même interface que le salon claude.ai — join(nom) → presence / peers / onPeers / leave */
-function supabaseRooms(cfg){
-  return { join: name=>new Promise((res,rej)=>{
-    const me=rid()+rid(), sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'echo-rt-'+me}});
-    const ch=sb.channel(name,{config:{presence:{key:me}}}); let cur=[], subs=[], mine={}, done=false;
-    const rebuild=()=>{ const st=ch.presenceState(); cur=Object.entries(st).map(([k,a])=>{ const last=a[a.length-1]||{}; return {peer:k,sameTab:k===me,isMe:k===me,kind:'viewer',guest:false,by:null,presence:(last.p&&typeof last.p==='object')?last.p:{},updatedAt:Date.now()}; }); subs.forEach(f=>f({peers:cur})); };
-    ch.on('presence',{event:'sync'},rebuild);
-    ch.subscribe(st=>{
-      if(st==='SUBSCRIBED'){ if(done){ ch.track({p:mine}).catch(()=>{}); return; } done=true;
-        res({ name, peers:()=>cur, connected:()=>true,
-          presence:async p=>{ mine={...mine,...p}; await ch.track({p:mine}); },
-          onPeers:f=>{ subs.push(f); return ()=>{ subs=subs.filter(x=>x!==f); }; },
-          leave:async()=>{ try{ await ch.untrack(); }catch(e){} await sb.removeChannel(ch); try{ sb.realtime.disconnect(); }catch(e){} } }); }
-      else if((st==='CHANNEL_ERROR'||st==='TIMED_OUT')&&!done){ done=true; rej(new Error(st)); }
-    });
-  }) };
-}
+/* Salon : shared/room.js (la connexion temps réel unique de Tablée, même interface que le salon claude.ai :
+   join(nom) → presence / peers / onPeers / leave). Sinon, le salon de claude.ai si la page y est ouverte. */
 async function initRoom(){
-  const cfg=window.ECHO_CONFIG;
-  if(cfg&&cfg.supabaseUrl&&cfg.supabaseKey&&window.supabase){ try{ ROOMNS=supabaseRooms(cfg); }catch(e){ ROOMNS=null; } }
+  if(window.TableeRoom && window.TableeRoom.client()) ROOMNS = window.TableeRoom;
   else try{ ROOMNS = window.claude && window.claude.use ? await window.claude.use('room') : null; }catch(e){ ROOMNS=null; }
   if(MULTI&&ROOMNS) joinRoom(MULTI.room);
   if(S&&S.multi) render();
