@@ -20,6 +20,7 @@ const { rid } = window.TableeUtil;   // shared/util.js
 const TAKEOVER_MS = 9000;   // absence de l'hôte avant reprise (laisse le temps à un simple rechargement)
 const SAVE_MS = 900;        // au plus une sauvegarde en base toutes les 0,9 s
 const RESEND_MS = 2500;     // renvoi d'une action restée sans réponse
+const REBIND_MS = 12000;    // un joueur revenu avec une autre clé la récupère après 12 s sans l'ancienne
 
 // Connexion : celle de shared/room.js (la connexion unique du joueur, voir shared/tablee.js).
 const makeClient = () => window.TableeRoom ? window.TableeRoom.client() : null;
@@ -101,11 +102,14 @@ function create(A){
     A.set({ NET, G, V:null, MODE:G ? 'multi' : 'lobby' });
     saved = '';
     A.save();
-    // Clés du joueur : les messages chiffrés attendent qu'elles soient prêtes (file d'attente).
-    later(() => loadKeys(NET.kp).then(K => {
+    // Clés du joueur : prêtes (et sauvegardées dans l'onglet) AVANT d'entrer dans le salon, pour que
+    // la présence annonce dès le départ la clé définitive. Sinon l'hôte pouvait retenir pour la place
+    // une clé absente ou provisoire, et ce joueur ne recevait plus rien de lisible.
+    const keys = loadKeys(NET.kp).then(K => {
       NET.K = K; NET.kp = K ? { pub:K.pub, priv:K.jwk } : null;
-      if(st().NET===NET){ A.save(); NET.lastPres = ''; pushPresence(true); }
-    }));
+      if(st().NET===NET) A.save();
+    });
+    later(() => keys);
     const c = makeClient();
     if(!c){ NET.status = 'erreur'; A.render(); return; }
     NET.sb = c.sb; NET.shared = c.shared;
@@ -133,10 +137,10 @@ function create(A){
         if(!cur()) return;
         const g = st().G;
         if(g && r && r.gid===g.gid && (r.epoch || 0) > (g.epoch || 0)) demote();
-        go();
+        keys.then(go);
         if(st().G) A.scheduleBot();
       });
-    } else go();
+    } else keys.then(go);
   }
 
   function leave(){
@@ -208,6 +212,8 @@ function create(A){
     const b = bound(pid);
     return NET.peers.some(x => x.pid===pid && (!b || x.pk===b));
   };
+  // Présence la plus récente annoncée pour cet identifiant (la dernière arrivée).
+  const lastPeer = pid => { const { NET } = st(); const a = NET ? NET.peers.filter(p => p.pid===pid) : []; return a[a.length - 1] || null; };
   const hostPeer = () => {
     const { NET } = st();
     return NET && NET.peers.filter(p => p.host).sort((a, b) => ((b.ep || 0) - (a.ep || 0)) || (a.pid < b.pid ? -1 : 1))[0];
@@ -227,6 +233,7 @@ function create(A){
         const rival = NET.peers.find(p => p.host && p.pid!==NET.pid && p.gid===G.gid && (!G.pks || (bound(p.pid) && p.pk===bound(p.pid)))
           && ((p.ep || 0) > ep || ((p.ep || 0)===ep && p.pid < NET.pid)));
         if(rival){ demote(); send('hello', { from:NET.pid }); pushPresence(); A.render(); return; }
+        if(rebind(G)) return;
         // Un joueur remplacé par un bot qui revient reprend sa place.
         let ch = false;
         G.players.forEach(p => { if(p.sub && present(p.pid) && canReclaim(p)){ p.bot = false; p.sub = false; ch = true; } });
@@ -241,6 +248,42 @@ function create(A){
       watchHost();
     }
     A.render();
+  }
+
+  // Un joueur peut revenir avec une autre clé (onglet rouvert, clé perdue par le navigateur, clé
+  // retenue trop tôt). Sans rien faire, il resterait « déconnecté » pour toujours et ne pourrait plus
+  // lire ses vues. Si la clé retenue pour sa place n'est plus annoncée par personne pendant REBIND_MS
+  // alors que ce joueur est là, on retient sa nouvelle clé. Un intrus ne peut donc pas voler la place
+  // d'un joueur connecté (sa clé est toujours annoncée) ; au pire celle d'un absent, comme un bot.
+  let rebindT = null;
+  function rebind(G){
+    const { NET } = st();
+    if(!G.pks) return false;
+    NET.mis = NET.mis || {};
+    const now = Date.now(); let changed = false, wait = 0;
+    G.players.forEach(pl => {
+      const pid = pl.pid, b = bound(pid);
+      if(!pid || pid===NET.pid || !b) return;
+      const mine = NET.peers.filter(x => x.pid===pid);
+      if(!mine.length || mine.some(x => x.pk===b)){ delete NET.mis[pid]; return; }
+      if(!NET.mis[pid]){
+        NET.mis[pid] = now;
+        console.warn('Tablée : ' + pl.name + ' est revenu avec une autre clé de chiffrement ; nouvelle clé retenue dans ' + (REBIND_MS / 1000) + ' s s\'il ne reprend pas l\'ancienne.');
+      }
+      const left = NET.mis[pid] + REBIND_MS - now;
+      if(left > 0){ wait = Math.max(wait, left); return; }
+      const nk = mine[mine.length - 1].pk;
+      if(typeof nk==='string') G.pks[pid] = nk; else delete G.pks[pid];
+      delete NET.mis[pid]; changed = true;
+      console.info('Tablée : nouvelle clé retenue pour ' + pl.name + '.');
+    });
+    clearTimeout(rebindT); rebindT = null;
+    if(wait) rebindT = setTimeout(() => { const s = st(); if(s.NET===NET && NET.host && s.G) onPresence(); }, wait + 50);
+    if(changed){
+      G.players.forEach(p => { if(p.sub && present(p.pid) && canReclaim(p)){ p.bot = false; p.sub = false; } });
+      A.changed();
+    }
+    return changed;
   }
 
   function demote(){
@@ -327,7 +370,7 @@ function create(A){
     const { NET } = st();
     if(!NET) return [];
     const humans = [{ name:cleanNick(NET.nick), pid:NET.pid, pk:NET.K ? NET.K.pub : null }].concat(
-      NET.seen.filter(pid => pid!==NET.pid).map(pid => NET.peers.find(p => p.pid===pid && !p.host)).filter(Boolean)
+      NET.seen.filter(pid => pid!==NET.pid).map(pid => lastPeer(pid)).filter(p => p && !p.host)
         .map(p => ({ name:cleanNick(p.nick), pid:p.pid, pk:typeof p.pk==='string' ? p.pk : null })));
     const h = humans.slice(0, A.maxPlayers);
     const nb = Math.max(0, Math.min(NET.bots, A.maxPlayers - h.length));
@@ -387,9 +430,15 @@ function create(A){
     if(!m || m.to!==NET.pid) return;
     if(m.box){
       later(async () => {
-        if(st().NET!==NET || !NET.K) return;
-        const d = await unseal(NET.K, m.hp, m.box, 'v:' + NET.pid);
-        if(!d || st().NET!==NET) return;
+        if(st().NET!==NET) return;
+        const d = NET.K ? await unseal(NET.K, m.hp, m.box, 'v:' + NET.pid) : null;
+        if(!d){
+          // L'hôte chiffre pour une autre clé que la nôtre : il retiendra la nouvelle d'ici quelques secondes.
+          if(!NET.warnedBox){ NET.warnedBox = true; console.warn('Tablée : vue de l\'hôte illisible avec la clé de cet onglet (' + (NET.K ? 'clé différente' : 'pas de clé') + ') ; en attente de l\'hôte…'); }
+          return;
+        }
+        NET.warnedBox = false;
+        if(st().NET!==NET) return;
         // Seul un vrai hôte connaît le secret du salon : une vue signée d'un autre secret est d'un intrus.
         if(NET.key && d.k && d.k!==NET.key) return;
         if(d.k) NET.hp = m.hp;
