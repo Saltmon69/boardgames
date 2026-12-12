@@ -8,6 +8,7 @@
 <script src="../shared/config.js"></script>
 <script src="../shared/vendor/supabase.js"></script>
 <script src="../shared/tablee.js"></script>
+<script src="../shared/net.js"></script>
 <script src="engine.js"></script>
 <script src="sound.js"></script>
 <script src="fx.js"></script>
@@ -263,7 +264,7 @@ if(!LEVELS[UI.level]) UI.level = 1;
 
 const isLocal = () => MODE==='solo' || (NET && NET.host);
 function view(){
-  if(isLocal()) return G ? Object.assign(E.view(G, 0), { gid:G.gid }) : null;
+  if(isLocal()) return G ? Object.assign(E.view(G, NK.seat()), { gid:G.gid }) : null;
   return V;
 }
 
@@ -272,7 +273,7 @@ function act(a){
   UI.flash = '';
   if(isLocal()){
     if(!G) return;
-    const err = E.apply(G, 0, a);
+    const err = E.apply(G, NK.seat(), a);
     if(err){ UI.flash = err; if(SFX) SFX.play('err'); render(); return; }
     changed();
   } else if(NET && V){
@@ -308,7 +309,7 @@ function scheduleBot(){
 
 function save(){
   if(MODE==='solo' && G) ls('butin.solo', JSON.stringify(G));
-  if(NET) ss('butin.multi', JSON.stringify({ code:NET.code, pid:NET.pid, nick:NET.nick, host:NET.host, bots:NET.bots, level:NET.level, G:NET.host ? G : null }));
+  if(NET) ss('butin.multi', JSON.stringify(NK.record()));
 }
 
 /* ===== Solo ===== */
@@ -321,127 +322,24 @@ function startSolo(){
   changed();
 }
 
-/* ===== En ligne (Supabase Realtime) =====
-   L'hôte garde l'état complet dans son navigateur, fait rouler les dés et jouer les bots.
-   Il envoie à chaque joueur la vue de la partie ; les invités envoient leurs actions.
-   Rien n'est stocké en base : seulement un canal temps réel « butin-CODE ». */
+/* ===== En ligne : salon, présence et reprise de partie dans shared/net.js =====
+   L'hôte garde l'état complet dans son navigateur et fait jouer les bots ; il envoie à chaque joueur
+   sa propre vue, les invités envoient leurs actions. L'hôte sauvegarde aussi la partie en base :
+   s'il part, un autre joueur la reprend et les absents sont remplacés par un bot jusqu'à leur retour. */
 const CFG = window.TABLEE_CONFIG;
-const ONLINE = !!(CFG && CFG.supabaseUrl && CFG.supabaseKey && window.supabase);
-
-function openRoom(rec){
-  NET = { code:rec.code, pid:rec.pid || rid()+rid(), nick:rec.nick || 'Joueur', host:!!rec.host, bots:rec.bots ?? 0, level:LEVELS[rec.level] ? rec.level : 1,
-          sb:null, ch:null, peers:[], seen:[], pending:null, lastPres:'', status:'connexion' };
-  G = rec.host ? (rec.G || null) : null; V = null;
-  MODE = G ? 'multi' : 'lobby';
-  save();
-  const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth:{ persistSession:false, autoRefreshToken:false, detectSessionInUrl:false, storageKey:'butin-rt-'+NET.pid } });
-  const ch = sb.channel('butin-'+NET.code.toLowerCase(), { config:{ presence:{ key:NET.pid }, broadcast:{ self:false } } });
-  NET.sb = sb; NET.ch = ch;
-  const me = NET;
-  ch.on('presence', { event:'sync' }, () => { if(NET===me) onPresence(); });
-  ch.on('broadcast', { event:'view' }, ({ payload }) => { if(NET===me) onView(payload); });
-  ch.on('broadcast', { event:'act' }, ({ payload }) => { if(NET===me) onAct(payload); });
-  ch.on('broadcast', { event:'hello' }, ({ payload }) => { if(NET===me && NET.host && payload) sendView(payload.from); });
-  ch.subscribe(s => {
-    if(NET!==me) return;
-    if(s==='SUBSCRIBED'){ NET.status = 'ok'; NET.lastPres = ''; pushPresence(true); if(!NET.host) send('hello', { from:NET.pid }); if(NET.host) broadcastViews(); }
-    else if(s==='CHANNEL_ERROR' || s==='TIMED_OUT'){ NET.status = 'erreur'; }
-    render();
-  });
-  render();
-  if(G) scheduleBot();
-}
-function leaveRoom(){
-  if(NET){ const { sb, ch } = NET; try{ ch.untrack(); }catch(e){} sb.removeChannel(ch).catch(()=>{}); try{ sb.realtime.disconnect(); }catch(e){} }
-  clearTimeout(botT);
-  NET = null; G = null; V = null; ss('butin.multi', null);
-  MODE = 'menu'; UI.ov = null; UI.hold = 0;
-  render();
-}
-function send(event, payload){ if(NET && NET.ch && NET.status==='ok') NET.ch.send({ type:'broadcast', event, payload }).catch(()=>{}); }
-function sendAct(){ if(NET && NET.pending) send('act', { from:NET.pid, a:NET.pending.a, ver:NET.pending.ver }); }
-function pushPresence(force){
-  if(!NET || NET.status!=='ok') return;
-  const p = { g:'butin', pid:NET.pid, nick:NET.nick, host:NET.host };
-  if(NET.host){ p.gid = G ? G.gid : null; p.lobby = lobbySeats().map(s => s.name); p.level = NET.level; }
-  const j = JSON.stringify(p);
-  if(!force && j===NET.lastPres) return;
-  NET.lastPres = j; NET.ch.track({ p }).catch(()=>{});
-}
-const present = pid => !!NET && (pid===NET.pid || NET.peers.some(x => x.pid===pid));
-function onPresence(){
-  const st = NET.ch.presenceState();
-  NET.peers = Object.values(st).map(a => (a[a.length-1] || {}).p).filter(p => p && p.g==='butin' && typeof p.pid==='string');
-  NET.peers.forEach(p => { if(!NET.seen.includes(p.pid)) NET.seen.push(p.pid); });
-  if(NET.host){
-    if(G){ // un joueur remplacé par un bot qui revient reprend sa place
-      let ch = false;
-      G.players.forEach(p => { if(p.sub && present(p.pid)){ p.bot = false; p.sub = false; ch = true; } });
-      if(ch){ changed(); return; }
-    }
-    pushPresence(); broadcastViews();
-  } else {
-    const h = hostPeer();
-    if(h && V && h.gid!==V.gid){ V = null; MODE = 'lobby'; UI.ov = null; }
-    if(h && h.gid && !V) send('hello', { from:NET.pid });
-  }
-  render();
-}
-const hostPeer = () => NET && NET.peers.filter(p => p.host).sort((a,b) => a.pid<b.pid?-1:1)[0];
-function lobbySeats(){
-  if(!NET) return [];
-  const humans = [{ name:NET.nick, pid:NET.pid }].concat(
-    NET.seen.filter(pid => pid!==NET.pid).map(pid => NET.peers.find(p => p.pid===pid && !p.host)).filter(Boolean).map(p => ({ name:String(p.nick||'Joueur').slice(0,20), pid:p.pid })));
-  const h = humans.slice(0, MAXP);
-  const nb = Math.max(0, Math.min(NET.bots, MAXP - h.length));
-  return h.concat(BOTS.slice(0, nb).map(b => ({ name:b, bot:true })));
-}
-function startOnline(){
-  const seats = lobbySeats();
-  if(seats.length < 2) return;
-  G = E.newGame(seats); G.gid = rid(); G.noise = LEVELS[NET.level].noise;
-  MODE = 'multi'; UI.ov = null; UI.hold = 0; UI.keep = [false,false,false,false,false];
-  pushPresence(); changed();
-}
-function sendView(pid, err){
-  if(!NET || !NET.host || !G) return;
-  const i = G.players.findIndex(p => p.pid===pid);
-  send('view', { to:pid, gid:G.gid, v:i>=0 ? E.view(G, i) : null, err:err || null });
-}
-function broadcastViews(){
-  if(!G) return;
-  G.players.forEach(p => { if(p.pid && p.pid!==NET.pid && present(p.pid)) sendView(p.pid); });
-}
-function onView(m){
-  if(!m || m.to!==NET.pid) return;
-  if(!m.v){ NET.full = true; render(); return; }
-  if(V && V.gid===m.gid && m.v.ver < V.ver) return;
-  if(!V || V.gid!==m.gid || m.v.ver!==V.ver) NET.pending = null;
-  V = Object.assign(m.v, { gid:m.gid });
-  MODE = 'multi';
-  if(m.err){ UI.flash = m.err; NET.pending = null; }
-  render();
-}
-function onAct(m){
-  if(!NET.host || !G || !m) return;
-  const i = G.players.findIndex(p => p.pid===m.from && !p.bot);
-  if(i < 0 || !m.a) return;
-  if(m.ver!==G.ver){ sendView(m.from); return; }
-  const err = E.apply(G, i, m.a);
-  if(err){ sendView(m.from, err); return; }
-  changed();
-}
-setInterval(() => { // renvoi d'une action restée sans réponse
-  if(NET && !NET.host && NET.pending && V){
-    if(V.ver!==NET.pending.ver){ NET.pending = null; render(); return; }
-    if(Date.now() - NET.pending.at > 2500){ NET.pending.at = Date.now(); sendAct(); }
-  }
-}, 800);
-function botify(i){
-  if(!G || !G.players[i] || G.players[i].bot) return;
-  G.players[i].bot = true; G.players[i].sub = true;
-  changed();
-}
+const ONLINE = !!(CFG && CFG.supabaseUrl && CFG.supabaseKey && window.supabase && window.TableeNet);
+const NK = window.TableeNet.create({
+  game:'butin', maxPlayers:MAXP, bots:BOTS, engine:E,
+  get:() => ({ G, V, NET, MODE }),
+  set:o => { if('G' in o) G = o.G; if('V' in o) V = o.V; if('NET' in o) NET = o.NET; if('MODE' in o) MODE = o.MODE; },
+  extras:{ level:rec => LEVELS[rec.level] ? rec.level : 1 },
+  newGame:seats => { const g = E.newGame(seats); g.noise = LEVELS[NET.level].noise; return g; },
+  resetUI:() => { UI.ov = null; UI.hold = 0; UI.keep = [false,false,false,false,false]; },
+  onLeave:() => { clearTimeout(botT); ss('butin.multi', null); UI.ov = null; UI.hold = 0; },
+  onView:err => { if(err) UI.flash = err; render(); },
+  render:() => render(), changed:() => changed(), scheduleBot:() => scheduleBot(), save:() => save()
+});
+const { open:openRoom, leave:leaveRoom, send, sendAct, pushPresence, present, hostPeer, lobbySeats, startOnline, sendView, broadcastViews, botify } = NK;
 
 /* ===== Affichage ===== */
 let PV = null; // vue précédente, pour rejouer en image ce qui vient de se passer
@@ -614,7 +512,7 @@ function renderGame(v){
   const others = v.players.map((p, i) => i===v.me ? '' : `${p.bot ? `<span class="badge">${esc(p.name)} · ${p.sub ? 'bot remplaçant' : 'bot'}</span>` : off(p.pid) ? `<span class="badge off">${esc(p.name)} · déconnecté</span>${NET && NET.host ? ` <button class="btn small" data-act="botify" data-i="${i}">Faire jouer un bot</button>` : ''}` : ''}`).join('');
 
   $('app').innerHTML = `
-    ${hostGone ? '<p class="msg err">L\'hôte de la partie est déconnecté. La partie reprendra à son retour.</p>' : ''}
+    ${hostGone ? `<p class="msg err">${NET.lost ? 'L\'hôte est parti et la partie n\'a pas pu être reprise (sauvegarde introuvable).' : 'L\'hôte s\'est déconnecté. Si personne ne revient, un joueur reprend la partie dans quelques secondes…'}</p>` : ''}
     <div class="table">
       <section aria-label="Le tonneau">
         <div class="barrel"><div class="felt" id="felt">

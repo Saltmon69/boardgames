@@ -15,8 +15,10 @@ Des jeux de société à jouer dans le navigateur, seul ou entre amis. La page d
 - `index.html` : le hub Tablée. Pour ajouter un jeu, ajoutez une entrée au tableau `GAMES` en haut du script.
 - `shared/config.js` : adresse du projet Supabase et clé publique (publishable / anon), communes à tout le site.
 - `shared/tablee.js` : le compte Tablée dans les jeux (pseudo du profil, pastille « amis en ligne », bannière d'invitation, présence « joue à … »). Chaque jeu l'inclut et appelle `Tablee.init({ game, nickKey })`, avec un `<span data-tablee-bar></span>` dans son en-tête.
+- `shared/net.js` : le multijoueur en ligne commun (salon, présence, vues, actions), avec sauvegarde de la partie en base et reprise par un autre joueur si l'hôte part. Utilisé par Expédition, Néocité, Chaudron et Butin.
 - `shared/vendor/supabase.js` : supabase-js 2.119.1 (licence MIT), utilisé par le hub et les jeux.
-- `supabase/schema.sql` : tables et règles de sécurité des comptes (profils, amitiés, invitations).
+- `supabase/schema.sql` : tables et règles de sécurité des comptes (profils, amitiés, invitations) et sauvegarde des parties en ligne (`rooms`, fonctions `room_save` / `room_load`).
+- `.github/workflows/tests.yml` : tests automatiques sur GitHub à chaque PR (syntaxe de tous les scripts, parties simulées entre bots).
 - Un dossier par jeu, avec son propre README.
 
 ## Mise en place des comptes (une seule fois, dans Supabase)
@@ -34,6 +36,7 @@ Ne mettez jamais la clé `secret` / `service_role` dans le dépôt : seule la cl
 - **Compte** : e-mail + mot de passe (Supabase Auth), puis choix d'un pseudo unique (3 à 20 caractères).
 - **Amis** : on ajoute un ami avec son pseudo ; il accepte la demande depuis son hub. Un point vert indique les amis en ligne sur le hub.
 - **Dans les jeux** : une fois connecté sur l'accueil, chaque jeu reprend votre pseudo et affiche une pastille avec vos amis en ligne et le jeu auquel ils jouent. Une invitation reçue apparaît en bannière, même en pleine partie.
+- **Parties en ligne** : si l'hôte quitte la partie, un autre joueur la reprend au bout d'une dizaine de secondes ; les absents sont remplacés par un bot et reprennent leur place à leur retour.
 - **Inviter** : le bouton « Inviter » crée une partie du jeu choisi et envoie le code à l'ami. Il voit l'invitation apparaître sur son hub et la rejoint en un clic. Les jeux restent jouables sans compte, avec un code de partie.
 
 ## Hébergement

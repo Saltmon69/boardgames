@@ -66,6 +66,7 @@ const T = {
 };
 
 function client(){
+  if(T.sb) return T.sb;
   const cfg = window.TABLEE_CONFIG;
   if(!cfg || !cfg.supabaseUrl || !cfg.supabaseKey || !window.supabase) return null;
   // Même stockage que le hub : la session ouverte sur l'accueil est reprise ici.
@@ -198,10 +199,15 @@ window.Tablee = {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     T.sb = client();
     if(!T.sb){ renderBar(); return; }
+    if(T.started) return;
+    T.started = true;
     T.sb.auth.onAuthStateChange((event, session) => { setTimeout(() => onSession(session), 0); });
   },
   // Appelé avec { id, username } quand le profil est connu, ou null sans compte.
   onProfile(fn){ T.listeners.push(fn); if(T.me) fn({ id:T.me.id, username:T.me.username }); },
+  // Client Supabase unique de la page : le multijoueur (shared/net.js) passe aussi par lui,
+  // pour n'ouvrir qu'une connexion temps réel par joueur.
+  client(){ T.sb = client(); return T.sb; },
   get profile(){ return T.me ? { id:T.me.id, username:T.me.username } : null; }
 };
 })();
