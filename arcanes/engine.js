@@ -2,8 +2,8 @@
    (window.ArcanesEngine) comme dans Node (require). Aucune dépendance : il pourra tourner
    tel quel sur un serveur de jeu.
 
-   Jeu de patience à deux : la Crapette traditionnelle (aussi appelée Russian Bank), sous le thème
-   d'un duel de mages. Les règles ci-dessous gardent les mots du jeu classique ; NAMES donne ceux du thème.
+   Jeu de patience à deux : la Crapette française, sous le thème d'un duel de mages.
+   Les règles ci-dessous gardent les mots du jeu classique ; NAMES donne ceux du thème.
    Chaque joueur a son propre paquet de 52 cartes :
    - sa crapette : 13 cartes, seule celle du dessus est visible et jouable ;
    - 4 cartes posées face visible au tableau (8 piles en tout, communes aux deux joueurs) ;
@@ -15,14 +15,17 @@
    - tableau : en descendant, rouge sur noir ou noir sur rouge ; une pile vide prend n'importe quelle carte ;
    - chez l'adversaire (« charger ») : sur sa crapette ou sa défausse, même couleur, une de plus ou une de moins.
    On ne joue que la carte du dessus d'une pile, une carte à la fois. On ne joue jamais de sa propre défausse.
+   Aux fondations seulement, on peut aussi monter la carte visible de la crapette ou de la défausse adverses.
 
-   Le tour : on joue tant qu'on veut ; on retourne la carte du dessus de sa pioche (elle est « en main ») ;
-   si on ne peut ou ne veut pas la placer, on la pose sur sa défausse et le tour passe.
-   Pioche vide : on retourne sa défausse pour en refaire une.
+   Début : la plus forte carte de crapette commence (à égalité, la plus forte carte posée au tableau).
+   Le tour : on commence en retournant la carte du dessus de son talon (pioche), elle est « en main » ;
+   on joue tant qu'on veut, et quand on a placé la carte en main on retourne la suivante.
+   Le tour s'arrête quand on pose la carte en main sur sa défausse.
+   Talon vide : on retourne sa défausse pour en refaire un.
 
-   Les priorités (sinon c'est une faute) :
-   - une carte qui peut aller aux fondations doit y aller avant tout autre coup ;
-   - la carte de crapette doit être jouée, si elle le peut, avant de retourner une carte de la pioche.
+   Les priorités (règle la plus stricte de la Crapette française, sinon c'est une faute) :
+   - une de ses cartes visibles qui peut monter aux fondations doit y aller avant tout autre coup ;
+   - la carte de crapette doit être jouée, si elle le peut, avant celles du talon (carte en main, carte suivante).
    Après une faute, l'adversaire peut crier « Crapette ! » avant le coup suivant : le tour lui passe.
    Une fausse alerte lui interdit de crier jusqu'au prochain tour.
    Variante indulgente (opts.strict) : les coups fautifs sont refusés.
@@ -30,7 +33,8 @@
    Identifiants (le texte affiché est dans NAMES) :
    carte   : 0..103 ; d = paquet (0 ou 1, au joueur 0 ou 1), s = couleur 0..3 (0 pique, 1 cœur, 2 carreau, 3 trèfle),
              r = rang 1..13 (1 As, 11 Valet, 12 Dame, 13 Roi)
-   source  : 'c' (sa crapette), 'h' (la carte en main), 't0'..'t7' (tableau)
+   source  : 'c' (sa crapette), 'h' (la carte en main), 't0'..'t7' (tableau),
+             'oc' / 'ow' (crapette / défausse adverses, vers les fondations seulement)
    cible   : 'f0'..'f7' (fondations), 't0'..'t7' (tableau), 'oc' (crapette adverse), 'ow' (défausse adverse)
    actions : { t:'move', from, to }, { t:'draw' }, { t:'discard' }, { t:'pass' }, { t:'crapette' } */
 (function (root) {
@@ -87,6 +91,8 @@
   // Carte de la source pour le joueur i (ou null).
   function srcCard(st, i, s) {
     if (s === 'c') return top(st.players[i].crap);
+    if (s === 'oc') return top(st.players[opp(i)].crap);
+    if (s === 'ow') return top(st.players[opp(i)].waste);
     if (s === 'h') return st.turn === i ? st.held : null;
     if (/^t[0-7]$/.test(s)) return top(st.tab[+s[1]]);
     return null;
@@ -99,7 +105,8 @@
     if (to === 'ow') return canLoad(st.players[opp(i)].waste, id);
     return false;
   }
-  const SOURCES = ['c', 'h', 't0', 't1', 't2', 't3', 't4', 't5', 't6', 't7'];
+  const SOURCES = ['c', 'h', 't0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'oc', 'ow'];
+  const OPP_SRC = { oc: true, ow: true };
   const TARGETS = ['f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 't0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'oc', 'ow'];
 
   // Tous les coups possibles du joueur i : [{ from, to, card }].
@@ -111,6 +118,8 @@
       if (id == null) return;
       TARGETS.forEach(to => {
         if (to === from) return;
+        // Les cartes de l'adversaire ne vont qu'aux fondations.
+        if (OPP_SRC[from] && to[0] !== 'f') return;
         // Une carte seule au tableau ne change pas de pile vide pour une autre pile vide.
         if (from[0] === 't' && to[0] === 't' && st.tab[+from[1]].length === 1 && !st.tab[+to[1]].length) return;
         if (canGo(st, i, id, to)) out.push({ from, to, card: id });
@@ -118,7 +127,8 @@
     });
     return out;
   }
-  const foundMoves = (st, i) => moves(st, i).filter(m => m.to[0] === 'f');
+  // Coups vers les fondations depuis ses propres cartes (ceux qui sont obligatoires).
+  const foundMoves = (st, i) => moves(st, i).filter(m => m.to[0] === 'f' && !OPP_SRC[m.from]);
   // La carte de crapette peut-elle aller quelque part ?
   const crapMoves = (st, i) => moves(st, i).filter(m => m.from === 'c');
 
@@ -156,24 +166,42 @@
       for (let j = 0; j < PER_SIDE; j++) st.tab[k * PER_SIDE + j].push(deck.pop());
       p.stock = deck;
     });
-    // La plus petite carte de crapette commence (à égalité, au hasard).
+    // La plus forte carte de crapette commence ; à égalité, la plus forte carte posée au tableau ; puis au hasard.
     const r0 = CARDS[top(st.players[0].crap)].r, r1 = CARDS[top(st.players[1].crap)].r;
-    st.turn = r0 < r1 ? 0 : r1 < r0 ? 1 : (rng() < 0.5 ? 0 : 1);
+    const best = k => Math.max(...st.tab.slice(k * PER_SIDE, k * PER_SIDE + PER_SIDE).map(t => CARDS[t[0]].r));
+    const b0 = best(0), b1 = best(1);
+    st.turn = r0 !== r1 ? (r0 > r1 ? 0 : 1) : b0 !== b1 ? (b0 > b1 ? 0 : 1) : (rng() < 0.5 ? 0 : 1);
     st.turns = 1;
-    log(st, st.players[st.turn].name + ' commence (plus petite page de ' + NAMES.crap + ').');
+    log(st, st.players[st.turn].name + ' commence (plus forte page de ' + NAMES.crap + ').');
     emit(st, { t: 'start', who: st.turn });
+    startTurn(st);
     return st;
+  }
+
+  // Début de tour : on retourne la carte du dessus de son talon (talon vide : la défausse est retournée).
+  function startTurn(st) {
+    const p = st.players[st.turn];
+    if (!p.stock.length && p.waste.length) recycle(st, st.turn);
+    if (p.stock.length) { st.held = p.stock.pop(); emit(st, { t: 'draw', who: st.turn, card: st.held, auto: true }); }
+  }
+  function recycle(st, i) {
+    const p = st.players[i];
+    p.stock = p.waste.reverse(); p.waste = [];
+    st.recycles++;
+    emit(st, { t: 'recycle', who: i, n2: p.stock.length });
+    log(st, p.name + ' retourne sa ' + NAMES.waste + '.');
   }
 
   function nextTurn(st, i, why) {
     st.held = null; st.fault = null; st.noCall = null; st.tabMoves = 0;
     st.turn = opp(i); st.turns++;
     emit(st, { t: 'turn', who: st.turn, why: why || null });
+    startTurn(st);
     // Partie bloquée : plus aucune carte ne quitte les crapettes, pioches et défausses, ni ne monte aux fondations.
     const key = left(st.players[0]) + ':' + left(st.players[1]) + ':' + st.found.reduce((n, f) => n + f.length, 0);
     st.idle = key === st.idleKey ? (st.idle || 0) + 1 : 0;
     st.idleKey = key;
-    if (st.idle >= IDLE_CAP) finish(st, null, 'Plus rien n\'avance : le joueur avec le moins de cartes l\'emporte.');
+    if (st.idle >= IDLE_CAP || st.recycles > SHUFFLE_CAP * 4) finish(st, null, 'Plus rien n\'avance : le joueur avec le moins de cartes l\'emporte.');
   }
 
   function finish(st, w, msg) {
@@ -189,13 +217,14 @@
   }
   function checkWin(st, i) {
     const p = st.players[i];
-    if (!p.crap.length && !p.stock.length && !p.waste.length && st.held == null) { finish(st, i); return true; }
+    if (!p.crap.length && !p.stock.length && !p.waste.length && (st.held == null || st.turn !== i)) { finish(st, i); return true; }
     return false;
   }
 
   // Faute que ferait ce coup (ou null).
   function faultOf(st, i, a) {
     if (a.t === 'move' && typeof a.to === 'string' && a.to[0] !== 'f' && foundMoves(st, i).length) return 'fond';
+    if (a.t === 'move' && a.from === 'h' && typeof a.to === 'string' && a.to[0] !== 'f' && crapMoves(st, i).length) return 'crap';
     if (a.t === 'draw') {
       if (foundMoves(st, i).length) return 'fond';
       if (crapMoves(st, i).length) return 'crap';
@@ -204,7 +233,7 @@
   }
   const FAULT_TEXT = {
     fond: 'une carte pouvait monter sur un autel',
-    crap: 'la page du grimoire pouvait être jouée avant de piocher'
+    crap: 'la page du grimoire passait avant les cartes de la pioche'
   };
 
   function apply(st, i, a, rng) {
@@ -250,11 +279,14 @@
       const id = srcCard(st, i, a.from);
       if (id == null) return 'Aucune carte à jouer ici.';
       if (a.from === a.to) return 'La carte est déjà là.';
+      if (OPP_SRC[a.from] && a.to[0] !== 'f') return 'Les cartes de l\'adversaire ne peuvent monter que sur un autel.';
       if (!canGo(st, i, id, a.to)) return 'Cette carte ne peut pas aller là.';
       if (a.from[0] === 't' && a.to[0] === 't' && st.tab[+a.from[1]].length === 1 && !st.tab[+a.to[1]].length) return 'Ce coup ne change rien.';
       // Retire de la source.
       if (a.from === 'c') p.crap.pop();
       else if (a.from === 'h') st.held = null;
+      else if (a.from === 'oc') st.players[opp(i)].crap.pop();
+      else if (a.from === 'ow') st.players[opp(i)].waste.pop();
       else st.tab[+a.from[1]].pop();
       // Pose sur la cible.
       if (a.to[0] === 'f') st.found[+a.to[1]].push(id);
@@ -270,6 +302,7 @@
       emit(st, e);
       if (a.to === 'oc' || a.to === 'ow') log(st, p.name + ' maudit ' + st.players[opp(i)].name + ' : ' + cardName(id) + '.');
       if (checkWin(st, i)) return null;
+      if (OPP_SRC[a.from] && checkWin(st, opp(i))) return null;
       if (st.moves > MOVE_CAP) finish(st, null, 'La partie s\'éternise : le joueur avec le moins de cartes l\'emporte.');
       return null;
     }
@@ -279,10 +312,7 @@
       if (!p.stock.length) {
         if (!p.waste.length) return 'Votre ' + NAMES.stock + ' et votre ' + NAMES.waste + ' sont vides.';
         // On retourne la défausse : elle redevient la pioche, dans le même ordre de tirage.
-        p.stock = p.waste.reverse(); p.waste = [];
-        st.recycles++;
-        emit(st, { t: 'recycle', who: i, n2: p.stock.length });
-        log(st, p.name + ' retourne sa ' + NAMES.waste + '.');
+        recycle(st, i);
         if (st.recycles > SHUFFLE_CAP * 4) { finish(st, null, 'La partie tourne en rond : le joueur avec le moins de cartes l\'emporte.'); return null; }
       }
       st.held = p.stock.pop();
@@ -343,7 +373,7 @@
 
   /* ===== Bots =====
      Trois niveaux (opts.level 0, 1, 2). Tous respectent les priorités, sauf quelques fautes
-     volontaires aux niveaux faibles (pour qu'on puisse crier « Crapette ! »).
+     volontaires aux niveaux faibles (pour qu'on puisse crier « Contresort ! »).
      Le plus fort charge l'adversaire depuis le tableau et prépare ses coups (piles vidées,
      cartes dégagées pour les fondations). */
   const FAULT_RATE = [0.14, 0.05, 0];
@@ -417,6 +447,16 @@
       return { t: 'move', from: m.from, to: m.to };
     }
     if (careless && st.held == null && (p.stock.length || p.waste.length) && crapMoves(st, i).length) return { t: 'draw' };
+    // Monter une carte de l'adversaire sur un autel quand l'une des siennes peut suivre (niveaux 1 et 2),
+    // sans jamais lui retirer ses dernières cartes.
+    if (level >= 1 && left(st.players[opp(i)]) > 1) {
+      const mine = [top(p.crap), st.held].concat(st.tab.map(top)).filter(x => x != null);
+      for (const m of moves(st, i)) {
+        if (!OPP_SRC[m.from] || m.to[0] !== 'f') continue;
+        const c = CARDS[m.card];
+        if (mine.some(x => CARDS[x].s === c.s && CARDS[x].r === c.r + 1)) return { t: 'move', from: m.from, to: m.to };
+      }
+    }
     const m = planMove(st, i, level, R);
     if (m) return { t: 'move', from: m.from, to: m.to };
     if (st.held != null) return { t: 'discard' };

@@ -389,7 +389,7 @@ function renderMenu(){
     <div>
       <h2 style="font-size:clamp(30px,4.4vw,46px);margin-bottom:10px;color:var(--gold)">Le duel des grimoires</h2>
       <p>Deux mages, deux grimoires, une seule table. Videz votre <b>grimoire</b> et votre pioche avant votre rival : montez les <b>autels</b> de 1 à 13, élément par élément, alternez lumière et ombre dans le <b>cercle</b>, et <b>maudissez</b> votre adversaire en chargeant sa pile de vos cartes. Mais gare aux priorités : à la moindre faute, il criera <b>« Contresort ! »</b> et vous volera la main.</p>
-      <p class="small">Les règles de la Crapette traditionnelle, à deux.</p>
+      <p class="small">Les règles de la Crapette française, à deux.</p>
       <button class="btn small" data-act="rules">Lire les règles</button>
       ${wins ? `<p class="small" style="margin-top:10px">Duels gagnés en solo : <b style="color:var(--gold)">${wins}</b>.</p>` : ''}
     </div>
@@ -456,9 +456,11 @@ function renderLobby(){
 const left = p => p.crapN + p.stockN + p.wasteN;
 function sideHTML(v, k, prev){
   const p = v.players[k], me = k===v.me, turn = v.phase==='play' && v.turn===k, mine = me && myTurn(v);
+  // Crapette française : la carte visible de la crapette ou de la défausse adverses peut monter sur un autel.
+  const take = s => !me && myTurn(v) && targetsOf(v, s).length ? s : null;
   const sel = s => UI.sel===s ? ' sel' : '';
   // Grimoire
-  let crap = p.crapN ? cardHTML(p.crapTop, { src:mine ? 'c' : null, cls:sel('c') + (prev && prev.players[k].crapTop!==p.crapTop ? ' new' : '') }) : `<div class="slot">✦</div>`;
+  let crap = p.crapN ? cardHTML(p.crapTop, { src:mine ? 'c' : take('oc'), cls:sel(me ? 'c' : 'oc') + (prev && prev.players[k].crapTop!==p.crapTop ? ' new' : '') }) : `<div class="slot">✦</div>`;
   const crapDrop = !me ? ' data-drop="oc"' : '';
   crap = `<div class="stack${p.crapN > 1 ? ' thick' : ''}" data-r="crap:${k}"${crapDrop}>${crap}${p.crapN ? `<span class="cnt">${p.crapN}</span>` : ''}</div>`;
   // Pioche
@@ -469,7 +471,7 @@ function sideHTML(v, k, prev){
   // Défausse
   const canDisc = mine && v.held!=null;
   const wasteDrop = !me ? ' data-drop="ow"' : '';
-  const waste = `<div class="stack${p.wasteN > 1 ? ' thick' : ''}" data-r="waste:${k}"${wasteDrop}${canDisc ? ' data-act="discard" role="button" tabindex="0" aria-label="Défausser la carte en main" style="cursor:pointer"' : ''}>${p.wasteN ? cardHTML(p.wasteTop) : '<div class="slot"></div>'}${p.wasteN ? `<span class="cnt">${p.wasteN}</span>` : ''}</div>`;
+  const waste = `<div class="stack${p.wasteN > 1 ? ' thick' : ''}" data-r="waste:${k}"${wasteDrop}${canDisc ? ' data-act="discard" role="button" tabindex="0" aria-label="Défausser la carte en main" style="cursor:pointer"' : ''}>${p.wasteN ? cardHTML(p.wasteTop, { src:take('ow'), cls:me ? '' : sel('ow') }) : '<div class="slot"></div>'}${p.wasteN ? `<span class="cnt">${p.wasteN}</span>` : ''}</div>`;
   const status = p.sub ? ' <span class="badge off">absent · bot</span>' : p.bot ? ' <span class="badge">bot</span>' : '';
   const kick = NET && NET.host && !me && !p.bot && !NK.present(p.pid) ? ` <button class="btn small" data-act="botify" data-i="${k}">Remplacer par un bot</button>` : '';
   return `<div class="side ${me ? 'me' : 'opp'}${turn ? ' active' : ''}" data-r="side:${k}">
@@ -477,7 +479,7 @@ function sideHTML(v, k, prev){
     <div class="piles">
       <div class="pz"><span class="lbl">Grimoire</span>${crap}</div>
       <div class="pz"><span class="lbl">Pioche</span>${stock}</div>
-      <div class="pz"><span class="lbl">Main</span><div data-r="held:${k}">${held}</div></div>
+      <div class="pz"><span class="lbl">Retournée</span><div data-r="held:${k}">${held}</div></div>
       <div class="pz"><span class="lbl">Défausse</span>${waste}</div>
     </div>
   </div>`;
@@ -497,8 +499,8 @@ function statusText(v){
   if(v.phase==='over') return `<b>${esc(v.players[v.winner].name)}</b> remporte le duel.`;
   if(NET && NET.pending) return 'Sort en cours…';
   if(v.turn===v.me){
-    if(v.held!=null) return 'Placez la carte retournée, ou <b>défaussez-la</b> (clic sur votre défausse) pour finir votre tour.';
-    return 'À vous : jouez vos cartes (clic ou glisser), puis <b>retournez</b> une carte de votre pioche.';
+    if(v.held!=null) return 'À vous : jouez vos cartes (clic ou glisser). Pour finir, <b>défaussez</b> la carte retournée (clic sur votre défausse).';
+    return 'Retournez la carte suivante de votre pioche, ou continuez à jouer.';
   }
   return `<b>${esc(p.name)}</b> joue…` + (v.strict ? '' : ' Guettez ses fautes et criez « Contresort ! »');
 }
@@ -553,25 +555,25 @@ function renderOverlay(v){
 function rulesHTML(){
   const C = (s, r) => s * 13 + r - 1;
   return `<div class="box rules"><h2>Règles d'Arcanes</h2>
-  <p class="small">Arcanes reprend la Crapette, jeu de cartes traditionnel à deux.</p>
+  <p class="small">Arcanes reprend la Crapette française, jeu de cartes traditionnel à deux.</p>
   <h3>Le matériel</h3><p>Chaque mage a son paquet de 52 cartes : quatre éléments, de 1 à 13 (11 Apprenti, 12 Enchanteresse, 13 Archimage). La <b>Flamme</b> et le <b>Soleil</b> sont de la lumière (cartes crème), la <b>Lune</b> et le <b>Givre</b> de l'ombre (cartes indigo).</p>
   <div class="cards">${[C(1,1), C(2,7), C(0,11), C(3,12), C(1,13)].map(id => cardHTML(id)).join('')}</div>
-  <p>Au départ, chacun a son <b>grimoire</b> (13 cartes, seule celle du dessus est visible), pose 4 cartes dans le <b>cercle</b> (8 piles communes) et garde le reste en <b>pioche</b>. Le mage dont le grimoire montre la plus petite carte commence.</p>
+  <p>Au départ, chacun a son <b>grimoire</b> (13 cartes, seule celle du dessus est visible), pose 4 cartes dans le <b>cercle</b> (8 piles communes) et garde le reste en <b>pioche</b>. Le mage dont le grimoire montre la plus forte carte commence (à égalité, celui qui a posé la plus forte carte dans le cercle).</p>
   <h3>But</h3><p>Être le premier à écouler toutes ses cartes : grimoire, pioche et défausse.</p>
   <h3>Où va une carte</h3><ul>
     <li><b>Autels</b> (au centre) : par élément, de 1 à 13. N'importe quel 1 ouvre un autel vide.</li>
     <li><b>Cercle</b> : en descendant, en alternant lumière et ombre (un 6 de Lune sur un 7 de Flamme). Une pile vide accueille n'importe quelle carte.</li>
     <li><b>Maudire</b> l'adversaire : poser une carte sur son grimoire ou sa défausse, du même élément, une de plus ou une de moins.</li>
-  </ul><p>On ne joue que la carte du dessus d'une pile, une à la fois, depuis son grimoire, sa carte en main ou le cercle. Jamais depuis sa propre défausse.</p>
+  </ul><p>On ne joue que la carte du dessus d'une pile, une à la fois, depuis son grimoire, sa carte retournée ou le cercle. Jamais depuis sa propre défausse. Vers les autels seulement, on peut aussi prendre la carte visible du grimoire ou de la défausse de l'adversaire.</p>
   <h3>Le tour</h3><ol>
-    <li>Jouez autant de coups que vous voulez.</li>
-    <li>Retournez la carte du dessus de votre pioche : elle est « en main ». Placez-la si vous pouvez, puis retournez la suivante.</li>
-    <li>Quand vous défaussez la carte en main, votre tour s'arrête. Pioche vide : votre défausse est retournée pour en refaire une.</li></ol>
+    <li>Votre tour commence : la carte du dessus de votre pioche se retourne d'elle-même.</li>
+    <li>Jouez autant de coups que vous voulez. Quand vous avez placé la carte retournée, retournez la suivante.</li>
+    <li>Quand vous posez la carte retournée sur votre défausse, votre tour s'arrête. Pioche vide : votre défausse est retournée pour en refaire une.</li></ol>
   <h3>Les priorités et le « Contresort ! »</h3><ul>
-    <li>Une carte qui peut monter sur un autel doit y monter avant tout autre coup.</li>
-    <li>La carte du grimoire doit être jouée, si elle le peut, avant de retourner une carte de la pioche.</li>
+    <li>Une de vos cartes visibles qui peut monter sur un autel doit y monter avant tout autre coup.</li>
+    <li>La carte du grimoire passe avant celles de la pioche : tant qu'elle peut être jouée, ne posez pas la carte retournée ailleurs que sur un autel, et n'en retournez pas une autre.</li>
   </ul><p>Si votre adversaire enfreint une priorité, criez <b>« Contresort ! »</b> (bouton ou touche C) avant son coup suivant : son tour s'arrête et c'est à vous. Attention, une fausse alerte vous empêche de crier jusqu'au prochain tour. En variante indulgente, les coups fautifs sont simplement refusés.</p>
-  <h3>Commandes</h3><p>Cliquez une carte puis sa destination, ou glissez-la. Cliquez deux fois une carte pour l'envoyer à la meilleure place (autel d'abord). Cliquez votre pioche pour retourner une carte, votre défausse pour finir le tour.</p>
+  <h3>Commandes</h3><p>Cliquez une carte puis sa destination, ou glissez-la. Cliquez deux fois une carte pour l'envoyer à la meilleure place (autel d'abord). Cliquez votre pioche pour retourner la carte suivante, votre défausse pour finir le tour.</p>
   <button class="btn primary full" data-act="closerules">Compris</button></div>`;
 }
 
@@ -579,7 +581,7 @@ function rulesHTML(){
 const R = el => el ? el.getBoundingClientRect() : null;
 const rectOf = (key, old) => R(q(`[data-r="${key}"]`)) || (old && old[key]) || null;
 const dropKey = (to, who) => to[0]==='f' ? 'f:' + to[1] : to[0]==='t' ? 't:' + to[1] : to==='oc' ? 'crap:' + (1 - who) : 'waste:' + (1 - who);
-const srcKey = (from, who) => from==='c' ? 'crap:' + who : from==='h' ? 'held:' + who : 't:' + from[1];
+const srcKey = (from, who) => from==='c' ? 'crap:' + who : from==='h' ? 'held:' + who : from==='oc' ? 'crap:' + (1 - who) : from==='ow' ? 'waste:' + (1 - who) : 't:' + from[1];
 const later = (ms, f) => setTimeout(() => { try{ f(); }catch(e){ console.warn(e); } }, ms);
 function flyCard(id, from, d){
   const el = q(`[data-r="card:${id}"]`);

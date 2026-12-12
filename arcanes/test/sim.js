@@ -18,7 +18,12 @@ const intact = st => assert.deepStrictEqual(sortNum(E.allCards(st)), Array.from(
 // La donne
 {
   const st = E.newGame([{ name: 'A' }, { name: 'B', bot: true }], {}, rng(1));
-  st.players.forEach(p => { assert.strictEqual(p.crap.length, 13); assert.strictEqual(p.stock.length, 35); assert.strictEqual(p.waste.length, 0); });
+  // Le premier joueur a déjà retourné la carte du dessus de son talon.
+  st.players.forEach((p, k) => { assert.strictEqual(p.crap.length, 13); assert.strictEqual(p.stock.length + (k === st.turn ? 1 : 0), 35); assert.strictEqual(p.waste.length, 0); });
+  assert(st.held != null && E.CARDS[st.held].d === st.turn);
+  // La plus forte carte de crapette commence.
+  const r = k => E.CARDS[st.players[k].crap[12]].r;
+  if (r(0) !== r(1)) assert.strictEqual(st.turn, r(0) > r(1) ? 0 : 1);
   st.tab.forEach(t => assert.strictEqual(t.length, 1));
   st.players.forEach((p, k) => p.crap.concat(p.stock).forEach(id => assert.strictEqual(E.CARDS[id].d, k)));
   intact(st);
@@ -83,6 +88,39 @@ function table(opts) {
   assert.strictEqual(E.apply(st, 0, { t: 'move', from: 'c', to: 'f3' }), null);
   assert.strictEqual(st.phase, 'over');
   assert.strictEqual(st.winner, 0);
+}
+
+// Crapette française : la carte du talon passe après celle du grimoire, et on peut monter
+// la carte visible de la crapette ou de la défausse adverses sur un autel.
+{
+  const st = table();
+  st.players[0].crap = [C(0, 8)];
+  st.players[0].stock = [C(2, 2)];
+  st.held = C(3, 4);
+  st.players[1].crap = [C(1, 1)];
+  st.players[1].waste = [C(3, 6)];
+  st.tab[0].push(C(1, 9));                        // le 8 de Lune (grimoire) peut aller sur le 9 de Flamme
+  st.tab[1].push(C(2, 5));                        // le 4 de Givre (en main) aussi, sur le 5 de Soleil
+  assert.strictEqual(E.apply(st, 0, { t: 'move', from: 'h', to: 't1' }), null);
+  assert(st.fault && st.fault.why === 'crap', 'la carte en main avant le grimoire : faute');
+  // Le 1 de Flamme du grimoire adverse monte sur un autel (jamais ailleurs).
+  assert(E.apply(st, 0, { t: 'move', from: 'oc', to: 't2' }));
+  assert.strictEqual(E.apply(st, 0, { t: 'move', from: 'oc', to: 'f0' }), null);
+  assert.deepStrictEqual(st.found[0], [C(1, 1)]);
+  assert.strictEqual(st.players[1].crap.length, 0);
+  assert(E.apply(st, 0, { t: 'move', from: 'ow', to: 'f1' }), 'le 6 de Givre ne monte pas sur un autel vide');
+}
+{
+  // Le tour suivant commence avec la carte du talon déjà retournée.
+  const st = table();
+  st.players[0].stock = [C(0, 9)];
+  st.held = C(0, 10);
+  st.players[1].stock = [C(3, 7), C(3, 8)];
+  st.players[1].crap = [C(1, 12)];
+  st.players[0].crap = [C(2, 12)];
+  assert.strictEqual(E.apply(st, 0, { t: 'discard' }), null);
+  assert.strictEqual(st.turn, 1);
+  assert.strictEqual(st.held, C(3, 8));
 }
 
 // Pioche vide : la défausse est retournée
