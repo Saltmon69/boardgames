@@ -18,7 +18,7 @@ Des jeux de société à jouer dans le navigateur, seul ou entre amis. La page d
 - `shared/net.js` : le multijoueur en ligne commun (salon, présence, vues, actions), avec sauvegarde de la partie en base et reprise par un autre joueur si l'hôte part. Utilisé par Expédition, Néocité, Chaudron et Butin.
 - `shared/vendor/supabase.js` : supabase-js 2.119.1 (licence MIT), utilisé par le hub et les jeux.
 - `supabase/schema.sql` : tables et règles de sécurité des comptes (profils, amitiés, invitations) et sauvegarde des parties en ligne (`rooms`, fonctions `room_save` / `room_load`).
-- `.github/workflows/tests.yml` : tests automatiques sur GitHub à chaque PR (syntaxe de tous les scripts, parties simulées entre bots).
+- `tools/check-scripts.js` : vérifie la syntaxe de tous les scripts (à lancer en local : `node tools/check-scripts.js`). Les parties simulées de chaque jeu sont dans `<jeu>/test/sim.js`.
 - Un dossier par jeu, avec son propre README.
 
 ## Mise en place des comptes (une seule fois, dans Supabase)

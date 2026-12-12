@@ -1,7 +1,7 @@
 // Vérifie que le JavaScript de chaque page (scripts dans le HTML et fichiers .js) se lit sans erreur de syntaxe.
-// Lancer depuis la racine du dépôt : node .github/scripts/check-scripts.js
+// Lancer depuis la racine du dépôt : node tools/check-scripts.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const root = path.resolve(__dirname, '..', '..');
+const root = path.resolve(__dirname, '..');
 const skip = new Set(['.git', 'node_modules', 'vendor']);
 let files = 0, errors = 0;
 function walk(dir){
