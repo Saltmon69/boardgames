@@ -113,3 +113,82 @@ begin
     alter publication supabase_realtime add table public.invites;
   end if;
 end $$;
+
+-- ===== Sauvegarde des parties en ligne (reprise si l'hôte part) =====
+-- L'hôte enregistre l'état de la partie ; si son navigateur disparaît, un autre joueur
+-- la recharge et devient l'hôte. Accessible seulement par deux fonctions, avec le secret
+-- du salon que seuls les joueurs de la partie reçoivent. Les sauvegardes de plus de
+-- 2 jours sont effacées automatiquement.
+create table if not exists public.rooms (
+  game text not null check (game ~ '^[a-z0-9-]{1,40}$'),
+  code text not null check (code ~ '^[A-Z0-9]{4}$'),
+  secret text not null check (length(secret) between 16 and 64),
+  gid text not null check (length(gid) <= 40),
+  epoch integer not null default 0,
+  state jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (game, code)
+);
+alter table public.rooms enable row level security;
+-- Aucun accès direct à la table : tout passe par room_save et room_load.
+revoke all on public.rooms from anon, authenticated;
+
+-- Renvoie 'ok', 'taken' (code déjà pris par une autre partie récente) ou 'stale'
+-- (un autre joueur a repris cette partie : l'appelant doit rendre la main).
+create or replace function public.room_save(p_game text, p_code text, p_secret text, p_gid text, p_epoch integer, p_state jsonb)
+returns text language plpgsql security definer set search_path = public as $$
+declare r public.rooms;
+begin
+  if octet_length(p_state::text) > 300000 then raise exception 'Partie trop volumineuse'; end if;
+  select * into r from public.rooms where game = p_game and code = p_code for update;
+  if not found then
+    -- Ménage des vieilles parties seulement à la création d'une sauvegarde, pas à chaque coup.
+    delete from public.rooms where updated_at < now() - interval '2 days';
+  else
+    if r.secret <> p_secret and r.updated_at > now() - interval '12 hours' then return 'taken'; end if;
+    if r.secret = p_secret and r.gid = p_gid and r.epoch > p_epoch then return 'stale'; end if;
+  end if;
+  insert into public.rooms (game, code, secret, gid, epoch, state, updated_at)
+    values (p_game, p_code, p_secret, p_gid, p_epoch, p_state, now())
+  on conflict (game, code) do update
+    set secret = excluded.secret, gid = excluded.gid, epoch = excluded.epoch, state = excluded.state, updated_at = now();
+  return 'ok';
+end $$;
+
+create or replace function public.room_load(p_game text, p_code text, p_secret text)
+returns jsonb language sql security definer set search_path = public stable as $$
+  select jsonb_build_object('gid', gid, 'epoch', epoch, 'state', state)
+  from public.rooms where game = p_game and code = p_code and secret = p_secret;
+$$;
+
+revoke all on function public.room_save(text, text, text, text, integer, jsonb) from public;
+revoke all on function public.room_load(text, text, text) from public;
+grant execute on function public.room_save(text, text, text, text, integer, jsonb) to anon, authenticated;
+grant execute on function public.room_load(text, text, text) to anon, authenticated;
+grant usage on schema public to anon;
+notify pgrst, 'reload schema';
+
+-- ===== Présence « en ligne » : visible seulement par ses amis =====
+-- Chaque joueur s'annonce sur son propre canal temps réel privé « tablee-u-<son id> »
+-- (voir shared/presence.js). Seuls lui et ses amis (amitié acceptée) peuvent écouter ce canal,
+-- et seul lui peut s'y annoncer : un inconnu ne voit plus qui est en ligne.
+drop policy if exists "présence : écouter soi et ses amis" on realtime.messages;
+create policy "présence : écouter soi et ses amis" on realtime.messages
+  for select to authenticated using (
+    realtime.messages.extension = 'presence' and (
+      realtime.topic() = 'tablee-u-' || auth.uid()::text
+      or exists (
+        select 1 from public.friendships f
+        where f.status = 'accepted'
+          and ((f.requester = auth.uid() and realtime.topic() = 'tablee-u-' || f.addressee::text)
+            or (f.addressee = auth.uid() and realtime.topic() = 'tablee-u-' || f.requester::text))
+      )
+    )
+  );
+
+drop policy if exists "présence : s'annoncer sur son canal" on realtime.messages;
+create policy "présence : s'annoncer sur son canal" on realtime.messages
+  for insert to authenticated with check (
+    realtime.messages.extension = 'presence'
+    and realtime.topic() = 'tablee-u-' || auth.uid()::text
+  );
