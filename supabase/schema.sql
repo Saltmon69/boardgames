@@ -139,11 +139,14 @@ create or replace function public.room_save(p_game text, p_code text, p_secret t
 returns text language plpgsql security definer set search_path = public as $$
 declare r public.rooms;
 begin
-  if octet_length(p_state::text) > 300000 then raise exception 'Partie trop volumineuse'; end if;
+  if octet_length(p_state::text) > 200000 then raise exception 'Partie trop volumineuse'; end if;
   select * into r from public.rooms where game = p_game and code = p_code for update;
   if not found then
     -- Ménage des vieilles parties seulement à la création d'une sauvegarde, pas à chaque coup.
     delete from public.rooms where updated_at < now() - interval '2 days';
+    -- Plafond : la fonction est ouverte à tous (clé publique) ; sans limite, un petit script
+    -- pourrait remplir la base gratuite (500 Mo) de fausses parties. 1 000 parties × 200 Ko = 200 Mo au pire.
+    if (select count(*) from public.rooms) >= 1000 then raise exception 'Trop de parties en cours, réessayez plus tard'; end if;
   else
     if r.secret <> p_secret and r.updated_at > now() - interval '12 hours' then return 'taken'; end if;
     if r.secret = p_secret and r.gid = p_gid and r.epoch > p_epoch then return 'stale'; end if;

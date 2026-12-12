@@ -491,6 +491,18 @@ function oppGuess(){
   const oq=oppQs(); for(let i=oq.length-1;i>=0;i--) if(oq[i].k==='s') return {pcs:oq[i].h.filter(okPiece), sub:true, res:myAnswers()[i]||null};
   const g=OPP&&OPP.presence.guess; return {pcs:Array.isArray(g)?g.filter(okPiece):[], sub:false, res:null};
 }
+// Fin de partie : chacun répond lui-même aux questions sur son secteur caché, donc un adversaire
+// pourrait mentir. Une fois son secteur dévoilé, on recalcule chacune de ses réponses pour le vérifier.
+function oppAudit(){
+  const r=OPP&&OPP.presence.reveal;
+  if(!Array.isArray(r)) return null;                       // pas encore dévoilé
+  const pcs=r.filter(okPiece), ids=new Set(pcs.map(p=>p.id));
+  if(pcs.length!==SET().length||ids.size!==pcs.length||SET().some(p=>!ids.has(p.id))) return {bad:-1};
+  const m=boardMap(pcs), ans=arr(OPP.presence.ans); let bad=0;
+  S.qs.forEach((q,i)=>{ const a=ans[i]; if(!a||q.k==='g') return; const t=answer(q,m);
+    if(q.k==='p'?(a.e!==t.e||a.m!==t.m):q.k==='c'?(a.c!==t.c):q.k==='s'?(a.ok!==t.ok):false) bad++; });
+  return {bad};
+}
 function miniMap(pcs,op,extra){ let m=`<svg class="mini" viewBox="0 0 ${W*C} ${H*C}"><rect width="${W*C}" height="${H*C}" fill="#1f1650"/>`;
   for(const pc of pcs) m+=body(pc.cells,pname(pc.id).col,C,0,0,op); return m+(extra||'')+'</svg>'; }
 function revealMap(){ return S.multi ? boardMap(revealPieces()) : SMAP; }
@@ -764,7 +776,11 @@ function renderMP(){
   if(S.phase==='play'&&S.status!=='play'){
     const n=esc(oppName()), g=oppGuess(), mine=Object.entries(S.mine).map(([id,h])=>({id,cells:h.cells}));
     const st = g.sub ? (g.res&&g.res.ok ? 'carte soumise, juste' : `carte soumise, fausse${g.res&&g.res.d?' ('+g.res.d+' laser'+(g.res.d>1?'s':'')+' différent'+(g.res.d>1?'s':'')+')':''}`) : g.pcs.length ? 'brouillon non soumis' : 'aucun corps placé';
-    mini=`<div class="row" style="align-items:flex-start;gap:10px"><div style="flex:1"><div class="small">Mon secteur (réel)</div>${miniMap(mine,.9)}</div><div style="flex:1"><div class="small">Carte de ${n}</div>${miniMap(g.pcs,.9)}<div class="small">${st[0].toUpperCase()+st.slice(1)}</div></div></div>`;
+    const au=oppAudit();
+    const warn = !au ? '' : au.bad<0 ? `<p class="small" style="color:#ff8a65;font-weight:800">⚠ Le secteur dévoilé par ${n} est incomplet : impossible de vérifier ses réponses.</p>`
+      : au.bad ? `<p class="small" style="color:#ff8a65;font-weight:800">⚠ ${au.bad} réponse${au.bad>1?'s':''} de ${n} ne correspond${au.bad>1?'ent':''} pas à son secteur : partie truquée.</p>`
+      : `<p class="small">✓ Toutes les réponses de ${n} sont conformes à son secteur.</p>`;
+    mini=warn+`<div class="row" style="align-items:flex-start;gap:10px"><div style="flex:1"><div class="small">Mon secteur (réel)</div>${miniMap(mine,.9)}</div><div style="flex:1"><div class="small">Carte de ${n}</div>${miniMap(g.pcs,.9)}<div class="small">${st[0].toUpperCase()+st.slice(1)}</div></div></div>`;
   } else if(S.phase==='play'){
     mini=`<svg class="mini" viewBox="0 0 ${W*C} ${H*C}" aria-label="Mon secteur caché"><rect width="${W*C}" height="${H*C}" fill="#1f1650"/>`;
     for(const [id,h] of Object.entries(S.mine)) mini+=body(h.cells,pname(id).col,C,0,0,.9);
