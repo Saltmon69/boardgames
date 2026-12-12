@@ -116,12 +116,11 @@ ul.seats li span:first-child{flex:1;font-weight:800}
 /* Royaumes */
 .realm{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;min-height:60px}
 .stack{display:flex;flex-direction:column;align-items:center;position:relative;padding:4px;border-radius:12px;border:1px solid transparent}
-.stack .card{margin-top:calc(var(--cw)*-1.12)}
-.stack .card:first-of-type{margin-top:0}
+.stack .card+.card{margin-top:calc(var(--cw)*-1.12)}
 .stack.done{border-color:#e9b94988;background:#e9b9491a;box-shadow:0 0 18px #e9b94933}
 .stack .meta{font-size:13px;font-weight:700;color:var(--mute);margin-top:3px;text-align:center;white-space:nowrap}
 .stack.done .meta{color:var(--gold)}
-.stack .bld{position:absolute;top:-8px;right:-8px;display:flex;gap:2px;z-index:2}
+.stack .bld{display:flex;justify-content:center;gap:4px;margin-top:4px}
 .stack .bld i{font-style:normal;width:24px;height:24px;border-radius:50%;background:#2b1a10;border:2px solid var(--gold);display:grid;place-items:center;font-size:13px}
 .pick{cursor:pointer;outline:3px dashed var(--gold);outline-offset:2px;animation:pulse 1.1s infinite}
 @keyframes pulse{50%{outline-color:#fff}}
@@ -693,7 +692,7 @@ function realmHTML(v, k, o){
     const bld = [b.house!=null ? `<i title="Rempart" ${paying ? `data-paycard="${b.house}" class="${UI.pay.has(b.house)?'picked':''}" role="button"` : ''}>🏰</i>` : '', b.hotel!=null ? `<i title="Donjon" ${paying ? `data-paycard="${b.hotel}" class="${UI.pay.has(b.hotel)?'picked':''}" role="button"` : ''}>🗼</i>` : ''].join('');
     const rent = E.rentOf(p, l);
     return `<div class="stack${done ? ' done' : ''}${pickLand ? ' pick' : ''}" data-r="land:${k}:${l}"${pickLand ? ` data-pick="${step}" data-k="${k}" data-l="${l}" role="button" tabindex="0"` : ''}>
-      ${bld ? `<div class="bld">${bld}</div>` : ''}${cards}
+      ${cards}${bld ? `<div class="bld">${bld}</div>` : ''}
       <div class="meta">${done ? '👑 ' : ''}${n}/${L.size} · impôt ${rent}</div></div>`;
   }).join('')}</div>`;
 }
