@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sénat · Tablée</title>
+<meta name="description" content="Sénat : un jeu de cartes d'influence dans la Rome antique. Faites et défaites les factions au Sénat, peuplez votre domaine, envoyez sicaires et espions chez vos rivaux. Seul contre des bots ou entre amis.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏛️</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Crimson+Pro:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Sénat : la curie la nuit, marbre veiné, bronze et pourpre.
+   COULEURS nuit #110e13, marbre #ece6da, pourpre #6e2a7a, or #e3b95a, faveur #7fd08a, disgrâce #e2584f
+   TYPE Cinzel (capitales romaines, chiffres) + Crimson Pro (texte) */
+:root{color-scheme:dark;--bg:#110e13;--panel:#1c1720;--panel2:#262029;--line:#41354a;--ink:#f3ece0;--mute:#bfb2a6;--gold:#e3b95a;--purple:#6e2a7a;
+  --marble:#ece6da;--marble2:#d6cdbd;--up:#7fd08a;--dn:#e2584f;--bad:#ff7a6a;--cw:108px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:
+  radial-gradient(900px 520px at 50% -140px,#6e2a7a55 0,transparent 70%),
+  radial-gradient(700px 420px at 100% 110%,#e3b95a1c 0,transparent 70%),var(--bg);
+  color:var(--ink);font:18px/1.4 'Crimson Pro',Georgia,serif;min-height:100vh;overflow-x:hidden}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:800;margin:0;line-height:1.1;letter-spacing:.04em}
+a{color:var(--gold)}
+.wrap{max-width:1320px;margin:0 auto;padding:0 14px 40px;position:relative;z-index:1}
+header.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0}
+header.top h1{display:flex;align-items:center;gap:10px;font-size:28px;color:var(--gold);text-shadow:0 0 18px #e3b95a44}
+header .sp{flex:1}
+.back{color:var(--mute);text-decoration:none;font-size:15px}
+.btn{font:700 16px 'Crimson Pro',Georgia,serif;color:var(--ink);background:linear-gradient(180deg,#352a3a,#221b26);border:1px solid #5a4862;border-radius:10px;padding:8px 14px;cursor:pointer;transition:transform .12s,border-color .12s}
+.btn:hover:not(:disabled){border-color:var(--gold);transform:translateY(-1px)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:linear-gradient(180deg,#f0cf7a,#c4922e);color:#2a1a08;border-color:#f6dc8c;box-shadow:0 4px 14px #e3b95a44}
+.btn.up{border-color:var(--up);color:#d8f7dc}
+.btn.dn{border-color:var(--dn);color:#ffd6d2}
+.btn.small{padding:5px 10px;font-size:14px}
+.btn.full{width:100%;margin-top:8px}
+.hidden{display:none!important}
+.small{font-size:15px;color:var(--mute)}
+.msg{padding:8px 12px;border-radius:10px;background:#0006;margin:8px 0}
+.msg.err{color:var(--bad);border:1px solid #ff7a6a55}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input,select{width:100%;font:600 17px 'Crimson Pro',serif;color:var(--ink);background:#0b090d;border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.row>*{flex:1}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 10px 30px #0008}
+.panel h2{font-size:22px;color:var(--gold);margin-bottom:6px}
+.badge{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:99px;background:#0007;border:1px solid #ffffff22;color:var(--mute)}
+.badge.off{color:var(--bad)}
+
+/* ----- Menu ----- */
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:center;margin:10px 0 18px}
+.hero .fan{position:relative;height:230px}
+.hero .fan .card{position:absolute;left:50%;top:10px;transform-origin:50% 120%}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.hero,.modes{grid-template-columns:1fr}.hero .fan{height:190px}}
+.lobby{max-width:640px;margin:10px auto}
+.code{font-family:Cinzel,serif;font-size:48px;letter-spacing:.16em;color:var(--gold);text-shadow:0 0 18px #e3b95a66}
+ul.seats{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.seats li{display:flex;align-items:center;gap:10px;background:#0b090d;border-radius:10px;padding:8px 12px}
+ul.seats li span:first-child{flex:1;font-weight:800}
+
+/* ----- Cartes (main, règles) ----- */
+.card{--fc:#888;--tc:#888;position:relative;width:var(--cw);height:calc(var(--cw)*1.4);border-radius:calc(var(--cw)*.09);background:linear-gradient(160deg,var(--marble),var(--marble2));color:#2a2018;
+  box-shadow:0 3px 8px #0009,inset 0 0 0 1px #fff8,inset 0 0 0 calc(var(--cw)*.04) var(--fc);font-size:calc(var(--cw)*.12);line-height:1.15;overflow:hidden;flex:0 0 auto;user-select:none}
+.card .band{height:24%;background:var(--fc);display:flex;align-items:center;justify-content:center;gap:4%;color:#fff;text-shadow:0 1px 2px #0009;border-bottom:2px solid #0003;padding:0 6%}
+.card .band svg{width:calc(var(--cw)*.2);height:calc(var(--cw)*.2);flex:0 0 auto}
+.card .band b{font:800 calc(var(--cw)*.12)/1 Cinzel,serif;letter-spacing:.03em}
+.card .body{padding:4% 7% calc(var(--cw)*.2);display:flex;flex-direction:column;align-items:center;gap:2px;height:76%}
+.card .glyph{width:calc(var(--cw)*.42);height:calc(var(--cw)*.42);color:var(--tc);margin-top:4%}
+.card .glyph svg{width:100%;height:100%}
+.card .kind{font:800 calc(var(--cw)*.115)/1 Cinzel,serif;text-transform:uppercase;letter-spacing:.05em;color:var(--tc);text-align:center}
+.card .txt{font-size:calc(var(--cw)*.1);text-align:center;color:#3b2f24}
+.card .val{position:absolute;left:5%;bottom:4%;width:calc(var(--cw)*.23);height:calc(var(--cw)*.23);border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff2b8,#e3b95a 50%,#8a6418);
+  color:#3b2410;display:grid;place-items:center;font:800 calc(var(--cw)*.13)/1 Cinzel,serif;box-shadow:0 1px 2px #0006}
+.card .tp{position:absolute;top:calc(var(--cw)*.24);right:4%;width:calc(var(--cw)*.26);height:calc(var(--cw)*.26);border-radius:50%;background:var(--tc);color:#fff;
+  display:grid;place-items:center;border:calc(var(--cw)*.018) solid #fff;box-shadow:0 1px 3px #0008;z-index:1}
+.card .tp svg{width:70%;height:70%}
+.card.back{background:radial-gradient(circle at 50% 45%,#3a2244,#1d1222);box-shadow:0 3px 8px #0009,inset 0 0 0 calc(var(--cw)*.04) var(--gold)}
+.card.back::after{content:"";position:absolute;inset:26%;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 21h18M5 18h14M6 18V9M10 18V9M14 18V9M18 18V9M3 8h18L12 3z' stroke='%23e3b95a' stroke-width='1.6' fill='none'/%3E%3C/svg%3E")}
+.card.ghost{opacity:.35;border:2px dashed #ffffff44;background:none;box-shadow:none}
+.ty-senator{--tc:#6b5d52}.ty-patrician{--tc:#b8862a}.ty-sicarius{--tc:#c0262d}.ty-spy{--tc:#3c4e66}.ty-guard{--tc:#8a6a1a}
+
+/* Jetons : une carte posée, en petit (couleur = faction, dessin = type) */
+.tile{--fc:#888;position:relative;width:34px;height:44px;border-radius:7px;background:linear-gradient(180deg,color-mix(in srgb,var(--fc) 80%,#fff),var(--fc));border:2px solid #ffffffcc;box-shadow:0 2px 4px #0008;
+  display:grid;place-items:center;color:#fff;flex:0 0 auto}
+.tile svg.t{width:22px;height:22px;filter:drop-shadow(0 1px 1px #0008)}
+.tile svg.f{position:absolute;left:1px;top:1px;width:11px;height:11px;opacity:.9}
+.tile .v2{position:absolute;right:-5px;bottom:-5px;width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff2b8,#e3b95a 55%,#8a6418);color:#3b2410;font:800 11px/17px Cinzel,serif;text-align:center;box-shadow:0 1px 2px #0008}
+.tile.guard{border-color:#f0cf7a;box-shadow:0 0 0 1px #8a6a1a,0 2px 4px #0008}
+.tile.hid{background:repeating-linear-gradient(45deg,#2b2333 0 5px,#221b29 5px 10px);border-color:#8d7aa0}
+.tile.hid.mine{border-style:dashed}
+.tile.hid.mine::after{content:"";position:absolute;inset:-2px;border-radius:7px;background:repeating-linear-gradient(45deg,#0000 0 5px,#0005 5px 10px);pointer-events:none}
+.tile.pick{cursor:pointer;outline:3px dashed var(--gold);outline-offset:2px;animation:pulse 1.1s infinite}
+@keyframes pulse{50%{outline-color:#fff}}
+
+/* ----- Le Sénat ----- */
+.senate{background:linear-gradient(180deg,#2a2230,#18131c);border:1px solid #5a4862;border-radius:18px;padding:10px;position:relative}
+.senate .ttl{display:flex;align-items:center;gap:10px;margin:0 4px 8px}
+.senate .ttl h2{font-size:20px;color:var(--gold)}
+.cols{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+@media (max-width:820px){.cols{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.col{--fc:#888;border-radius:12px;overflow:hidden;background:#0007;border:1px solid #ffffff14;display:flex;flex-direction:column}
+.col .hd{background:var(--fc);color:#fff;text-shadow:0 1px 2px #0008;display:flex;align-items:center;gap:6px;padding:5px 7px;font:800 14px Cinzel,serif}
+.col .hd svg{width:20px;height:20px;flex:0 0 auto}
+.col .hd .st{margin-left:auto;font:800 13px Cinzel,serif;padding:1px 7px;border-radius:99px;background:#0005}
+.col.honor{box-shadow:0 0 0 2px var(--up),0 0 18px #7fd08a55}
+.col.shame{box-shadow:0 0 0 2px var(--dn),0 0 18px #e2584f55}
+.half{min-height:62px;padding:5px;display:flex;flex-wrap:wrap;gap:4px;align-content:flex-start;position:relative}
+.half.up{background:linear-gradient(180deg,#7fd08a22,#7fd08a08)}
+.half.dn{background:linear-gradient(180deg,#e2584f08,#e2584f24);border-top:1px dashed #ffffff22}
+.half .lbl{position:absolute;right:6px;bottom:3px;font:700 11px Cinzel,serif;letter-spacing:.06em;text-transform:uppercase;opacity:.55;pointer-events:none}
+.half.up .lbl{color:var(--up)}.half.dn .lbl{color:var(--dn)}
+.half .tile{width:28px;height:36px}.half .tile svg.t{width:18px;height:18px}
+.dest{cursor:pointer;outline:3px dashed var(--gold);outline-offset:-3px;animation:pulse 1.1s infinite}
+.dest:hover{background:#e3b95a22}
+
+/* ----- Domaines ----- */
+.board{display:grid;grid-template-columns:1fr 290px;gap:14px;margin-top:12px}
+@media (max-width:1000px){.board{grid-template-columns:1fr}}
+.opps{display:flex;flex-wrap:wrap;gap:10px}
+.dom{flex:1 1 300px;background:linear-gradient(180deg,#261e2a,#1a141d);border:1px solid var(--line);border-radius:14px;padding:10px;transition:box-shadow .3s,border-color .3s}
+.dom.cur{border-color:var(--gold);box-shadow:0 0 22px #e3b95a44}
+.dom .hd{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.dom .hd b{font:800 17px Cinzel,serif}
+.dom.mine{background:linear-gradient(180deg,#30223a,#1f1625);border-color:#6a5276}
+.dom.mine .hd h2{font-size:20px;color:var(--gold)}
+.groups{display:flex;flex-wrap:wrap;gap:8px;min-height:50px;align-items:flex-start}
+.grp{--fc:#888;display:flex;flex-direction:column;gap:3px;padding:5px 6px 4px;border-radius:10px;background:#0006;border:1px solid color-mix(in srgb,var(--fc) 60%,#0000)}
+.grp .tiles{display:flex;flex-wrap:wrap;gap:4px;max-width:200px}
+.grp .gm{font:700 12px Cinzel,serif;color:var(--mute);display:flex;gap:5px;align-items:center;white-space:nowrap}
+.grp .gm svg{width:14px;height:14px}
+.grp .gm .pts.p{color:var(--up)}.grp .gm .pts.m{color:var(--dn)}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:700;padding:2px 8px;border-radius:99px;background:#0007;border:1px solid #ffffff1a}
+.chip.gold{color:var(--gold)}
+.chip.p{color:var(--up)}.chip.m{color:var(--dn)}
+.missions{display:flex;flex-direction:column;gap:5px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.missions .m{display:flex;gap:8px;align-items:center;font-size:16px;background:#0005;border-radius:8px;padding:4px 8px}
+.missions .m .ok{margin-left:auto;font-size:13px;font-weight:700;white-space:nowrap}
+.missions .m .ok.y{color:var(--up)}.missions .m .ok.n{color:var(--mute)}
+.missions .m svg{width:20px;height:20px;flex:0 0 auto}
+
+/* Main du joueur */
+.hand{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 0 2px;min-height:calc(var(--cw)*1.4 + 24px)}
+.hand .card{cursor:pointer;transition:transform .15s,box-shadow .15s}
+.hand .card:hover{transform:translateY(-8px)}
+.hand .card.sel{transform:translateY(-16px);box-shadow:0 0 0 3px var(--gold),0 12px 24px #000a}
+.hand button.card{border:0;padding:0;text-align:inherit;font-family:inherit}
+
+/* Colonne de droite */
+.side{display:flex;flex-direction:column;gap:12px}
+.piles{display:flex;gap:14px;justify-content:center;align-items:flex-end;--cw:70px}
+.piles .lbl{text-align:center;font-size:13px;color:var(--mute);margin-top:4px}
+.status{background:#0b090dcc;border:1px solid var(--line);border-radius:14px;padding:12px}
+.status .big{font:800 19px/1.2 Cinzel,serif;color:var(--gold)}
+.status .hint{font-size:15px;color:var(--mute);margin-top:4px}
+.status .flash{color:var(--bad);font-weight:700;margin-top:6px}
+.steps{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.steps span{font-size:13px;font-weight:700;padding:2px 9px;border-radius:99px;border:1px solid var(--gold);color:var(--gold)}
+.steps span.done{background:var(--gold);color:#2a1a08;text-decoration:line-through}
+ul.log{list-style:none;margin:8px 0 0;padding:0;font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+ul.log li:first-child{color:var(--ink)}
+.bar{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.bar .q{font-weight:700}
+.bar .opts{display:flex;flex-wrap:wrap;gap:6px}
+
+/* ----- Fenêtres ----- */
+.ov{position:fixed;inset:0;background:#08060acc;display:flex;align-items:center;justify-content:center;padding:16px;z-index:30;animation:fade .3s ease-out}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{transform:scale(.92);opacity:0}}
+.ov .box{background:linear-gradient(180deg,#2a2230,#17121a);border:1px solid #6a5276;border-radius:18px;padding:20px 22px;max-width:760px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 60px #000c,0 0 40px #e3b95a22;animation:pop .45s cubic-bezier(.2,.9,.3,1.25)}
+.ov h2{font-size:30px;margin-bottom:10px;color:var(--gold)}
+table.res{width:100%;border-collapse:collapse;margin:10px 0}
+table.res th,table.res td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:16px;vertical-align:top}
+table.res th{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+table.res .num{text-align:right;white-space:nowrap}
+table.res tr.win td{color:var(--gold)}
+table.res .ms{font-size:14px;color:var(--mute)}
+table.res .ms .y{color:var(--up)}
+.rules h3{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#e7b6f0;margin:14px 0 4px}
+.rules p,.rules li{font-size:17px}
+.rules ul,.rules ol{padding-left:22px;margin:4px 0}
+.rules .cards{display:flex;flex-wrap:wrap;gap:8px;--cw:92px;margin:6px 0}
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;font-size:15px}
+.legend div{display:flex;align-items:center;gap:8px;background:#0005;border-radius:8px;padding:5px 8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="../">← Tablée</a>
+    <h1><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h20L12 2z" fill="#e3b95a" stroke="#6a4310" stroke-width="1"/><path d="M4 9h16v1.5H4z" fill="#e3b95a"/><g fill="#ece6da"><rect x="5" y="11" width="2.2" height="7"/><rect x="9.2" y="11" width="2.2" height="7"/><rect x="12.6" y="11" width="2.2" height="7"/><rect x="16.8" y="11" width="2.2" height="7"/></g><path d="M3 19h18v2H3z" fill="#e3b95a"/><circle cx="12" cy="6" r="1.2" fill="#6e2a7a"/></svg>Sénat</h1>
+    <span class="sp"></span>
+    <span data-tablee-bar></span>
+    <button class="btn small" id="mus" data-act="music"></button>
+    <button class="btn small" id="snd" data-act="sound"></button>
+    <button class="btn small" data-act="rules">Règles</button>
+    <button class="btn small hidden" id="quit" data-act="quit">Quitter</button>
+  </header>
+  <main id="app"></main>
+</div>
+<div id="ov"></div>
+
+<!-- Scripts en fin de page : l'en-tête s'affiche sans attendre leur téléchargement. -->
+<script src="../shared/util.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/vendor/supabase.js"></script>
+<script src="../shared/presence.js"></script>
+<script src="../shared/tablee.js"></script>
+<script src="../shared/room.js"></script>
+<script src="../shared/net.js"></script>
+<script src="engine.js"></script>
+<script src="../shared/audio.js"></script>
+<script src="sound.js"></script>
+<script src="fx.js"></script>
+<script>
+(function(){
+'use strict';
+const E = window.SenatEngine;
+const SFX = window.SenatSound;
+const FX = window.SenatFX;
+const $ = id => document.getElementById(id);
+const q = s => document.querySelector(s);
+const { esc, ls, ss, rid, newCode } = window.TableeUtil;   // shared/util.js
+const BOTS = ['Cassia Varro','Marcus Albus','Livia Nerva','Quintus Rufo','Aurelia Celsa'];
+const MAXP = E.MAXP;
+const NICK = 'senat.nick';
+const nick = () => (ls(NICK) || '').trim().slice(0, 20);
+const LEVELS = [ { name:'Clients', level:0 }, { name:'Tribuns', level:1 }, { name:'Consuls', level:2 } ];
+const N = E.NAMES;
+
+/* ===== Les factions : une couleur et un emblème chacune ===== */
+const FC = { f0:'#b8332b', f1:'#3f8f4e', f2:'#2b6cb0', f3:'#c4961c', f4:'#7a4bb0', f5:'#c8642a' };
+const FICON = {
+  // Aigle : ailes déployées
+  f0:'<path d="M10 4.5c-1.2 0-1.8.9-1.8 1.8L2 4.2l2.6 3.6L1.8 9l4.6.8L8 12.6l-1.2 3.6h6.4L12 12.6l1.6-2.8 4.6-.8-2.8-1.2L18 4.2l-6.2 2.1c0-.9-.6-1.8-1.8-1.8z" fill="#fff"/><path d="M8.4 16.2 10 18.4l1.6-2.2z" fill="#fff"/>',
+  // Laurier : rameau
+  f1:'<path d="M4 17C8 13 11 8 16 3" stroke="#fff" stroke-width="1.5" fill="none"/><g fill="#fff"><ellipse cx="6.2" cy="12.2" rx="1.4" ry="3" transform="rotate(-20 6.2 12.2)"/><ellipse cx="9.4" cy="14.2" rx="1.4" ry="3" transform="rotate(70 9.4 14.2)"/><ellipse cx="9.4" cy="8.4" rx="1.4" ry="3" transform="rotate(-10 9.4 8.4)"/><ellipse cx="12.8" cy="10.4" rx="1.4" ry="3" transform="rotate(75 12.8 10.4)"/><ellipse cx="13" cy="4.8" rx="1.3" ry="2.8" transform="rotate(0 13 4.8)"/><ellipse cx="16" cy="6.6" rx="1.3" ry="2.8" transform="rotate(80 16 6.6)"/></g>',
+  // Trident
+  f2:'<path d="M10 19V6M4 3v4c0 2 2.5 3.5 6 3.5S16 9 16 7V3" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M10 1.5 8.6 5h2.8zM4 1.5 2.8 4.5h2.4zM16 1.5l-1.2 3h2.4z" fill="#fff"/>',
+  // Épi de blé
+  f3:'<path d="M10 19V4" stroke="#fff" stroke-width="1.6"/><g fill="#fff"><ellipse cx="8" cy="7" rx="1.6" ry="2.6" transform="rotate(-25 8 7)"/><ellipse cx="12" cy="7" rx="1.6" ry="2.6" transform="rotate(25 12 7)"/><ellipse cx="8" cy="11" rx="1.6" ry="2.6" transform="rotate(-25 8 11)"/><ellipse cx="12" cy="11" rx="1.6" ry="2.6" transform="rotate(25 12 11)"/><ellipse cx="10" cy="3.5" rx="1.4" ry="2.2"/></g>',
+  // Colonne
+  f4:'<path d="M4 3h12v2H4zM5.5 6h9v1.2h-9zM5 17h10v1.4H5zM3.5 18.8h13V20h-13z" fill="#fff"/><path d="M7 7.5v9.2M10 7.5v9.2M13 7.5v9.2" stroke="#fff" stroke-width="1.7"/>',
+  // Amphore
+  f5:'<path d="M8 2h4v2.2c2.8 1.2 4.4 3.8 4.4 7 0 3.4-2.2 6.3-6.4 7.8-4.2-1.5-6.4-4.4-6.4-7.8 0-3.2 1.6-5.8 4.4-7z" fill="#fff"/><path d="M8 5.2C5.6 5 4.6 6.6 5 8.4M12 5.2c2.4-.2 3.4 1.4 3 3.2" stroke="#fff" stroke-width="1.3" fill="none"/><path d="M5.5 10.5h9" stroke="#0004" stroke-width="1.2"/>'
+};
+const ficon = (f, cls) => `<svg class="${cls || ''}" viewBox="0 0 20 20" aria-hidden="true">${FICON[f] || ''}</svg>`;
+const fn = f => E.fname(f);
+
+/* ===== Types de cartes : un pictogramme et une couleur chacun ===== */
+const TYPES = {
+  senator:{ name:'Sénateur', c:'#6b5d52', txt:'Vaut 1 point, en plus ou en moins.',
+    i:'<circle cx="11" cy="6.5" r="3.6" fill="currentColor"/><path d="M3.5 20c0-5 3.2-8 7.5-8s7.5 3 7.5 8z" fill="currentColor"/><path d="M6 13.5 16 20" stroke="#fff" stroke-width="1.4" opacity=".7"/>' },
+  patrician:{ name:'Patricien', c:'#b8862a', txt:'Compte double : vaut 2, au Sénat comme dans un domaine.',
+    i:'<text x="11" y="16.5" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="800" font-size="15" fill="currentColor">II</text><path d="M3 4h16" stroke="currentColor" stroke-width="1.6"/><path d="M3 19h16" stroke="currentColor" stroke-width="1.6"/>' },
+  sicarius:{ name:'Sicaire', c:'#c0262d', txt:'En arrivant, élimine une carte de cet endroit (sauf un prétorien).',
+    i:'<path d="M17.5 2.5 8 12l2 2 9.5-9.5z" fill="currentColor"/><path d="M5.5 12.5l4 4M7.5 14.5 3 19" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>' },
+  spy:{ name:'Espion', c:'#3c4e66', txt:'Se pose face cachée dans un domaine : seul vous le connaissez.',
+    i:'<path d="M1.5 11C4 6.5 7.3 4.5 11 4.5S18 6.5 20.5 11C18 15.5 14.7 17.5 11 17.5S4 15.5 1.5 11z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="11" cy="11" r="3.4" fill="currentColor"/>' },
+  guard:{ name:'Prétorien', c:'#8a6a1a', txt:'Garde du corps : aucun sicaire ne peut l\'éliminer.',
+    i:'<rect x="4" y="2.5" width="14" height="17" rx="4" fill="currentColor"/><circle cx="11" cy="11" r="2.6" fill="#fff"/><path d="M11 3.5v5M11 13.5v5" stroke="#fff" stroke-width="1.4"/>' }
+};
+const tsvg = (t, cls) => `<svg class="${cls || ''}" viewBox="0 0 22 22" aria-hidden="true">${TYPES[t].i}</svg>`;
+const typeBadge = t => `<i class="tp ty-${t}" title="${esc(TYPES[t].name)}" aria-hidden="true">${tsvg(t)}</i>`;
+const EYE = '<svg class="t" viewBox="0 0 22 22" aria-hidden="true"><path d="M1.5 11C4 6.5 7.3 4.5 11 4.5S18 6.5 20.5 11C18 15.5 14.7 17.5 11 17.5S4 15.5 1.5 11z" fill="none" stroke="#cdbbe0" stroke-width="1.8"/><circle cx="11" cy="11" r="3" fill="#cdbbe0"/></svg>';
+
+function cardHTML(id, o){
+  o = o || {};
+  if(id==null) return `<div class="card back ${o.cls || ''}"${o.attr || ''} aria-hidden="true"></div>`;
+  const c = E.card(id);
+  if(!c) return '';
+  const tag = o.btn ? 'button' : 'div', T = TYPES[c.t];
+  const attrs = (o.attr || '') + (o.btn ? ' type="button"' : '') + ` data-r="card:${id}"`;
+  const label = T.name + ' des ' + fn(c.f) + ', valeur ' + c.v + ' : ' + T.txt;
+  return `<${tag} class="card ty-${c.t} ${o.cls || ''}" style="--fc:${FC[c.f]};${o.style || ''}"${attrs} aria-label="${esc(label)}">
+    <div class="band">${ficon(c.f)}<b>${esc(fn(c.f))}</b></div>
+    <div class="body"><div class="glyph">${tsvg(c.t)}</div><div class="kind">${esc(T.name)}</div><div class="txt">${esc(T.txt)}</div></div>
+    <b class="val">${c.v}</b>${typeBadge(c.t)}</${tag}>`;
+}
+// Jeton : carte posée (au Sénat ou dans un domaine).
+function tileHTML(x, o){
+  o = o || {};
+  const attr = (o.attr || '') + ` data-r="tok:${x.tok}"`;
+  if(x.id==null) return `<span class="tile hid ${o.cls || ''}"${attr} title="Espion masqué : sa faction sera révélée à la fin">${EYE}</span>`;
+  const c = E.card(x.id), T = TYPES[c.t];
+  const t = T.name + ' des ' + fn(c.f) + (x.mine ? ' (votre espion, caché aux autres)' : '');
+  return `<span class="tile ${c.t==='guard' ? 'guard' : ''} ${x.mine ? 'hid mine' : ''} ${o.cls || ''}" style="--fc:${FC[c.f]}"${attr} title="${esc(t)}" aria-label="${esc(t)}">${ficon(c.f, 'f')}${tsvg(c.t, 't')}${c.v > 1 ? `<b class="v2">${c.v}</b>` : ''}</span>`;
+}
+// Couronne de laurier (vainqueur, en-têtes)
+const WREATH = s => `<svg viewBox="0 0 40 30" width="${s}" height="${s * 0.75}" aria-hidden="true"><g fill="#e3b95a">${[0,1,2,3,4].map(i => `<ellipse cx="${9 - i * 0.6}" cy="${24 - i * 4.4}" rx="2.2" ry="4.4" transform="rotate(${-60 + i * 15} ${9 - i * 0.6} ${24 - i * 4.4})"/><ellipse cx="${31 + i * 0.6}" cy="${24 - i * 4.4}" rx="2.2" ry="4.4" transform="rotate(${60 - i * 15} ${31 + i * 0.6} ${24 - i * 4.4})"/>`).join('')}</g></svg>`;
+
+/* ===== État de la page ===== */
+let MODE = 'menu';           // menu | solo | lobby | multi
+let G = null;                // état complet (solo et hôte)
+let V = null;                // vue reçue de l'hôte (invité)
+let NET = null;              // salon en ligne
+let botT = null;
+const UI = { flash:'', ov:null, hold:0, menuMsg:'', sel:null, seen:0,
+  soloBots:+(ls('senat.bots') ?? 2), level:+(ls('senat.level') ?? 1) };
+if(!(UI.soloBots >= 1 && UI.soloBots < MAXP)) UI.soloBots = 2;
+if(!LEVELS[UI.level]) UI.level = 1;
+
+const isLocal = () => MODE==='solo' || (NET && NET.host);
+function view(){
+  if(isLocal()) return G ? Object.assign(E.view(G, NK.seat()), { gid:G.gid }) : null;
+  return V;
+}
+function resetSel(){ UI.sel = null; }
+
+/* ===== Actions de jeu ===== */
+function act(a){
+  UI.flash = '';
+  resetSel();
+  if(isLocal()){
+    if(!G) return;
+    const err = E.apply(G, NK.seat(), a);
+    if(err){ UI.flash = err; if(SFX) SFX.play('err'); render(); return; }
+    changed();
+  } else if(NET && V){
+    NET.pending = { a, ver:V.ver, at:Date.now() };
+    sendAct(); render();
+  }
+}
+function changed(){
+  save();
+  if(NET && NET.host) broadcastViews();
+  render();
+  scheduleBot();
+}
+function scheduleBot(){
+  clearTimeout(botT);
+  if(!isLocal() || !G || G.phase!=='play') return;
+  const j = E.actor(G);
+  if(j < 0 || !G.players[j].bot) return;
+  const l = G.last || {};
+  // On laisse le temps aux cartes de voler (et au sicaire de frapper).
+  const delay = l.t==='kill' ? 1700 : l.t==='turn' ? 1200 : 1100;
+  botT = setTimeout(() => {
+    if(!G || G.phase!=='play') return;
+    const k = E.actor(G);
+    if(k < 0 || !G.players[k].bot) return;
+    let a = E.botAction(G, k, { level:G.level ?? 1 });
+    let err = a ? E.apply(G, k, a) : 'aucune action';
+    if(err){ // filet de sécurité : ne jamais bloquer la partie
+      console.warn('bot', err, a);
+      const p = G.players[k], to = ['senate','mine','rival'].find(d => !G.used[d]);
+      a = { t:'play', card:p.hand[0], to, side:'up', target:(k + 1) % G.players.length };
+      err = E.apply(G, k, a);
+      if(err) console.warn('bot (secours)', err);
+    }
+    changed();
+  }, delay);
+}
+
+function save(){
+  if(MODE==='solo' && G) ls('senat.solo', JSON.stringify(G));
+  if(NET) ss('senat.multi', JSON.stringify(NK.record()));
+}
+
+/* ===== Solo ===== */
+function startSolo(){
+  const n = Math.max(1, Math.min(MAXP - 1, UI.soloBots));
+  ls('senat.bots', String(n)); ls('senat.level', String(UI.level));
+  const players = [{ name:nick() || 'Patron' }].concat(BOTS.slice(0, n).map(b => ({ name:b, bot:true })));
+  G = E.newGame(players); G.gid = rid(); G.level = LEVELS[UI.level].level;
+  MODE = 'solo'; UI.ov = null; UI.hold = 0; resetSel(); UI.seen = 0;
+  changed();
+}
+
+/* ===== En ligne : salon, présence et reprise de partie dans shared/net.js =====
+   L'hôte garde l'état complet et fait jouer les bots ; chaque joueur ne reçoit que sa vue
+   (sa main, ses missions, ses espions ; ceux des autres restent masqués). */
+const CFG = window.TABLEE_CONFIG;
+const ONLINE = !!(CFG && CFG.supabaseUrl && CFG.supabaseKey && window.supabase && window.TableeNet);
+const NK = window.TableeNet.create({
+  game:'senat', maxPlayers:MAXP, bots:BOTS, engine:E,
+  get:() => ({ G, V, NET, MODE }),
+  set:o => { if('G' in o) G = o.G; if('V' in o) V = o.V; if('NET' in o) NET = o.NET; if('MODE' in o) MODE = o.MODE; },
+  extras:{ level:rec => LEVELS[rec.level] ? rec.level : 1 },
+  newGame:seats => { const g = E.newGame(seats); g.level = LEVELS[NET.level].level; return g; },
+  resetUI:() => { UI.ov = null; UI.hold = 0; resetSel(); UI.seen = 0; },
+  onLeave:() => { clearTimeout(botT); ss('senat.multi', null); UI.ov = null; UI.hold = 0; resetSel(); },
+  onView:err => { if(err) UI.flash = err; render(); },
+  render:() => render(), changed:() => changed(), scheduleBot:() => scheduleBot(), save:() => save()
+});
+const { open:openRoom, leave:leaveRoom, sendAct, pushPresence, present, hostPeer, lobbySeats, startOnline, broadcastViews, botify } = NK;
+
+/* ===== Lecture de la vue ===== */
+const balanceOf = (v, f) => E.balance(v.senate, f);
+const statusOf = (v, f) => Math.sign(balanceOf(v, f));
+// Points visibles d'un domaine (les espions masqués ne comptent pas encore).
+const domNow = (v, k) => E.domPoints(v.senate, v.players[k].dom);
+const hiddenN = (v, k) => v.players[k].dom.filter(x => x.id==null).length;
+// Mission remplie « en ce moment », avec ce que l'on voit.
+function missionNow(v, id){
+  const m = E.MISSION[id], me = v.players[v.me];
+  const cs = me.dom.filter(x => x.id!=null).map(x => E.card(x.id));
+  switch(m.k){
+    case 'up': return statusOf(v, m.f) > 0;
+    case 'dn': return statusOf(v, m.f) < 0;
+    case 'pat': return cs.filter(c => c.t==='patrician').length >= 2;
+    case 'div': return new Set(cs.map(c => c.f)).size >= 5;
+    case 'crowd': return v.players.every(p => p.dom.length <= me.dom.length);
+    case 'clean': return cs.filter(c => statusOf(v, c.f) < 0).length <= 1;
+    case 'kill': return me.kills >= 2;
+    case 'guard': return cs.filter(c => c.t==='guard').length >= 2;
+  }
+  return false;
+}
+const MICON = { up:'<path d="M10 3l6 8h-4v6H8v-6H4z" fill="#7fd08a"/>', dn:'<path d="M10 17l6-8h-4V3H8v6H4z" fill="#e2584f"/>',
+  pat:TYPES.patrician.i, guard:TYPES.guard.i, kill:TYPES.sicarius.i,
+  div:'<g fill="#e3b95a"><circle cx="5" cy="6" r="3"/><circle cx="15" cy="6" r="3"/><circle cx="5" cy="15" r="3"/><circle cx="15" cy="15" r="3"/><circle cx="10" cy="10.5" r="3"/></g>',
+  crowd:'<g fill="#e3b95a"><circle cx="6" cy="6" r="2.5"/><circle cx="14" cy="6" r="2.5"/><path d="M1.5 14c0-3 2-5 4.5-5s4.5 2 4.5 5zM9.5 14c0-3 2-5 4.5-5s4.5 2 4.5 5z"/><path d="M2 18h16" stroke="#e3b95a" stroke-width="1.6"/></g>',
+  clean:'<path d="M10 2 3 5v5c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V5z" fill="#7fd08a"/><path d="M6.5 10.5l2.5 2.5 4.5-5" stroke="#fff" stroke-width="2" fill="none"/>' };
+function missionIcon(id){
+  const m = E.MISSION[id];
+  const base = `<svg viewBox="0 0 ${m.k==='pat' || m.k==='guard' || m.k==='kill' ? 22 : 20} ${m.k==='pat' || m.k==='guard' || m.k==='kill' ? 22 : 20}" style="color:${m.k==='kill' ? '#e2584f' : '#e3b95a'}" aria-hidden="true">${MICON[m.k]}</svg>`;
+  return (m.f ? `<span class="tile" style="--fc:${FC[m.f]};width:22px;height:26px;border-width:1px">${ficon(m.f, 't')}</span>` : '') + base;
+}
+
+/* ===== Affichage ===== */
+let PV = null;
+function snap(){ const m = {}; document.querySelectorAll('[data-r]').forEach(n => { m[n.dataset.r] = n.getBoundingClientRect(); }); return m; }
+function render(){
+  $('quit').classList.toggle('hidden', MODE==='menu');
+  $('quit').textContent = MODE==='solo' ? 'Menu' : 'Quitter';
+  const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  if(SFX){
+    $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted));
+    $('mus').textContent = SFX.music ? '🎵 Musique' : '🎵 Musique : non'; $('mus').setAttribute('aria-pressed', String(SFX.music));
+  } else { $('snd').classList.add('hidden'); $('mus').classList.add('hidden'); }
+  if(v && v.phase!=='over' && UI.ov==='closed') UI.ov = null;
+  const prev = PV && v && PV.gid===v.gid ? PV : null;
+  const old = prev && prev.ver!==v.ver ? snap() : null;
+  if(v && prev && prev.phase!=='over' && v.phase==='over') UI.hold = Date.now() + 2600;
+  if(v && (!prev || prev.gid!==v.gid)) UI.seen = v.ev && v.ev.length ? v.ev[v.ev.length - 1].n : 0;
+  if(MODE==='menu') renderMenu();
+  else if(MODE==='lobby') renderLobby();
+  else if(v) renderGame(v);
+  else $('app').innerHTML = '<p class="small">Chargement de la partie…</p>';
+  renderOverlay(v);
+  if(v){
+    try{ if(old) vfx(v, prev, old); }catch(e){ console.warn(e); }
+    if(v.ev && v.ev.length) UI.seen = Math.max(UI.seen, v.ev[v.ev.length - 1].n);
+    PV = JSON.parse(JSON.stringify(v));
+  } else PV = null;
+  if(UI.hold > Date.now()){ clearTimeout(UI.holdT); UI.holdT = setTimeout(render, UI.hold - Date.now() + 20); }
+}
+
+function renderMenu(){
+  let saved = null;
+  try{ saved = JSON.parse(ls('senat.solo') || 'null'); }catch(e){}
+  const resume = saved && saved.phase==='play' && saved.players;
+  const wins = +(ls('senat.wins') || 0);
+  const fan = [c => c.t==='sicarius' && c.f==='f0', c => c.t==='patrician' && c.f==='f4', c => c.t==='senator' && c.f==='f1', c => c.t==='spy' && c.f==='f2', c => c.t==='guard' && c.f==='f5'].map(f => E.CARDS.find(f).id);
+  $('app').innerHTML = `
+  <section class="hero">
+    <div>
+      <h2 style="font-size:clamp(30px,4.4vw,46px);margin-bottom:10px;color:var(--gold)">Faites et défaites Rome</h2>
+      <p>Six factions se disputent la faveur du <b>Sénat</b>. À chaque tour, vous jouez trois cartes : une au Sénat, pour <b>honorer</b> ou <b>déchoir</b> une faction, une dans votre domaine, une chez un rival. À la fin, chaque client d'une faction honorée vous rapporte, chaque client d'une faction déchue vous coûte. Envoyez vos <b>sicaires</b>, cachez vos <b>espions</b>, protégez-vous de <b>prétoriens</b>… et n'oubliez pas vos deux <b>missions secrètes</b>.</p>
+      <button class="btn small" data-act="rules">Lire les règles</button>
+      ${wins ? `<p class="small" style="margin-top:10px">Triomphes en solo : <b style="color:var(--gold)">${wins}</b>.</p>` : ''}
+    </div>
+    <div class="fan" aria-hidden="true">${fan.map((id, i) => cardHTML(id, { style:`transform:translateX(-50%) rotate(${(i-2)*12}deg)` })).join('')}</div>
+  </section>
+  <div class="modes">
+    <div class="panel">
+      <h2>Solo</h2>
+      <p class="small">Contre 1 à ${MAXP-1} sénateurs bots.</p>
+      <label for="nick">Votre nom</label>
+      <input id="nick" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <div class="row">
+        <div><label for="nbots">Adversaires</label>
+        <select id="nbots">${[1,2,3,4].map(n => `<option value="${n}"${n===UI.soloBots?' selected':''}>${n} bot${n>1?'s':''}</option>`).join('')}</select></div>
+        <div><label for="level">Niveau des bots</label>
+        <select id="level">${LEVELS.map((l, i) => `<option value="${i}"${i===UI.level?' selected':''}>${l.name}</option>`).join('')}</select></div>
+      </div>
+      <button class="btn primary full" data-act="solo">Nouvelle partie</button>
+      ${resume ? `<button class="btn full" data-act="resume">Reprendre la partie en cours</button>` : ''}
+    </div>
+    <div class="panel">
+      <h2>Entre amis</h2>
+      ${ONLINE ? `<p class="small">De 2 à ${MAXP} joueurs, bots en renfort si vous voulez. Les comptes Tablée permettent d'inviter un ami depuis l'accueil, mais un code suffit.</p>
+      <label for="nick2">Votre nom</label>
+      <input id="nick2" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <button class="btn primary full" data-act="create">Créer une partie</button>
+      <form id="joinform"><label for="joinin">Ou rejoindre avec un code</label>
+      <div class="row"><input id="joinin" maxlength="4" placeholder="ABCD" style="text-transform:uppercase" autocomplete="off"><button class="btn" type="submit" style="flex:0 0 auto">Rejoindre</button></div></form>
+      ${UI.menuMsg ? `<p class="msg err">${esc(UI.menuMsg)}</p>` : ''}`
+      : '<p class="small">Le jeu en ligne n\'est pas configuré (voir shared/config.js). Le solo reste disponible.</p>'}
+    </div>
+  </div>`;
+}
+
+function renderLobby(){
+  const host = NET.host;
+  const link = location.origin + location.pathname + '?join=' + NET.code;
+  let body;
+  if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
+  else if(host){
+    const seats = lobbySeats(), humans = seats.filter(s => !s.bot).length;
+    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p>
+      <h3 class="small" style="margin-top:14px;font-family:inherit">Les sénateurs (${seats.length}/${MAXP})</h3>
+      <ul class="seats">${seats.map(s => `<li><span>${esc(s.name)}${s.pid===NET.pid?' (vous)':''}</span><span class="badge">${s.bot?'bot':'joueur'}</span></li>`).join('')}</ul>
+      <div class="row" style="justify-content:flex-start;gap:10px"><span class="small" style="flex:0 0 auto">Bots en renfort</span>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots-" ${NET.bots<=0?'disabled':''} aria-label="Un bot de moins">−</button>
+        <b style="flex:0 0 auto">${Math.min(NET.bots, MAXP-humans)}</b>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots+" ${seats.length>=MAXP?'disabled':''} aria-label="Un bot de plus">+</button></div>
+      <label for="llevel">Niveau des bots</label>
+      <select id="llevel">${LEVELS.map((l, i) => `<option value="${i}"${i===NET.level?' selected':''}>${l.name}</option>`).join('')}</select>
+      <button class="btn primary full" data-act="start" ${seats.length<2||NET.status!=='ok'?'disabled':''}>Ouvrir la séance</button>
+      ${seats.length<2 ? '<p class="small">Il faut au moins 2 joueurs : attendez un ami ou ajoutez un bot.</p>' : ''}`;
+  } else {
+    const h = hostPeer();
+    body = h ? `<p>Partie de <b>${esc(h.nick)}</b>.</p><ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'La séance s\'ouvre…' : 'En attente du départ donné par l\'hôte.'}</p>`
+      : '<p class="small">En attente de l\'hôte de la partie…</p>';
+  }
+  $('app').innerHTML = `<div class="panel lobby">
+    <p class="small" style="margin:0">Code de la partie</p>
+    <div class="code">${esc(NET.code)}</div>
+    ${NET.status==='erreur' ? '<p class="msg err">Connexion au salon impossible pour l\'instant. Réessayez dans un moment.</p>' : NET.status!=='ok' ? '<p class="small">Connexion…</p>' : ''}
+    ${body}
+  </div>`;
+}
+
+/* ----- Choix en cours : carte de la main, destination, puis victime du sicaire ----- */
+const myTurnFree = v => v.phase==='play' && v.turn===v.me && !(NET && NET.pending);
+const freeDest = (v, d) => !v.used[d];
+// Étape du choix : 'dest' (où poser la carte) ou 'kill' (qui élimine le sicaire).
+function selStep(){
+  const s = UI.sel;
+  if(!s) return null;
+  if(!s.to) return 'dest';
+  if(E.card(s.card).t==='sicarius' && s.kill===undefined) return 'kill';
+  return 'go';
+}
+// Cartes que le sicaire peut éliminer là où il arrive.
+function killables(v, s){
+  const zone = s.to==='senate' ? v.senate : v.players[s.to==='mine' ? v.me : s.target].dom;
+  return zone.filter(x => !(x.id!=null && E.card(x.id).t==='guard'));
+}
+function choose(v, o){
+  const s = UI.sel;
+  if(!s) return;
+  Object.assign(s, o);
+  if(selStep()==='kill' && !killables(v, s).length) s.kill = null;
+  if(selStep()==='go'){
+    const a = { t:'play', card:s.card, to:s.to };
+    if(s.to==='senate') a.side = s.side;
+    if(s.to==='rival') a.target = s.target;
+    if(s.kill!=null) a.kill = s.kill;
+    return act(a);
+  }
+  if(SFX) SFX.play('tick');
+  render();
+}
+
+function statusInfo(v){
+  const cur = v.players[v.turn];
+  if(v.phase==='over') return { big:esc(v.players[v.winner].name) + ' triomphe !', hint:'' };
+  if(NET && NET.pending) return { big:'…', hint:'' };
+  if(v.turn!==v.me) return { big:'Tour de ' + esc(cur.name) + (cur.bot ? ' (bot)' : ''), hint:'' };
+  const s = UI.sel, st = selStep();
+  if(st==='dest'){
+    const c = E.card(s.card);
+    return { big:'Où placer ce ' + esc(TYPES[c.t].name.toLowerCase()) + ' des ' + esc(fn(c.f)) + ' ?', hint:'Touchez une destination en pointillés dorés : la faveur ou la disgrâce des ' + esc(fn(c.f)) + ' au Sénat, votre domaine, ou le domaine d\'un rival.' };
+  }
+  if(st==='kill') return { big:'Le sicaire frappe : choisissez sa victime', hint:'Touchez une carte en pointillés dorés (les prétoriens sont intouchables), ou épargnez tout le monde.' };
+  const left = v.players[v.me].hand.length;
+  return { big:'À vous : ' + left + ' carte' + (left>1?'s':'') + ' à placer', hint:'Touchez une carte de votre main. Une au Sénat, une chez vous, une chez un rival.' };
+}
+
+function barHTML(v){
+  if(!myTurnFree(v)) return '';
+  const s = UI.sel, st = selStep();
+  if(!s) return '';
+  if(st==='dest'){
+    const c = E.card(s.card), opts = [];
+    if(freeDest(v, 'senate')){
+      opts.push(`<button class="btn up" data-act="dest" data-to="senate" data-side="up">Sénat : faveur des ${esc(fn(c.f))}</button>`);
+      opts.push(`<button class="btn dn" data-act="dest" data-to="senate" data-side="dn">Sénat : disgrâce des ${esc(fn(c.f))}</button>`);
+    }
+    if(freeDest(v, 'mine')) opts.push(`<button class="btn" data-act="dest" data-to="mine">Mon domaine${c.t==='spy' ? ' (caché)' : ''}</button>`);
+    if(freeDest(v, 'rival')) v.players.forEach((p, k) => { if(k!==v.me) opts.push(`<button class="btn" data-act="dest" data-to="rival" data-k="${k}">Chez ${esc(p.name)}${c.t==='spy' ? ' (caché)' : ''}</button>`); });
+    return `<div class="bar"><div class="opts">${opts.join('')}<button class="btn small" data-act="cancel">Annuler</button></div></div>`;
+  }
+  if(st==='kill') return `<div class="bar"><div class="opts"><button class="btn" data-act="nokill">N'éliminer personne</button><button class="btn small" data-act="cancel">Annuler</button></div></div>`;
+  return '';
+}
+
+function senateHTML(v){
+  const s = UI.sel, st = selStep(), c = s ? E.card(s.card) : null;
+  const pickDest = st==='dest' && freeDest(v, 'senate');
+  const pickKill = st==='kill' && s.to==='senate';
+  const kill = pickKill ? new Set(killables(v, s).map(x => x.tok)) : null;
+  const cols = E.FACTIONS.map(f => {
+    const b = balanceOf(v, f), stt = Math.sign(b);
+    const half = side => {
+      const xs = v.senate.filter(x => E.card(x.id).f===f && x.side===side);
+      const dest = pickDest && c.f===f;
+      const tiles = xs.map(x => kill && kill.has(x.tok) ? tileHTML(x, { cls:'pick', attr:` data-kill="${x.tok}" role="button" tabindex="0"` }) : tileHTML(x)).join('');
+      return `<div class="half ${side}${dest ? ' dest' : ''}" data-r="half:${f}:${side}"${dest ? ` data-act="dest" data-to="senate" data-side="${side}" role="button" tabindex="0" aria-label="${side==='up' ? 'Faveur' : 'Disgrâce'} des ${esc(fn(f))}"` : ''}>${tiles}<span class="lbl">${side==='up' ? 'Faveur' : 'Disgrâce'}</span></div>`;
+    };
+    const tag = stt > 0 ? `Honorés +${b}` : stt < 0 ? `Déchus ${b}` : 'Égalité';
+    return `<div class="col${stt > 0 ? ' honor' : stt < 0 ? ' shame' : ''}" style="--fc:${FC[f]}" data-r="col:${f}">
+      <div class="hd">${ficon(f)}<span>${esc(fn(f))}</span><span class="st" title="Faveur moins disgrâce">${stt > 0 ? '▲' : stt < 0 ? '▼' : '='}</span></div>
+      ${half('up')}${half('dn')}
+      <div class="small" style="text-align:center;font-size:12px;padding:2px 0 4px;color:${stt > 0 ? 'var(--up)' : stt < 0 ? 'var(--dn)' : 'var(--mute)'}">${tag}</div>
+    </div>`;
+  }).join('');
+  return `<section class="senate" aria-label="Le Sénat"><div class="ttl"><h2>Le Sénat</h2><span class="small">Une faction est honorée si sa faveur pèse plus que sa disgrâce (patricien = 2).</span></div><div class="cols">${cols}</div></section>`;
+}
+
+// Domaine d'un joueur : un groupe par faction (et les espions masqués à part).
+function domHTML(v, k){
+  const p = v.players[k], s = UI.sel, st = selStep();
+  const pickKill = st==='kill' && ((s.to==='mine' && k===v.me) || (s.to==='rival' && s.target===k));
+  const kill = pickKill ? new Set(killables(v, s).map(x => x.tok)) : null;
+  const t = x => kill && kill.has(x.tok) ? tileHTML(x, { cls:'pick', attr:` data-kill="${x.tok}" role="button" tabindex="0"` }) : tileHTML(x);
+  const groups = E.FACTIONS.map(f => {
+    const xs = p.dom.filter(x => x.id!=null && E.card(x.id).f===f);
+    if(!xs.length) return '';
+    const stt = statusOf(v, f), val = xs.reduce((n, x) => n + E.card(x.id).v, 0), pts = val * stt;
+    return `<div class="grp" style="--fc:${FC[f]}"><div class="tiles">${xs.map(t).join('')}</div>
+      <div class="gm">${ficon(f)}${esc(fn(f))} <span class="pts ${pts > 0 ? 'p' : pts < 0 ? 'm' : ''}">${pts > 0 ? '+' : ''}${pts}</span></div></div>`;
+  }).join('');
+  const hid = p.dom.filter(x => x.id==null);
+  const hg = hid.length ? `<div class="grp" style="--fc:#8d7aa0"><div class="tiles">${hid.map(t).join('')}</div><div class="gm">Espions masqués</div></div>` : '';
+  return `<div class="groups">${groups + hg || '<span class="small">Personne pour l\'instant.</span>'}</div>`;
+}
+const ptsChip = (v, k) => { const n = domNow(v, k), h = hiddenN(v, k); return `<span class="chip ${n > 0 ? 'p' : n < 0 ? 'm' : ''}" title="Points du domaine si la séance était levée maintenant${h ? ' (sans les espions masqués)' : ''}">${n > 0 ? '+' : ''}${n} pts${h ? ' · ' + h + ' ?' : ''}</span>`; };
+
+function renderGame(v){
+  const me = v.players[v.me];
+  const busy = !!(NET && NET.pending);
+  const off = pid => NET && pid && !present(pid);
+  const st = statusInfo(v);
+  const step = selStep();
+  const hostGone = NET && !NET.host && !hostPeer();
+  const destRival = step==='dest' && freeDest(v, 'rival');
+  const destMine = step==='dest' && freeDest(v, 'mine');
+
+  const opps = v.players.map((p, k) => {
+    if(k===v.me) return '';
+    const tags = p.bot ? `<span class="badge">${p.sub ? 'bot remplaçant' : 'bot'}</span>` : off(p.pid) ? `<span class="badge off">déconnecté</span>${NET && NET.host ? ` <button class="btn small" data-act="botify" data-i="${k}">Faire jouer un bot</button>` : ''}` : '';
+    return `<section class="dom${k===v.turn && v.phase==='play' ? ' cur' : ''}${destRival ? ' dest' : ''}" data-r="seat:${k}"${destRival ? ` data-act="dest" data-to="rival" data-k="${k}" role="button" tabindex="0"` : ''} aria-label="Domaine de ${esc(p.name)}">
+      <div class="hd"><b>${esc(p.name)}</b>${ptsChip(v, k)}<span class="chip" title="Cartes dans son domaine">👥 ${p.dom.length}</span>${p.kills ? `<span class="chip" title="Cartes éliminées par ses sicaires">🗡 ${p.kills}</span>` : ''}${k===v.turn && v.phase==='play' ? `<span class="chip gold">🂠 ${p.handN}</span>` : ''}${tags}</div>
+      ${domHTML(v, k)}
+    </section>`;
+  }).join('');
+
+  const missions = (me.miss || []).map(id => { const ok = missionNow(v, id); return `<div class="m">${missionIcon(id)}<span>${esc(E.missionText(id))} <b style="color:var(--gold)">+${E.MISSION[id].pts}</b></span><span class="ok ${ok ? 'y' : 'n'}">${ok ? '✓ en ce moment' : 'pas encore'}</span></div>`; }).join('');
+  const sel = UI.sel ? UI.sel.card : null;
+  const hand = (me.hand || []).map(id => cardHTML(id, { btn:myTurnFree(v) && (!UI.sel || selStep()==='dest'), cls:sel===id ? 'sel' : '', attr:` data-hand="${id}"` })).join('');
+  const used = d => v.used[d] ? ' class="done"' : '';
+
+  $('app').innerHTML = `
+    ${hostGone ? `<p class="msg err">${NET.lost ? 'L\'hôte est parti et la partie n\'a pas pu être reprise (sauvegarde introuvable).' : 'L\'hôte s\'est déconnecté. Si personne ne revient, un joueur reprend la partie dans quelques secondes…'}</p>` : ''}
+    ${senateHTML(v)}
+    <div class="board">
+      <div>
+        <div class="opps">${opps}</div>
+        <section class="dom mine${v.turn===v.me && v.phase==='play' ? ' cur' : ''}${destMine ? ' dest' : ''}" data-r="seat:${v.me}"${destMine ? ' data-act="dest" data-to="mine" role="button" tabindex="0"' : ''} aria-label="Votre domaine" style="margin-top:12px">
+          <div class="hd"><h2>Votre domaine</h2>${ptsChip(v, v.me)}<span class="chip">👥 ${me.dom.length}</span>${me.kills ? `<span class="chip" title="Cartes éliminées par vos sicaires">🗡 ${me.kills}</span>` : ''}</div>
+          ${domHTML(v, v.me)}
+          <div class="missions" aria-label="Vos missions secrètes"><span class="small">Vos missions secrètes (révélées à la fin)</span>${missions}</div>
+        </section>
+      </div>
+      <aside class="side">
+        <div class="piles">
+          <div data-r="deck">${v.deck ? cardHTML(null) : '<div class="card ghost"></div>'}<div class="lbl">Pioche · ${v.deck}</div></div>
+          <div data-r="out">${v.out.length ? cardHTML(v.out[v.out.length - 1]) : '<div class="card ghost"></div>'}<div class="lbl">Éliminées · ${v.outN}</div></div>
+        </div>
+        <div class="status" aria-live="polite">
+          <div class="big">${st.big}</div>
+          ${st.hint ? `<div class="hint">${st.hint}</div>` : ''}
+          ${v.phase==='play' && v.turn===v.me ? `<div class="steps" title="Destinations de ce tour"><span${used('senate')}>Sénat</span><span${used('mine')}>Mon domaine</span><span${used('rival')}>Un rival</span></div>` : ''}
+          ${UI.flash ? `<div class="flash" role="alert">${esc(UI.flash)}</div>` : ''}
+          ${busy ? '' : barHTML(v)}
+          <ul class="log">${v.log.slice(-5).reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+        </div>
+      </aside>
+    </div>
+    <section aria-label="Votre main"><div class="hand" data-r="hand">${hand || `<span class="small">${v.phase==='play' ? 'Vous piocherez 3 cartes à votre tour.' : ''}</span>`}</div></section>`;
+}
+
+function renderOverlay(v){
+  const o = $('ov');
+  let html = '';
+  if(UI.ov==='rules') html = rulesHTML();
+  else if(v && v.phase==='over' && UI.ov!=='closed' && UI.hold <= Date.now() && v.winner!=null && v.scores){
+    const S = v.scores;
+    const order = v.players.map((p, k) => k).sort((a, b) => S[b].total - S[a].total || S[b].dom - S[a].dom || a - b);
+    const rows = order.map((k, pos) => { const p = v.players[k], s = S[k];
+      const ms = s.miss.map(m => `<div class="${m.ok ? 'y' : ''}">${m.ok ? '✓' : '✗'} ${esc(E.missionText(m.id))} (${m.ok ? '+' + m.pts : '0'})</div>`).join('');
+      return `<tr class="${k===v.winner ? 'win' : ''}"><td>${pos+1}. <b>${esc(p.name)}</b>${k===v.me ? ' (vous)' : ''}<div class="ms">${ms}</div></td><td class="num">${s.dom > 0 ? '+' : ''}${s.dom}</td><td class="num">+${s.total - s.dom}</td><td class="num"><b>${s.total}</b></td></tr>`; }).join('');
+    const canNext = isLocal();
+    html = `<div class="box"><h2>${WREATH(40)} ${v.winner===v.me ? 'Ave, vous triomphez !' : esc(v.players[v.winner].name) + ' triomphe'}</h2>
+      <p class="small">Séance levée : les espions sont révélés et chaque domaine est compté avec le Sénat final.</p>
+      <table class="res"><thead><tr><th>Sénateur et missions</th><th class="num">Domaine</th><th class="num">Missions</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="row">${MODE==='solo' ? '<button class="btn primary" data-act="solo">Rejouer</button><button class="btn" data-act="closeov">Voir la table</button><button class="btn" data-act="quit">Menu</button>'
+          : canNext ? '<button class="btn primary" data-act="relobby">Nouvelle partie</button><button class="btn" data-act="closeov">Voir la table</button>' : '<button class="btn" data-act="closeov">Voir la table</button>'}</div></div>`;
+  }
+  const key = html ? (UI.ov==='rules' ? 'rules' : v.gid + ':over') : '';
+  if(key && key===o.dataset.key) return;
+  o.dataset.key = key;
+  o.innerHTML = html ? `<div class="ov" role="dialog" aria-modal="true">${html}</div>` : '';
+  if(html && UI.ov!=='rules') endFx(v);
+}
+
+function rulesHTML(){
+  const ex = (f, t) => cardHTML(E.CARDS.find(c => c.f===f && c.t===t).id);
+  return `<div class="box rules"><h2>Règles du Sénat</h2>
+  <h3>But</h3><p>Avoir le plus de points à la fin de la séance : ceux de votre <b>domaine</b> (vos clients des factions honorées moins ceux des factions déchues) et ceux de vos <b>deux missions secrètes</b>.</p>
+  <h3>Votre tour</h3><ol>
+    <li>Piochez <b>3 cartes</b>.</li>
+    <li>Jouez-les toutes, <b>une par destination</b> : une au <b>Sénat</b>, dans la faveur ou dans la disgrâce de sa faction ; une dans <b>votre domaine</b> ; une dans le <b>domaine d'un rival</b>.</li></ol>
+  <p>La séance est levée quand la pioche est vide : tout le monde a joué le même nombre de tours. Une partie de cartes est retirée au début selon le nombre de joueurs.</p>
+  <h3>Le Sénat</h3><p>Chaque faction a deux rangs : la <b>faveur</b> et la <b>disgrâce</b>. Si la faveur pèse plus, la faction est <b>honorée</b> : chacune de ses cartes dans un domaine rapporte sa valeur. Si la disgrâce pèse plus, elle est <b>déchue</b> : chacune de ses cartes coûte sa valeur. À égalité, elle ne compte pas. Un patricien pèse 2.</p>
+  <div class="legend">${E.FACTIONS.map(f => `<div><span class="tile" style="--fc:${FC[f]};width:26px;height:30px">${ficon(f, 't')}</span><b>${esc(fn(f))}</b></div>`).join('')}</div>
+  <h3>Les cartes</h3><p>La couleur et l'emblème disent la faction ; le pictogramme (en haut à droite des cartes, au centre des jetons) dit le type. Chaque faction a 14 cartes : 7 sénateurs, 2 patriciens, 2 sicaires, 1 espion, 2 prétoriens.</p>
+  <div class="legend">${E.TYPES.map(t => `<div>${typeBadge(t).replace('class="tp', 'style="position:static;width:30px;height:30px;border-radius:50%;background:' + TYPES[t].c + ';color:#fff;display:grid;place-items:center;border:2px solid #fff;flex:0 0 auto" class="tp')}<span><b>${esc(TYPES[t].name)}</b> : ${esc(TYPES[t].txt)}</span></div>`).join('')}</div>
+  <div class="cards">${[['f0','senator'],['f4','patrician'],['f2','sicarius'],['f1','spy'],['f5','guard']].map(([f, t]) => ex(f, t)).join('')}</div>
+  <h3>Sicaires, espions, prétoriens</h3><ul>
+    <li>Le <b>sicaire</b> élimine, s'il le veut, une carte de l'endroit où il arrive : n'importe quelle carte du Sénat s'il y est posé, ou une carte du domaine où il entre (même le vôtre, pour vous débarrasser d'un client gênant).</li>
+    <li>L'<b>espion</b> posé dans un domaine reste face cachée : seul celui qui l'a posé connaît sa faction. Tous les espions sont révélés et comptés à la fin. Au Sénat, il est posé face visible.</li>
+    <li>Le <b>prétorien</b> ne peut jamais être éliminé.</li></ul>
+  <h3>Missions secrètes</h3><p>Chacun reçoit deux missions parmi : une faction honorée ou déchue à la fin (+3), au moins 2 patriciens ou 2 prétoriens chez soi (+3), au moins 5 factions chez soi (+3), le domaine le plus peuplé (+3), au plus une carte de faction déchue chez soi (+4), au moins 2 cartes éliminées par ses sicaires (+3).</p>
+  <h3>Égalité</h3><p>À égalité de points, le meilleur domaine l'emporte.</p>
+  <button class="btn primary full" data-act="closerules">Compris</button></div>`;
+}
+
+/* ===== Effets visuels et sons : on rejoue en image les événements nouveaux ===== */
+const R = el => el ? el.getBoundingClientRect() : null;
+const rectOf = (key, old) => R(q(`[data-r="${key}"]`)) || (old && old[key]) || null;
+const seatRect = (k, old) => rectOf('seat:' + k, old);
+
+function vfx(v, prev, old){
+  if(!FX) return;
+  const evs = (v.ev || []).filter(e => e.n > UI.seen);
+  if(!evs.length) return;
+  const S = (n, vol, d) => { if(SFX) SFX.play(n, vol === undefined ? 1 : vol, d); };
+  let t = 0;
+  evs.slice(-8).forEach(e => {
+    const mine = e.who===v.me, vol = mine ? 1 : 0.7, d = t;
+    const at = (fn2, ms) => setTimeout(fn2, ms);
+    if(e.t==='turn'){
+      const to = mine ? rectOf('hand', old) : seatRect(e.who, old), from = rectOf('deck', old);
+      for(let i = 0; i < e.n; i++) at(() => FX.fly(cardHTML(null), from, to, { w:70, h:98, s1:0.6, dur:520 }), d + i * 120);
+      S('draw', vol * 0.8, d / 1000);
+      if(mine && v.phase==='play'){ at(() => FX.banner('À vous de voter', '#e3b95a', { top:30, dur:1300 }), d + 250); S('turn', 1, d / 1000 + 0.25); }
+      t += 300;
+    } else if(e.t==='play'){
+      const from = mine ? (old && old['card:' + e.card]) || rectOf('hand', old) : seatRect(e.who, old);
+      const to = rectOf('tok:' + e.tok) || (e.to==='senate' ? rectOf('half:' + E.card(e.card).f + ':' + e.side) : seatRect(e.where, old));
+      at(() => FX.fly(cardHTML(e.card), from, to, { w:96, h:134, s1:0.35, dur:650 }).then(() => {
+        const r = rectOf('tok:' + e.tok);
+        if(e.to==='senate') FX.sparkles(r, [e.side==='up' ? '#7fd08a' : '#e2584f', '#fff'], 10, { radius:40 });
+        else FX.sparkles(r, ['#e3b95a'], 6, { radius:30 });
+      }), d);
+      S(e.to==='senate' ? e.side : e.hid ? 'spy' : 'dom', vol, d / 1000 + 0.5);
+      // Une faction bascule au Sénat : sceau et halo.
+      if(e.to==='senate' && e.card!=null && prev){
+        const f = E.card(e.card).f, s0 = statusOf(prev, f), s1 = statusOf(v, f);
+        if(s0!==s1){
+          at(() => {
+            const col = q(`[data-r="col:${f}"]`);
+            const r = R(col);
+            FX.seal(r ? { left:r.left + r.width / 2 - 50, top:r.top + 20, width:100, height:100 } : null, s1 > 0 ? '#3f8f4e' : s1 < 0 ? '#9a2420' : '#6b5d52', s1 > 0 ? 'Honorés' : s1 < 0 ? 'Déchus' : 'Égalité');
+            FX.glow(col, s1 > 0 ? '#7fd08a' : '#e2584f');
+          }, d + 700);
+        }
+      }
+      if(e.to==='rival' && e.where===v.me && !mine) at(() => FX.float(seatRect(v.me, old), e.hid ? 'Un espion chez vous !' : 'Cadeau de ' + v.players[e.who].name, '#e3b95a'), d + 600);
+      t += 750;
+    } else if(e.t==='kill'){
+      const r = (old && old['tok:' + e.tok]) || (e.where==='senate' ? rectOf('col:' + E.card(e.id).f) : seatRect(e.where, old));
+      at(() => {
+        FX.slash(r);
+        FX.shake(e.where==='senate' ? q('.senate') : q(`[data-r="seat:${e.where}"]`), 7);
+        FX.fly(cardHTML(e.id), r, rectOf('out'), { w:90, h:126, s0:0.35, dur:700, delay:350 });
+        FX.float(r, 'Éliminé', '#ff8a8a');
+      }, d + 200);
+      S('stab', 1, d / 1000 + 0.15);
+      if(e.where===v.me && !mine) S('alarm', 0.8, d / 1000 + 0.6);
+      t += 800;
+    } else if(e.t==='over'){
+      S('reveal', 1, d / 1000);
+      at(() => v.players.forEach((p, k) => p.dom.forEach(x => {
+        const was = prev && prev.players[k] && prev.players[k].dom.find(y => y.tok===x.tok);
+        if(was && was.id==null) FX.sparkles(rectOf('tok:' + x.tok), ['#cdbbe0', '#fff'], 8, { radius:30 });
+      })), d + 200);
+      t += 600;
+    }
+  });
+}
+
+function endFx(v){
+  const won = v.winner===v.me;
+  if(SFX) SFX.play(won ? 'win' : 'lose');
+  FX.petals(won ? 90 : 26, won ? {} : { ash:true, colors:['#6a5a60', '#8a7a70', '#4a3a40'] });
+  if(won) FX.banner('Ave, triomphateur !', '#e3b95a', { top:16, dur:2600 });
+  const r = q(`[data-r="seat:${v.winner}"]`);
+  if(r) FX.crown(R(r));
+}
+
+/* ===== Interactions ===== */
+function pickHand(id){
+  const v = view();
+  if(!v || !myTurnFree(v)) return;
+  UI.flash = '';
+  if(UI.sel && UI.sel.card===id){ UI.sel = null; return render(); }
+  UI.sel = { card:id };
+  if(SFX) SFX.play('tick');
+  render();
+}
+
+document.addEventListener('click', e => {
+  const kl = e.target.closest('[data-kill]');
+  if(kl && selStep()==='kill'){ e.preventDefault(); const v = view(); if(v) choose(v, { kill:kl.dataset.kill }); return; }
+  const h = e.target.closest('[data-hand]');
+  if(h && h.tagName==='BUTTON') return pickHand(+h.dataset.hand);
+  const b = e.target.closest('button,[data-act]');
+  if(!b || b.disabled) return;
+  // Un clic sur un bouton à l'intérieur d'un domaine-destination (ex. « Faire jouer un bot ») garde son propre sens.
+  const a = b.dataset.act;
+  const v = view();
+  switch(a){
+    case 'rules': UI.ov = 'rules'; return render();
+    case 'sound': if(SFX) SFX.toggle(); return render();
+    case 'music': if(SFX) SFX.toggleMusic(); return render();
+    case 'closerules': UI.ov = null; return render();
+    case 'closeov': UI.ov = 'closed'; return render();
+    case 'cancel': resetSel(); return render();
+    case 'dest': {
+      if(!v || selStep()!=='dest') return;
+      const to = b.dataset.to;
+      if(to==='senate') return choose(v, { to, side:b.dataset.side });
+      if(to==='rival') return choose(v, { to, target:+b.dataset.k });
+      return choose(v, { to });
+    }
+    case 'nokill': if(v) choose(v, { kill:null }); return;
+    case 'solo': {
+      const n = $('nick'); if(n) ls(NICK, n.value.trim().slice(0,20));
+      const nb = $('nbots'); if(nb) UI.soloBots = +nb.value;
+      const lv = $('level'); if(lv) UI.level = +lv.value;
+      if(NET) leaveRoom();
+      UI.counted = null;
+      return startSolo();
+    }
+    case 'resume': {
+      try{ G = JSON.parse(ls('senat.solo')); }catch(err){ G = null; }
+      if(!G) return;
+      MODE = 'solo'; UI.ov = null; UI.hold = 0; resetSel(); UI.seen = 0; render(); return scheduleBot();
+    }
+    case 'create': {
+      const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur'; ls(NICK, nk);
+      return openRoom({ code:newCode(), nick:nk, host:true, bots:0, level:UI.level });
+    }
+    case 'quit':
+      if(MODE==='solo'){ clearTimeout(botT); G = null; MODE = 'menu'; UI.ov = null; UI.hold = 0; resetSel(); return render(); }
+      return leaveRoom();
+    case 'bots-': NET.bots = Math.max(0, Math.min(NET.bots, MAXP - lobbySeats().filter(s=>!s.bot).length) - 1); save(); pushPresence(); return render();
+    case 'bots+': NET.bots = Math.min(MAXP - 1, NET.bots + 1); save(); pushPresence(); return render();
+    case 'start': return startOnline();
+    case 'relobby': G = null; MODE = 'lobby'; UI.ov = null; UI.hold = 0; resetSel(); save(); pushPresence(); return render();
+    case 'botify': return botify(+b.dataset.i);
+  }
+});
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape'){
+    if(UI.ov==='rules'){ UI.ov = null; return render(); }
+    if(UI.sel){ resetSel(); return render(); }
+  }
+  // Clavier : Entrée ou Espace sur une destination ou une victime.
+  if((e.key==='Enter' || e.key===' ') && e.target.matches && e.target.matches('[data-kill],[data-act][role=button]') && e.target.tagName!=='BUTTON'){ e.preventDefault(); e.target.click(); }
+});
+document.addEventListener('submit', e => {
+  if(e.target.id!=='joinform') return;
+  e.preventDefault();
+  const code = ($('joinin').value || '').trim().toUpperCase();
+  const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur';
+  if(!/^[A-Z0-9]{4}$/.test(code)){ UI.menuMsg = 'Le code fait 4 caractères.'; return render(); }
+  ls(NICK, nk); UI.menuMsg = '';
+  openRoom({ code, nick:nk, host:false });
+});
+document.addEventListener('change', e => {
+  if(e.target.id==='nbots') UI.soloBots = +e.target.value;
+  if(e.target.id==='level'){ UI.level = +e.target.value; ls('senat.level', String(UI.level)); }
+  if(e.target.id==='llevel' && NET && NET.host){ NET.level = +e.target.value; save(); pushPresence(); }
+});
+
+// Victoires en solo, comptées une fois par partie.
+setInterval(() => {
+  if(MODE!=='solo' || !G || G.phase!=='over' || UI.counted===G.gid) return;
+  UI.counted = G.gid;
+  if(G.winner===0) ls('senat.wins', String(+(ls('senat.wins') || 0) + 1));
+}, 1000);
+
+/* ===== Démarrage ===== */
+(function boot(){
+  let rec = null;
+  try{ rec = JSON.parse(ss('senat.multi') || 'null'); }catch(e){}
+  // Invitation depuis le hub Tablée : ?create=CODE (hôte) ou ?join=CODE (invité)
+  try{
+    const qp = new URLSearchParams(location.search), inv = (qp.get('join') || qp.get('create') || '').toUpperCase();
+    if(/^[A-Z0-9]{4}$/.test(inv)){
+      if(!rec || rec.code!==inv) rec = { code:inv, nick:nick() || 'Joueur', host:qp.has('create'), bots:0, level:UI.level };
+      history.replaceState(null, '', location.pathname);
+    }
+  }catch(e){}
+  if(rec && ONLINE && /^[A-Z0-9]{4}$/.test(rec.code || '')) openRoom(rec);
+  else render();
+})();
+})();
+</script>
+<script>Tablee.init({ game:'senat', nickKey:'senat.nick' });</script>
+</body>
+</html>

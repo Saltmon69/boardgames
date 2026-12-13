@@ -15,7 +15,7 @@
 
 const GAME_NAMES = {
   'echo-stellaire':'Écho stellaire', 'expedition':'Expédition', 'neocite':'Néocité',
-  'chaudron':'Chaudron', 'butin':'Butin', 'couronnes':'Couronnes'
+  'chaudron':'Chaudron', 'butin':'Butin', 'couronnes':'Couronnes', 'senat':'Sénat'
 };
 const gameName = id => GAME_NAMES[id] || id;
 const { esc } = window.TableeUtil;   // shared/util.js
