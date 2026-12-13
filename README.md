@@ -10,6 +10,7 @@ Des jeux de société à jouer dans le navigateur, seul ou entre amis. La page d
 | Chaudron | [`chaudron/`](chaudron/) | solo contre des bots, 2 à 8 joueurs en ligne |
 | Butin | [`butin/`](butin/) | solo (record ou contre des bots), 2 à 6 joueurs en ligne |
 | Couronnes | [`couronnes/`](couronnes/) | solo contre des bots, 2 à 5 joueurs en ligne |
+| Sénat | [`senat/`](senat/) | solo contre des bots, 2 à 5 joueurs en ligne |
 
 ## Organisation
 
@@ -19,7 +20,7 @@ Des jeux de société à jouer dans le navigateur, seul ou entre amis. La page d
 - `shared/tablee.js` : le compte Tablée dans les jeux (pseudo du profil, pastille « amis en ligne », bannière d'invitation, présence « joue à … »). Chaque jeu l'inclut et appelle `Tablee.init({ game, nickKey })`, avec un `<span data-tablee-bar></span>` dans son en-tête.
 - `shared/presence.js` : la présence « en ligne, joue à … », visible seulement par ses amis (un canal temps réel privé par joueur, réservé à lui et à ses amis par les règles de `schema.sql`). Utilisé par le hub et `shared/tablee.js`.
 - `shared/room.js` : salon temps réel générique (présence + messages) sur la connexion unique du joueur. Base de `shared/net.js`, utilisé directement par Écho stellaire (où chaque joueur répond lui-même aux questions sur son secteur caché).
-- `shared/net.js` : le multijoueur en ligne commun (salon, présence, vues, actions), avec sauvegarde de la partie en base et reprise par un autre joueur si l'hôte part. Utilisé par Expédition, Néocité, Chaudron, Butin et Couronnes (modèle « hôte »).
+- `shared/net.js` : le multijoueur en ligne commun (salon, présence, vues, actions), avec sauvegarde de la partie en base et reprise par un autre joueur si l'hôte part. Utilisé par Expédition, Néocité, Chaudron, Butin, Couronnes et Sénat (modèle « hôte »).
 - `shared/audio.js` : moteur de son commun (contexte audio, volume, réverbération, réglages son et musique, ordonnanceur de musique). Chaque jeu garde ses sons et sa musique dans son `sound.js`.
 - `shared/vendor/supabase.js` : supabase-js 2.119.1 (licence MIT), utilisé par le hub et les jeux.
 - `supabase/schema.sql` : tables et règles de sécurité des comptes (profils, amitiés, invitations) et sauvegarde des parties en ligne (`rooms`, fonctions `room_save` / `room_load`).
