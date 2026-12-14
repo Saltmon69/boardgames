@@ -155,7 +155,7 @@
     st.used = {}; st.turns++;
     let n = 0;
     while (n < HAND && st.deck.length) { p.hand.push(st.deck.pop()); n++; }
-    emit(st, { t: 'turn', who: st.turn, n });
+    emit(st, { t: 'turn', who: st.turn, cnt: n });   // « n » est réservé au numéro d'événement
   }
 
   function endTurn(st) {
