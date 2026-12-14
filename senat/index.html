@@ -748,7 +748,7 @@ function vfx(v, prev, old){
     const at = (fn2, ms) => setTimeout(fn2, ms);
     if(e.t==='turn'){
       const to = mine ? rectOf('hand', old) : seatRect(e.who, old), from = rectOf('deck', old);
-      for(let i = 0; i < e.n; i++) at(() => FX.fly(cardHTML(null), from, to, { w:70, h:98, s1:0.6, dur:520 }), d + i * 120);
+      for(let i = 0; i < Math.min(3, e.cnt || 0); i++) at(() => FX.fly(cardHTML(null), from, to, { w:70, h:98, s1:0.6, dur:520 }), d + i * 120);
       S('draw', vol * 0.8, d / 1000);
       if(mine && v.phase==='play'){ at(() => FX.banner('À vous de voter', '#e3b95a', { top:30, dur:1300 }), d + 250); S('turn', 1, d / 1000 + 0.25); }
       t += 300;
