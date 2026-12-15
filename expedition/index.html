@@ -121,6 +121,26 @@ input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);borde
 .actions .sp{flex:1}
 .picker{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:#5c4a8a33;border-radius:12px;padding:8px 10px}
 .flash{color:var(--bad);font-weight:800;font-size:14px}
+/* ----- Composition de l'étape ----- */
+.compose{display:flex;flex-direction:column;gap:8px;background:#f2b84b12;border:1px solid #f2b84b55;border-radius:14px;padding:10px 12px}
+.compose .hd{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.compose .hd b{font-size:16px}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.slot{display:flex;flex-direction:column;gap:6px;background:#0e1d1588;border:2px dashed var(--line);border-radius:12px;padding:8px 10px;cursor:pointer;--cw:44px}
+.slot.cur{border:2px solid var(--acc);background:#f2b84b1a}
+.slot.ok{border-color:var(--ok);border-style:solid}
+.slot.cur.ok{box-shadow:0 0 0 2px #7be0a855}
+.slot .gl{font-size:12px;font-weight:900;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.slot.cur .gl{color:var(--acc)}
+.slot .st{font-size:13px;font-weight:800;color:var(--mute)}
+.slot .st.ok{color:var(--ok)}.slot .st.bad{color:var(--bad)}
+.slot .cs{display:flex;flex-wrap:wrap;gap:4px;min-height:calc(var(--cw)*1.42)}
+.slot .cs .ph{font-size:13px;color:var(--mute);align-self:center}
+.slotcard{background:none;border:0;padding:0;cursor:pointer;position:relative}
+.slotcard:hover .card{transform:translateY(-3px);box-shadow:0 0 0 2px var(--bad),0 4px 8px #0008}
+.slotcard .as{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);background:#1d6b6b;color:#e9f5ef;font:900 10px/1 Nunito,sans-serif;padding:2px 5px;border-radius:99px;white-space:nowrap}
+.shift{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute);flex-wrap:wrap}
+@media (max-width:560px){.slot{--cw:38px}}
 @media (max-width:560px){:root{--cw:48px}.pile .card{--cw:52px}.empty-pile{width:52px;height:74px}}
 
 /* ----- Salon ----- */
@@ -215,7 +235,7 @@ let G = null;                // état complet de la partie (solo et hôte)
 let V = null;                // vue reçue de l'hôte (invité)
 let NET = null;              // salon en ligne
 let botT = null;
-const UI = { fresh:null, sel:new Set(), sort:'v', preview:null, storm:null, flash:'', ov:null, menuMsg:'', soloBots:+(ls('expedition.bots')||3) };
+const UI = { fresh:null, sel:new Set(), sort:'v', lay:null, hitPick:null, storm:null, flash:'', ov:null, menuMsg:'', soloBots:+(ls('expedition.bots')||3) };
 
 const isLocal = () => MODE==='solo' || (NET && NET.host);
 function view(){
@@ -242,7 +262,10 @@ function changed(){
   [...UI.sel].forEach(id => { if(!hand.includes(id)) UI.sel.delete(id); });
   UI.storm = null;
   if(v && v.phase==='play' && UI.ov==='closed') UI.ov = null;
-  if(UI.preview && (!v || v.step!=='play' || v.turn!==v.me)) UI.preview = null;
+  const playing = v && v.phase==='play' && v.step==='play' && v.turn===v.me;
+  if(UI.lay && (!playing || v.players[v.me].laid)) UI.lay = null;
+  if(UI.lay) UI.lay.slots = UI.lay.slots.map(ids => ids.filter(id => hand.includes(id)));
+  if(UI.hitPick && (!playing || !hand.includes(UI.hitPick.card))) UI.hitPick = null;
   save();
   if(NET && NET.host) broadcastViews();
   render();
@@ -296,7 +319,7 @@ const NK = window.TableeNet.create({
   ignoreAct:a => a.t==='next',
   renderOnAck:false,
   resetUI:() => { UI.ov = null; UI.sel.clear(); },
-  onLeave:() => { clearTimeout(botT); ss('expedition.multi', null); UI.ov = null; UI.sel.clear(); UI.preview = null; },
+  onLeave:() => { clearTimeout(botT); ss('expedition.multi', null); UI.ov = null; UI.sel.clear(); UI.lay = null; UI.hitPick = null; },
   onView:err => { if(err) UI.flash = err; changed(); },
   render:() => render(), changed:() => changed(), scheduleBot:() => scheduleBot(), save:() => save()
 });
@@ -493,7 +516,7 @@ function statusText(v){
   if(v.step==='draw') return { big:'À vous : piochez une carte', hint:'Touchez la pioche ou la défausse.' };
   if(!me.laid){
     const m = E.missing(me.hand, E.STAGES[me.stage-1]);
-    return { big:'Posez votre étape si vous le pouvez, puis défaussez', hint: m===0 ? 'Votre étape est complète : touchez « Poser l\'étape ».' : `Il vous manque ${m} carte${m>1?'s':''} pour l'étape ${me.stage}.` };
+    return { big:'Posez votre étape si vous le pouvez, puis défaussez', hint: UI.lay ? 'Choisissez vous-même les cartes de chaque groupe.' : m===0 ? 'Votre étape est complète : touchez « Composer l\'étape ».' : `Il vous manque ${m} carte${m>1?'s':''} pour l'étape ${me.stage}.` };
   }
   return { big:'Complétez des groupes posés, puis défaussez', hint:'Sélectionnez une carte puis touchez un groupe en surbrillance.' };
 }
@@ -511,6 +534,67 @@ function groupsHTML(v, k, canPlay, one){
     const inner = `<span class="gl">${can ? '＋ ' : ''}${esc(groupLabel(g))}</span><span class="cs mini">${g.ids.map(id => cardHTML(id)).join('')}</span>`;
     return can ? `<button type="button" class="grp can" data-pg="${k}:${gi}" data-hit="${k}:${gi}" aria-label="Ajouter la carte au groupe ${esc(groupLabel(g))} de ${esc(p.name)}">${inner}</button>` : `<div class="grp" data-pg="${k}:${gi}">${inner}</div>`;
   }).join('')}</div>`;
+}
+
+/* ===== Composer son étape soi-même ===== */
+const composingNow = v => !!(v && UI.lay && v.phase==='play' && v.turn===v.me && v.step==='play' && !(NET && NET.pending) && !v.players[v.me].laid);
+// Ordre d'affichage et validité d'un groupe en cours de composition.
+function slotInfo(req, ids, start){
+  const st = (txt, cls) => ({ txt, cls:cls || '' });
+  if(!ids.length) return { st:st('Vide : ' + req.n + ' cartes à mettre'), show:[] };
+  const byV = ids.slice().sort((a, b) => (E.val(a) || 99) - (E.val(b) || 99) || a - b);
+  const nat = ids.filter(id => !E.isWild(id));
+  if(!nat.length) return { st:st('Il faut au moins une vraie carte', 'bad'), show:byV };
+  const miss = req.n - ids.length;
+  if(req.t==='set' && nat.some(id => E.val(id)!==E.val(nat[0]))) return { st:st('Les valeurs doivent être identiques', 'bad'), show:byV };
+  if(req.t==='color' && nat.some(id => E.col(id)!==E.col(nat[0]))) return { st:st('Les couleurs doivent être identiques', 'bad'), show:byV };
+  if(req.t==='run'){
+    const vs = nat.map(E.val);
+    if(new Set(vs).size!==vs.length) return { st:st('Deux fois la même valeur dans la suite', 'bad'), show:byV };
+    if(req.mono && nat.some(id => E.col(id)!==E.col(nat[0]))) return { st:st('La suite doit être d\'une seule couleur', 'bad'), show:byV };
+  }
+  if(miss > 0) return { st:st('Encore ' + miss + ' carte' + (miss>1?'s':'')), show:byV };
+  const starts = E.runStarts(req, ids);
+  const s0 = req.t==='run' ? (starts.includes(start) ? start : starts[starts.length - 1]) : undefined;
+  const g = E.makeGroup(req, ids, s0!==undefined ? { start:s0 } : {});
+  if(!g) return { st:st('Il y a des trous : ajoutez des cartes ou des Boussoles', 'bad'), show:byV };
+  return { st:st('✓ ' + groupLabel(g), 'ok'), show:g.ids, g, starts, s:s0 };
+}
+function layState(v){
+  const me = v.players[v.me], reqs = E.STAGES[me.stage-1], L = UI.lay;
+  const info = reqs.map((r, k) => slotInfo(r, L.slots[k], L.starts[k]));
+  const used = L.slots.reduce((a, x) => a + x.length, 0);
+  const left = me.hand.length - used;
+  return { reqs, info, ready: info.every(x => x.g) && left >= 1, left };
+}
+function nextSlot(v){
+  const L = UI.lay, st = layState(v);
+  const k = st.info.findIndex((x, j) => !x.g || L.slots[j].length < st.reqs[j].n);
+  if(k >= 0) L.cur = k;
+}
+function composeHTML(v){
+  const L = UI.lay, st = layState(v), me = v.players[v.me];
+  const slots = st.reqs.map((r, k) => {
+    const x = st.info[k], cur = L.cur===k;
+    const cards = x.show.map((id, j) => {
+      const as = x.g && E.isWild(id) ? (x.g.t==='run' ? 'vaut ' + (x.g.s + j) : x.g.t==='set' ? 'vaut ' + x.g.v : E.COLORS[x.g.c]) : '';
+      return `<button type="button" class="slotcard" data-unslot="${id}" aria-label="Reprendre ${esc(cardName(id))}">${cardHTML(id)}${as ? `<span class="as">${esc(as)}</span>` : ''}</button>`;
+    }).join('');
+    const sh = x.g && x.g.t==='run' && x.starts.length > 1 ? (() => {
+      const i = x.starts.indexOf(x.s);
+      return `<div class="shift">Boussoles : <button type="button" class="btn small" data-shift="${k}:-1" ${i<=0?'disabled':''} aria-label="Décaler la suite vers le bas">◀</button><span>${x.s}→${x.s + x.g.ids.length - 1}</span><button type="button" class="btn small" data-shift="${k}:1" ${i>=x.starts.length-1?'disabled':''} aria-label="Décaler la suite vers le haut">▶</button></div>`;
+    })() : '';
+    return `<div class="slot${cur ? ' cur' : ''}${x.g ? ' ok' : ''}" data-act="slot" data-k="${k}" aria-label="Groupe ${k+1} : ${esc(E.reqName(r))}${cur ? ', groupe actif' : ''}">
+      <span class="gl">${cur ? '▶ ' : ''}Groupe ${k+1} · ${esc(E.reqName(r))}</span>
+      <span class="cs">${cards || `<span class="ph">${cur ? 'Touchez des cartes de votre main' : 'Touchez ici pour remplir ce groupe'}</span>`}</span>
+      <span class="st ${x.st.cls}">${esc(x.st.txt)}</span>${sh}
+    </div>`;
+  }).join('');
+  return `<div class="compose" aria-label="Composer l'étape">
+    <div class="hd"><b>Composez l'étape ${me.stage}</b><span class="small">Touchez une carte de votre main pour la mettre dans le groupe actif, une carte d'un groupe pour la reprendre.</span></div>
+    <div class="slots">${slots}</div>
+    ${st.info.every(x => x.g) && st.left < 1 ? '<div class="flash">Gardez au moins une carte en main pour défausser.</div>' : ''}
+  </div>`;
 }
 
 function renderGame(v){
@@ -542,13 +626,27 @@ function renderGame(v){
   const trail = Array.from({length:10}, (_, j) => `<i class="${j+1 < me.stage || me.finished ? 'done' : j+1===me.stage ? 'cur' : ''}"></i>`).join('');
   const hostGone = NET && !NET.host && !hostPeer();
 
+  const composing = composingNow(v);
+  const inSlots = new Set(composing ? [].concat(...UI.lay.slots) : []);
   let actions = '';
-  if(playing){
+  if(composing){
+    const ls_ = layState(v);
+    actions = `<button class="btn primary" data-act="confirmlay" ${ls_.ready ? '' : 'disabled'}>Poser ces groupes</button>
+      <button class="btn" data-act="autolay">Compléter automatiquement</button>
+      ${inSlots.size ? '<button class="btn small" data-act="clearlay">Vider les groupes</button>' : ''}
+      <button class="btn small" data-act="cancellay">Annuler</button>`;
+  } else if(playing && UI.hitPick && v.players[UI.hitPick.p].laid && v.players[UI.hitPick.p].laid[UI.hitPick.g]){
+    const h = UI.hitPick, g = v.players[h.p].laid[h.g];
+    actions = `<div class="picker"><b>Où placer la Boussole ?</b>
+      <button class="btn small primary" data-hitend="lo">Au début (vaut ${g.s - 1})</button>
+      <button class="btn small primary" data-hitend="hi">À la fin (vaut ${g.s + g.ids.length})</button>
+      <button class="btn small" data-act="nohit">Annuler</button></div>`;
+  } else if(playing){
     if(UI.storm!==null){
       const targets = E.stormTargets(v, v.me);
       actions = `<div class="picker"><b>Qui subit l'Orage ?</b>${targets.map(k => `<button class="btn small primary" data-storm="${k}">${esc(v.players[k].name)}</button>`).join('')}<button class="btn small" data-act="nostorm">Annuler</button></div>`;
     } else {
-      actions = `${!me.laid ? `<button class="btn primary" data-act="lay">Poser l'étape</button>` : ''}
+      actions = `${!me.laid ? `<button class="btn primary" data-act="lay">Composer l'étape</button>` : ''}
         <button class="btn${me.laid || sel.length===1 ? ' primary' : ''}" data-act="discard" ${sel.length===1 ? '' : 'disabled'}>Défausser${sel.length===1 ? ' la carte' : ''}</button>
         ${sel.length ? `<button class="btn small" data-act="unsel">Désélectionner</button>` : ''}
         <span class="sp"></span>
@@ -578,7 +676,8 @@ function renderGame(v){
         <span class="sp" style="flex:1"></span><span class="small">${me.score} pts</span>
       </div>
       ${groupsHTML(v, v.me, playing, one)}
-      <div class="hand" role="group" aria-label="Votre main">${sortedHand(hand).map(id => cardHTML(id, { btn:true, sel:UI.sel.has(id), fresh:id===UI.fresh })).join('')}</div>
+      ${composing ? composeHTML(v) : ''}
+      <div class="hand" role="group" aria-label="Votre main">${sortedHand(composing ? hand.filter(id => !inSlots.has(id)) : hand).map(id => cardHTML(id, { btn:true, sel:!composing && UI.sel.has(id), fresh:id===UI.fresh })).join('')}</div>
       <div class="actions">${actions}<span class="sp"></span><button class="btn small" data-act="sort">Trier par ${UI.sort==='v' ? 'couleur' : 'valeur'}</button></div>
     </section>`;
 }
@@ -587,10 +686,6 @@ function renderOverlay(v){
   const o = $('ov');
   let html = '';
   if(UI.ov==='rules') html = rulesHTML();
-  else if(UI.preview && v) html = `<div class="box"><h2>Poser l'étape ${v.players[v.me].stage}</h2>
-      <p class="small">Voici les groupes trouvés${UI.preview.fromSel ? ' avec vos cartes sélectionnées' : ' dans votre main'} :</p>
-      <div class="groups" style="margin:12px 0">${UI.preview.groups.map((g, i) => `<div class="grp"><span class="gl">${esc(E.reqName(E.STAGES[v.players[v.me].stage-1][i]))}</span><span class="cs">${g.ids.map(id => cardHTML(id)).join('')}</span></div>`).join('')}</div>
-      <div class="row"><button class="btn primary" data-act="confirmlay">Poser</button><button class="btn" data-act="cancellay">Annuler</button></div></div>`;
   else if(v && (v.phase==='roundEnd' || v.phase==='over') && UI.ov!=='closed') {
     const r = v.results, over = v.phase==='over';
     const rows = (over ? v.ranking : v.players.map((p, k) => k)).map((k, pos) => {
@@ -614,7 +709,7 @@ function rulesHTML(){
   return `<div class="box rules"><h2>Règles d'Expédition</h2>
   <h3>But</h3><p>Franchir les 10 étapes dans l'ordre. À chaque manche, chacun essaie de poser l'étape où il en est. Le premier à poser la 10<sup>e</sup> étape gagne à la fin de cette manche (à égalité, le moins de points).</p>
   <h3>Les cartes</h3><p>108 cartes : les valeurs 1 à 12 en 4 couleurs (Rouge, Bleu, Vert, Or), deux fois chacune ; 8 <b>Boussoles</b> qui remplacent n'importe quelle carte ; 4 <b>Orages</b>.</p>
-  <h3>Un tour</h3><ol><li>Piochez une carte : la pioche ou la carte du dessus de la défausse (sauf un Orage).</li><li>Si vous avez votre étape en main, posez-la (une seule fois par manche, en entier).</li><li>Une fois votre étape posée, vous pouvez ajouter des cartes aux groupes posés, les vôtres comme ceux des autres.</li><li>Défaussez une carte. Un Orage défaussé fait passer son prochain tour au joueur de votre choix. On ne peut pas enchaîner les Orages sur le même joueur : celui qui vient de passer son tour est protégé jusqu'à ce qu'il ait rejoué. Si personne ne peut être visé, l'Orage est simplement défaussé.</li></ol>
+  <h3>Un tour</h3><ol><li>Piochez une carte : la pioche ou la carte du dessus de la défausse (sauf un Orage).</li><li>Si vous avez votre étape en main, posez-la (une seule fois par manche, en entier). Touchez « Composer l'étape » : vous choisissez vous-même les cartes de chaque groupe et la place des Boussoles, ou laissez le jeu compléter.</li><li>Une fois votre étape posée, vous pouvez ajouter des cartes aux groupes posés, les vôtres comme ceux des autres.</li><li>Défaussez une carte. Un Orage défaussé fait passer son prochain tour au joueur de votre choix. On ne peut pas enchaîner les Orages sur le même joueur : celui qui vient de passer son tour est protégé jusqu'à ce qu'il ait rejoué. Si personne ne peut être visé, l'Orage est simplement défaussé.</li></ol>
   <p>La manche s'arrête dès qu'un joueur n'a plus de cartes. Ceux qui ont posé leur étape passent à la suivante ; les autres la retentent. Les cartes restées en main comptent : 5 points (1 à 9), 10 points (10 à 12), 15 (Orage), 25 (Boussole).</p>
   <h3>Les groupes</h3><p><b>Brelan, carré…</b> : cartes de même valeur. <b>Suite</b> : valeurs qui se suivent, couleurs mélangées (sauf « d'une couleur »). <b>Couleur</b> : cartes d'une même couleur. Chaque groupe doit contenir au moins une vraie carte.</p>
   <h3>Les 10 étapes</h3><ol>${E.STAGES.map((s, i) => `<li>${esc(E.stageName(i+1))}</li>`).join('')}</ol>
@@ -626,15 +721,47 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button,[data-act]');
   if(!b || b.disabled) return;
   const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  if(b.dataset.card !== undefined && UI.lay && composingNow(v)){
+    const id = +b.dataset.card, L = UI.lay;
+    if(!b.closest('.hand')) return;
+    if(E.isStorm(id)){ UI.flash = 'Un Orage ne peut pas aller dans un groupe.'; return render(); }
+    UI.flash = '';
+    L.slots[L.cur].push(id);
+    if(SFX) SFX.play('tick');
+    const st = layState(v), req = st.reqs[L.cur];
+    if(st.info[L.cur].g && L.slots[L.cur].length >= req.n) nextSlot(v);
+    return render();
+  }
+  if(b.dataset.unslot !== undefined && UI.lay){
+    const id = +b.dataset.unslot, L = UI.lay;
+    L.slots = L.slots.map((ids, k) => { if(ids.includes(id)) L.cur = k; return ids.filter(x => x!==id); });
+    if(SFX) SFX.play('tick');
+    UI.flash = ''; return render();
+  }
+  if(b.dataset.shift && UI.lay && v){
+    const [k, d] = b.dataset.shift.split(':').map(Number), L = UI.lay;
+    const x = layState(v).info[k];
+    if(!x.g || !x.starts) return;
+    const i = Math.max(0, Math.min(x.starts.length - 1, x.starts.indexOf(x.s) + d));
+    L.starts[k] = x.starts[i]; return render();
+  }
+  if(b.dataset.hitend && UI.hitPick){
+    const h = UI.hitPick; UI.hitPick = null;
+    return act({ t:'hit', card:h.card, p:h.p, g:h.g, end:b.dataset.hitend });
+  }
   if(b.dataset.card !== undefined){
     const id = +b.dataset.card;
+    UI.hitPick = null;
     UI.sel.has(id) ? UI.sel.delete(id) : UI.sel.add(id);
     if(SFX) SFX.play('tick');
     UI.storm = null; UI.flash = ''; return render();
   }
   if(b.dataset.hit){
     const [p, g] = b.dataset.hit.split(':').map(Number), id = [...UI.sel][0];
-    UI.sel.clear(); return act({ t:'hit', card:id, p, g });
+    const grp = v && v.players[p] && v.players[p].laid && v.players[p].laid[g];
+    UI.sel.clear();
+    if(grp && E.hitSpots(grp, id).length > 1){ UI.hitPick = { card:id, p, g }; return render(); }
+    return act({ t:'hit', card:id, p, g });
   }
   if(b.dataset.storm !== undefined){
     const id = UI.storm; UI.storm = null; UI.sel.clear();
@@ -662,7 +789,7 @@ document.addEventListener('click', e => {
       return openRoom({ code:newCode(), nick:nk, host:true, bots:0 });
     }
     case 'quit':
-      if(MODE==='solo'){ clearTimeout(botT); G = null; MODE = 'menu'; UI.ov = null; UI.preview = null; return render(); }
+      if(MODE==='solo'){ clearTimeout(botT); G = null; MODE = 'menu'; UI.ov = null; UI.lay = null; UI.hitPick = null; return render(); }
       return leaveRoom();
     case 'bots-': NET.bots = Math.max(0, Math.min(NET.bots, 6 - lobbySeats().filter(s=>!s.bot).length) - 1); save(); pushPresence(); return render();
     case 'bots+': NET.bots = Math.min(5, NET.bots + 1); save(); pushPresence(); return render();
@@ -683,16 +810,37 @@ document.addEventListener('click', e => {
     case 'lay': {
       if(!v) return;
       const me = v.players[v.me], reqs = E.STAGES[me.stage-1], sel = [...UI.sel];
-      let lay = sel.length ? E.findLay(sel, reqs) : null, fromSel = !!lay;
-      if(!lay) lay = E.findLay(me.hand, reqs);
-      if(!lay){ UI.flash = `Pas encore : il vous manque ${E.missing(me.hand, reqs)} carte(s) pour ${E.stageName(me.stage)}.`; return render(); }
-      UI.preview = { groups:lay, fromSel }; return render();
+      // Cartes déjà sélectionnées : si elles forment l'étape, on part de là, sinon on commence vide.
+      const pre = sel.length ? E.findLay(sel, reqs) : null;
+      UI.lay = { slots:reqs.map((r, k) => pre ? pre[k].ids.slice() : []), starts:reqs.map((r, k) => pre ? pre[k].s : undefined), cur:0 };
+      UI.sel.clear(); UI.storm = null; UI.hitPick = null; UI.flash = '';
+      if(pre) nextSlot(v);
+      return render();
     }
+    case 'slot': if(UI.lay){ UI.lay.cur = +b.dataset.k; render(); } return;
+    case 'autolay': {
+      if(!v || !UI.lay) return;
+      const me = v.players[v.me], reqs = E.STAGES[me.stage-1], L = UI.lay;
+      const done = E.completeLay(me.hand, reqs, L.slots);
+      if(!done){
+        const empty = L.slots.every(x => !x.length);
+        UI.flash = empty ? `Pas encore : il vous manque ${E.missing(me.hand, reqs)} carte(s) pour ${E.stageName(me.stage)}.`
+          : 'Impossible de compléter avec les cartes déjà placées : reprenez-en ou videz les groupes.';
+        return render();
+      }
+      L.slots = done.map(g => g.ids.slice());
+      L.starts = done.map((g, k) => L.starts[k]!==undefined && E.runStarts(reqs[k], g.ids).includes(L.starts[k]) ? L.starts[k] : g.s);
+      UI.flash = ''; nextSlot(v); return render();
+    }
+    case 'clearlay': if(UI.lay){ UI.lay.slots = UI.lay.slots.map(() => []); UI.lay.starts = UI.lay.starts.map(() => undefined); UI.lay.cur = 0; UI.flash = ''; } return render();
     case 'confirmlay': {
-      const p = UI.preview; UI.preview = null; if(!p) return render();
-      UI.sel.clear(); return act({ t:'lay', groups:p.groups.map(g => g.ids), starts:p.groups.map(g => g.s) });
+      if(!v || !UI.lay) return;
+      const st = layState(v); if(!st.ready) return render();
+      const groups = UI.lay.slots.map(x => x.slice()), starts = st.info.map(x => x.s!==undefined ? x.s : null);
+      return act({ t:'lay', groups, starts });   // la composition reste affichée si la pose est refusée
     }
-    case 'cancellay': UI.preview = null; return render();
+    case 'cancellay': UI.lay = null; UI.flash = ''; return render();
+    case 'nohit': UI.hitPick = null; return render();
   }
 });
 document.addEventListener('submit', e => {
@@ -705,7 +853,7 @@ document.addEventListener('submit', e => {
   openRoom({ code, nick:nk, host:false });
 });
 document.addEventListener('change', e => { if(e.target.id==='nbots') UI.soloBots = +e.target.value; });
-document.addEventListener('keydown', e => { if(e.key==='Escape' && (UI.ov==='rules' || UI.preview)){ UI.ov = null; UI.preview = null; render(); } });
+document.addEventListener('keydown', e => { if(e.key==='Escape' && (UI.ov==='rules' || UI.lay || UI.hitPick)){ UI.ov = null; UI.lay = null; UI.hitPick = null; render(); } });
 
 /* ===== Démarrage ===== */
 (function boot(){

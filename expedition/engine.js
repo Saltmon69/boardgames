@@ -81,12 +81,24 @@
     const vs = nat.map(val), lo = Math.min(...vs), hi = Math.max(...vs);
     if (hi - lo + 1 > L) return null;
     let s;
-    if (opts.start !== undefined) s = opts.start;
+    if (opts.start !== undefined && opts.start !== null) {
+      if (!Number.isInteger(opts.start)) return null;
+      s = opts.start;
+    }
     else { const top = Math.min(12, lo + L - 1); s = top - L + 1; }
     if (s < 1 || s + L - 1 > 12 || s > lo || s + L - 1 < hi) return null;
     const ordered = [], w = wild.slice();
     for (let p = s; p < s + L; p++) ordered.push(byV[p] !== undefined ? byV[p] : w.pop());
     return req.mono ? { t: 'run', s, mono: true, c, ids: ordered } : { t: 'run', s, ids: ordered };
+  }
+
+  // Débuts possibles d'une suite formée par ces cartes (où peuvent aller les Boussoles).
+  // Liste croissante, vide si les cartes ne forment pas la suite.
+  function runStarts(req, ids) {
+    if (!req || req.t !== 'run' || !Array.isArray(ids)) return [];
+    const out = [];
+    for (let s = 1; s + ids.length - 1 <= 12; s++) if (makeGroup(req, ids, { start: s })) out.push(s);
+    return out;
   }
 
   // Où une carte peut s'ajouter à un groupe posé : liste de 'hi' / 'lo' / 'any'.
@@ -166,6 +178,84 @@
     }
     return rec(0) ? result : null;
   }
+  /* Complète une pose commencée par le joueur : pins[k] = cartes qu'il a déjà mises
+     dans le groupe k (elles y restent). Ajoute des cartes libres de la main et des
+     Boussoles pour que chaque groupe soit valide. Renvoie [{ ids, s }] ou null. */
+  function completeLay(hand, reqs, pins) {
+    pins = reqs.map((r, k) => (pins && Array.isArray(pins[k]) ? pins[k] : []));
+    const pinned = new Set([].concat(...pins));
+    if (pins.some(P => P.some(id => isStorm(id) || !hand.includes(id)))) return null;
+    const freeNat = hand.filter(id => !pinned.has(id) && !isWild(id) && !isStorm(id));
+    const freeW = hand.filter(id => !pinned.has(id) && isWild(id));
+    const used = new Set();
+    const out = [];
+
+    function candidates(r, P) {
+      const pn = P.filter(id => !isWild(id)), pw = P.length - pn.length;
+      const free = freeNat.filter(id => !used.has(id));
+      const fw = freeW.filter(id => !used.has(id)).length;
+      const res = [];
+      if (r.t === 'set' || r.t === 'color') {
+        const key = r.t === 'set' ? val : col;
+        const n = Math.max(r.n, P.length);
+        let keys;
+        if (pn.length) {
+          const k0 = key(pn[0]);
+          if (pn.some(id => key(id) !== k0)) return [];
+          keys = [k0];
+        } else keys = [...new Set(free.map(key))];
+        for (const k of keys) {
+          const b = free.filter(id => key(id) === k);
+          const take = Math.min(b.length, n - P.length);
+          const w = n - P.length - take;
+          if (w <= fw && (pn.length || take)) res.push({ add: b.slice(0, take), w });
+        }
+        return res.sort((a, b) => a.w - b.w);
+      }
+      const L = Math.max(r.n, P.length);
+      if (L > 12) return [];
+      const pv = pn.map(val);
+      if (new Set(pv).size !== pv.length) return [];
+      let colors = r.mono ? [0, 1, 2, 3] : [-1];
+      if (r.mono && pn.length) {
+        const c0 = col(pn[0]);
+        if (pn.some(id => col(id) !== c0)) return [];
+        colors = [c0];
+      }
+      for (let s = 1; s + L - 1 <= 12; s++) {
+        if (pv.some(v => v < s || v > s + L - 1)) continue;
+        for (const c of colors) {
+          let add = [], miss = 0;
+          for (let v = s; v < s + L; v++) {
+            if (pv.includes(v)) continue;
+            const id = free.find(x => val(x) === v && (c < 0 || col(x) === c));
+            if (id !== undefined) add.push(id); else miss++;
+          }
+          let w = miss - pw;
+          if (w < 0) { add = add.slice(0, add.length + w); w = 0; } // les Boussoles choisies prennent ces places
+          if (w > fw || (!pn.length && !add.length)) continue;
+          res.push({ add, w, s });
+        }
+      }
+      return res.sort((a, b) => a.w - b.w);
+    }
+
+    function rec(i) {
+      if (i === reqs.length) return true;
+      for (const cand of candidates(reqs[i], pins[i])) {
+        const ws = freeW.filter(id => !used.has(id)).slice(0, cand.w);
+        const ids = pins[i].concat(cand.add, ws);
+        if (!makeGroup(reqs[i], ids, { start: cand.s })) continue;
+        cand.add.forEach(id => used.add(id)); ws.forEach(id => used.add(id));
+        out.push({ ids, s: cand.s });
+        if (rec(i + 1)) return true;
+        out.pop(); cand.add.forEach(id => used.delete(id)); ws.forEach(id => used.delete(id));
+      }
+      return false;
+    }
+    return rec(0) ? out : null;
+  }
+
   // Nombre de cartes qui manquent pour poser l'étape (0 = posable).
   function missing(hand, reqs) {
     const total = reqs.reduce((a, r) => a + r.n, 0);
@@ -438,7 +528,7 @@
   }
 
   const api = { COLORS, STAGES, NCARDS, card, isWild, isStorm, val, col, points, reqName, stageName,
-    makeGroup, hitSpots, findLay, missing, newGame, dealRound, apply, view, botAction, stormTargets, ranking, shuffle };
+    makeGroup, runStarts, hitSpots, findLay, completeLay, missing, newGame, dealRound, apply, view, botAction, stormTargets, ranking, shuffle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ExpeditionEngine = api;
 })(typeof window !== 'undefined' ? window : this);
