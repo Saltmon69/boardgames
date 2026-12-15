@@ -15,6 +15,8 @@ function walk(dir){
       let m, n = 0; while((m = re.exec(html))) sources.push([rel + ' (script ' + (++n) + ')', m[1]]);
     } else if(name.endsWith('.js')) sources.push([rel, fs.readFileSync(p, 'utf8')]);
     for(const [label, code] of sources){
+      // Module ES (script k6 des stress tests) : pas lisible par vm.Script, ignoré ici.
+      if(/^\s*import\s[^;]+\sfrom\s/m.test(code)) continue;
       files++;
       try{ new vm.Script(code, { filename:label }); }
       catch(e){ errors++; console.error('✗ ' + label + ' : ' + e.message); }

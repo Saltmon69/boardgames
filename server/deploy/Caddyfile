@@ -1,0 +1,25 @@
+# Caddy : le « portier » du serveur. Il reçoit les connexions d'Internet en HTTPS (ports 80 et 443),
+# obtient et renouvelle tout seul le certificat Let's Encrypt, et transmet au serveur de jeu
+# qui n'écoute que sur la machine elle-même (127.0.0.1:8787).
+#
+# À copier dans /etc/caddy/Caddyfile, en remplaçant tablee.duckdns.org par VOTRE sous-domaine,
+# puis : sudo systemctl reload caddy
+
+tablee.duckdns.org {
+	# Les jeux (WebSocket) et la page de santé. Le reste n'existe pas.
+	@tablee path /ws /health
+	handle @tablee {
+		reverse_proxy 127.0.0.1:8787
+	}
+	handle {
+		respond "Serveur de jeu Tablée" 404
+	}
+
+	# Journal des accès (taille limitée, anciens fichiers supprimés tout seuls).
+	log {
+		output file /var/log/caddy/tablee.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+}

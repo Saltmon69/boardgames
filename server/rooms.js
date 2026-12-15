@@ -104,7 +104,8 @@ class Room {
 
   connected(pid){ const m = this.members.get(pid); return !!(m && m.sock); }
   empty(){ return ![...this.members.values()].some(m => m.sock); }
-  expired(now){ return this.empty() && now - this.touched > (this.G ? IDLE_GAME_MS : IDLE_LOBBY_MS); }
+  // Partie finie ou pas commencée : effacée vite. Partie en cours : on laisse aux joueurs le temps de revenir.
+  expired(now){ return this.empty() && now - this.touched > (this.G && this.G.phase!=='over' ? IDLE_GAME_MS : IDLE_LOBBY_MS); }
 
   /* ===== Salon d'attente ===== */
   lobbyHumans(){ return this.seen.map(pid => this.members.get(pid)).filter(m => m && (m.sock || m.pid===this.lead)); }
@@ -156,6 +157,26 @@ class Room {
     }
     if(err) return this.sendView(pid, String(err));
     this.changed();
+  }
+
+  // Stress tests seulement (serveur lancé avec STRESS=1) : le joueur demande au serveur de jouer
+  // son coup à sa place avec l'IA des bots. Ça fait passer la charge par le même chemin qu'un vrai coup.
+  auto(pid){
+    const G = this.G;
+    if(!G || G.phase==='over') return false;
+    const p = G.players.find(x => x.pid===pid && !x.bot);
+    if(!p) return false;
+    const i = G.players.indexOf(p);
+    p.bot = true;
+    let due = -1;
+    try{ due = this.def.botDue(G); }finally{ p.bot = false; }
+    if(due!==i) return false;
+    p.bot = true;
+    try{ this.def.botPlay(G, i); }
+    catch(e){ console.error('[stress]', this.id, e.message); }
+    finally{ p.bot = false; }
+    this.changed();
+    return true;
   }
 
   botify(pid, i){
