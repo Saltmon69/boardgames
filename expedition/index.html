@@ -166,6 +166,7 @@ table.res td.num{text-align:right;font-variant-numeric:tabular-nums}
 <script src="../shared/presence.js"></script>
 <script src="../shared/tablee.js"></script>
 <script src="../shared/room.js"></script>
+<script src="../shared/net-server.js"></script>
 <script src="../shared/net.js"></script>
 <script src="engine.js"></script>
 <script src="../shared/audio.js"></script>
@@ -456,7 +457,7 @@ function renderMenu(){
 }
 
 function renderLobby(){
-  const host = NET.host;
+  const host = NET.host || NET.lead;   // chef de salle sur le serveur de jeu
   const link = location.origin + location.pathname + '?join=' + NET.code;
   let body;
   if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
@@ -529,7 +530,7 @@ function renderGame(v){
       <div class="hd"><span class="nm">${esc(p.name)}</span>${p.bot ? `<span class="badge">${p.sub?'bot remplaçant':'bot'}</span>` : ''}${isOff && !p.bot ? '<span class="badge off">déconnecté</span>' : ''}</div>
       <div class="meta"><span class="badge acc">Étape ${p.finished ? '✓' : p.stage}/10</span><span>${cnt} carte${cnt>1?'s':''}</span><span>${p.score} pts</span>${p.laid ? '<span class="badge ok">posée</span>' : ''}${p.skip ? '<span class="badge storm">Orage : passe</span>' : p.shield ? '<span class="badge" title="Vient de passer son tour : ne peut pas recevoir d\'Orage avant d\'avoir rejoué">protégé</span>' : ''}</div>
       ${groupsHTML(v, k, playing, one)}
-      ${NET && NET.host && isOff && !p.bot ? `<button class="btn small" data-act="botify" data-i="${k}">Faire jouer un bot à sa place</button>` : ''}
+      ${NET && (NET.host || NET.lead) && isOff && !p.bot ? `<button class="btn small" data-act="botify" data-i="${k}">Faire jouer un bot à sa place</button>` : ''}
     </div>`;
   }).join('');
 
@@ -596,7 +597,7 @@ function renderOverlay(v){
       const p = v.players[k], x = r ? r.res[k] : null;
       return `<tr><td>${over ? (pos+1) + '. ' : ''}<b>${esc(p.name)}</b>${k===v.me ? ' (vous)' : ''}</td><td>${x ? (x.done ? '✓ étape ' + x.stage : '✗ étape ' + x.stage) : ''}${x && x.out ? ' · plus de cartes' : ''}</td><td class="num">${x ? '+' + x.pts : ''}</td><td class="num"><b>${p.score}</b></td></tr>`;
     }).join('');
-    const canNext = isLocal();
+    const canNext = isLocal() || !!(NET && NET.lead);
     const win = over ? v.players[v.ranking[0]] : null;
     html = `<div class="box"><h2>${over ? (v.ranking[0]===v.me ? 'Vous avez découvert la cité perdue !' : esc(win.name) + ' découvre la cité perdue') : 'Fin de la manche ' + v.round}</h2>
       <table class="res"><thead><tr><th>Joueur</th><th>Manche</th><th class="num">Points</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>

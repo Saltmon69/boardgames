@@ -82,7 +82,7 @@ const unsafe = (o, d) => (d || 0) > 30 || (typeof o==='string' ? /[<"]/.test(o)
 // Pseudo affiché aux autres : sans caractères HTML.
 const cleanNick = n => String(n || 'Joueur').replace(/[<>"'&`]/g, '').trim().slice(0, 20) || 'Joueur';
 
-function create(A){
+function createLocal(A){
   const extras = A.extras || {};
   const canReclaim = A.canReclaim || (() => true);
   const st = () => A.get();
@@ -503,7 +503,7 @@ function create(A){
 
   setInterval(() => { // renvoi d'une action restée sans réponse
     const { NET, V } = st();
-    if(NET && !NET.host && NET.pending && V){
+    if(NET && !NET.srv && !NET.host && NET.pending && V){
       if(V.ver!==NET.pending.ver){ NET.pending = null; if(A.renderOnAck!==false) A.render(); return; }
       if(Date.now() - NET.pending.at > RESEND_MS){ NET.pending.at = Date.now(); sendAct(); }
     }
@@ -526,6 +526,28 @@ function create(A){
 
   return { open, leave, record, send, sendAct, pushPresence, present, hostPeer, lobbySeats, startOnline,
            sendView, broadcastViews, botify, seat };
+}
+
+/* ===== Choix du mode : serveur de jeu ou navigateur =====
+   Si shared/config.js donne l'adresse d'un serveur de jeu (gameServer) et que shared/net-server.js est
+   chargé, les parties passent par le serveur. Sinon, ou si le serveur ne répond pas, ou si le salon
+   rejoint a été créé en mode navigateur, on joue comme avant (hôte dans le navigateur). */
+const API = ['open', 'leave', 'record', 'send', 'sendAct', 'pushPresence', 'present', 'hostPeer', 'lobbySeats',
+             'startOnline', 'sendView', 'broadcastViews', 'botify', 'seat'];
+function create(A){
+  const local = createLocal(A);
+  const S = window.TableeServerNet;
+  const remote = S && S.enabled() ? S.create(A, rec => { cur = local; local.open(Object.assign({}, rec, { srv:false })); }) : null;
+  let cur = local;
+  const api = {};
+  API.forEach(k => { api[k] = (...x) => cur[k](...x); });
+  api.open = rec => {
+    cur = remote && rec.srv!==false ? remote : local;
+    return cur.open(rec);
+  };
+  api.record = () => Object.assign(cur.record(), cur===local ? { srv:false } : {});
+  api.server = () => cur===remote;
+  return api;
 }
 
 window.TableeNet = { create };

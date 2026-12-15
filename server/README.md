@@ -1,0 +1,60 @@
+# Serveur de jeu Tablée
+
+Un petit programme Node.js qui fait tourner les parties en ligne à la place du navigateur de l'hôte.
+
+- Il charge les règles de chaque jeu (`<jeu>/engine.js`, les mêmes fichiers que dans le navigateur).
+- Il garde l'état complet de chaque partie, fait jouer les bots et envoie à chaque joueur **sa** vue : personne ne voit plus la main des autres, même avec les outils du navigateur.
+- Les joueurs se connectent en WebSocket sur `/ws`. Une page de santé répond sur `/health`.
+- Les parties sont sauvegardées sur le disque (`data/`) : après un redémarrage du serveur, elles reprennent et les joueurs se reconnectent tout seuls.
+- Les comptes, les amis et la présence restent sur Supabase. Le serveur vérifie le jeton de connexion Supabase du joueur (sa place est alors liée à son compte) ; sans compte, on joue en invité comme avant.
+- Jeux pris en charge : Expédition, Néocité, Chaudron, Butin, Couronnes, Sénat. Écho stellaire garde son propre mode.
+
+Tant que `gameServer` est vide dans `shared/config.js`, rien ne change pour les joueurs. Si le serveur ne répond pas, les jeux reviennent tout seuls au mode navigateur.
+
+## Fichiers
+
+| Fichier | Rôle |
+| --- | --- |
+| `index.js` | serveur HTTP + WebSocket, limites (débit, connexions par adresse IP), page `/health`, arrêt propre |
+| `rooms.js` | un salon : joueurs, chef de salle, partie, bots, vues par joueur |
+| `games.js` | ce que le serveur doit savoir de chaque jeu (noms des bots, réglages, quand faire jouer un bot) |
+| `auth.js` | vérification du jeton Supabase (clés publiques JWKS du projet) |
+| `store.js` | sauvegarde des salons sur le disque |
+| `test/smoke.js` | essai rapide de tous les jeux contre un serveur local |
+
+Côté navigateur, c'est `shared/net-server.js` qui parle au serveur (et `shared/net.js` qui choisit entre serveur et mode navigateur).
+
+## Essayer sur votre PC (Windows, PowerShell)
+
+Il faut Node.js 20 ou plus récent (`node -v`).
+
+```powershell
+cd server
+npm install
+npm run smoke
+```
+
+`npm run smoke` lance un serveur local avec des bots accélérés et joue une partie de chaque jeu. Chaque ligne doit commencer par ✓, et la dernière dire « Tout est bon. ».
+
+Ensuite, pour jouer pour de vrai contre le serveur local :
+
+1. Dans un premier PowerShell : `cd server` puis `npm start` (le serveur écoute sur `localhost:8787`).
+2. Dans un second PowerShell, à la racine du dépôt : `python -m http.server 8000` (ou, sans Python : `npx http-server -p 8000`).
+3. Ouvrez `http://localhost:8000/senat/` (ou un autre jeu), puis la console du navigateur (F12) et tapez :
+   `localStorage.setItem('tablee.gameServer', 'ws://localhost:8787/ws')`, puis rechargez la page.
+4. Faites pareil dans une fenêtre de navigation privée (elle a son propre stockage), pour avoir un second joueur.
+5. Créez une partie en ligne dans la première fenêtre, rejoignez-la avec le code dans la seconde.
+
+Vous verrez chaque salon et chaque partie dans le premier PowerShell, et l'état du serveur sur `http://localhost:8787/health`.
+Pour revenir au mode navigateur : `localStorage.removeItem('tablee.gameServer')` (ou la valeur `off` pour le forcer).
+
+## Réglages
+
+Tout se règle par variables d'environnement (voir le haut de `index.js`) : `PORT`, `HOST`, `DATA_DIR`, `ORIGINS`, `TRUST_PROXY`, `MAX_ROOMS`, `MAX_PER_IP`, `SUPABASE_URL`, `SUPABASE_JWT_SECRET`.
+`BOT_SPEED` et `AUTOBOT_MS` ne servent qu'aux essais (bots accélérés, remplacement rapide des absents).
+
+## Ajouter un jeu
+
+1. Le jeu doit avoir un `engine.js` utilisable par Node (`module.exports`), avec `newGame`, `apply`, `view` et `botAction`.
+2. Ajoutez une entrée dans `games.js` en recopiant ce que fait `scheduleBot()` dans la page du jeu.
+3. Dans la page du jeu, incluez `../shared/net-server.js` avant `../shared/net.js`, et utilisez `NET.host || NET.lead` là où le salon d'attente teste `NET.host`.
