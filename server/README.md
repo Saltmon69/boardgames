@@ -21,6 +21,8 @@ Tant que `gameServer` est vide dans `shared/config.js`, rien ne change pour les 
 | `auth.js` | vérification du jeton Supabase (clés publiques JWKS du projet) |
 | `store.js` | sauvegarde des salons sur le disque |
 | `test/smoke.js` | essai rapide de tous les jeux contre un serveur local |
+| `deploy/` | installation sur Oracle Cloud : guide pas à pas [`deploy/INSTALL.md`](deploy/INSTALL.md), `Caddyfile`, service systemd, scripts de mise à jour et de sauvegarde |
+| `stress/` | stress tests k6 : [`stress/README.md`](stress/README.md) |
 
 Côté navigateur, c'est `shared/net-server.js` qui parle au serveur (et `shared/net.js` qui choisit entre serveur et mode navigateur).
 
@@ -51,7 +53,7 @@ Pour revenir au mode navigateur : `localStorage.removeItem('tablee.gameServer')`
 ## Réglages
 
 Tout se règle par variables d'environnement (voir le haut de `index.js`) : `PORT`, `HOST`, `DATA_DIR`, `ORIGINS`, `TRUST_PROXY`, `MAX_ROOMS`, `MAX_PER_IP`, `SUPABASE_URL`, `SUPABASE_JWT_SECRET`.
-`BOT_SPEED` et `AUTOBOT_MS` ne servent qu'aux essais (bots accélérés, remplacement rapide des absents).
+`BOT_SPEED`, `AUTOBOT_MS` et `STRESS` ne servent qu'aux essais (bots accélérés, remplacement rapide des absents, stress tests).
 
 ## Ajouter un jeu
 

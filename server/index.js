@@ -15,6 +15,7 @@
 //   SUPABASE_URL=...        projet Supabase des comptes (par défaut : celui de shared/config.js)
 //   SUPABASE_JWT_SECRET=... seulement si le projet signe encore ses jetons avec l'ancien secret partagé
 //   MAX_ROOMS=2000  MAX_PER_IP=30
+//   STRESS=1                stress tests seulement (voir server/stress/README.md)
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -32,6 +33,7 @@ const DATA_DIR = env.DATA_DIR ?? path.join(__dirname, 'data');
 const MAX_ROOMS = +(env.MAX_ROOMS || 2000);
 const MAX_PER_IP = +(env.MAX_PER_IP || 30);
 const TRUST_PROXY = env.TRUST_PROXY==='1';
+const STRESS = env.STRESS==='1';   // stress tests : autorise le message « auto » (jamais en temps normal)
 const ORIGINS = (env.ORIGINS || 'https://saltmon69.github.io,http://localhost,http://127.0.0.1').split(',').map(s => s.trim()).filter(Boolean);
 const VERSION = require('./package.json').version;
 
@@ -143,6 +145,7 @@ async function onMessage(ws, m){
     case 'botify': return r.botify(ws.pid, m.i);
     case 'sync': r.broadcastRoom(); return r.sendView(ws.pid);
     case 'leave': return ws.close(1000, 'leave');
+    case 'auto': if(STRESS && !r.auto(ws.pid)) hub.send(ws, { t:'noop' }); return;
   }
 }
 
@@ -201,6 +204,7 @@ const sweepT = setInterval(() => {
 server.listen(PORT, HOST, () => {
   console.log(`[serveur] Tablée ${VERSION} à l'écoute sur ${HOST}:${PORT} (WebSocket : /ws, santé : /health)`);
   console.log('[serveur] sites autorisés :', ORIGINS.join(', '));
+  if(STRESS) console.warn('[serveur] MODE STRESS TEST : le message « auto » est autorisé. À ne pas laisser en temps normal.');
 });
 
 // Arrêt propre (Ctrl+C, systemctl stop/restart) : on écrit les sauvegardes avant de partir.
