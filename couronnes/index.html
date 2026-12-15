@@ -211,6 +211,7 @@ table.res tr.win td{color:var(--gold)}
 <script src="../shared/presence.js"></script>
 <script src="../shared/tablee.js"></script>
 <script src="../shared/room.js"></script>
+<script src="../shared/net-server.js"></script>
 <script src="../shared/net.js"></script>
 <script src="engine.js"></script>
 <script src="../shared/audio.js"></script>
@@ -495,7 +496,7 @@ function renderMenu(){
 }
 
 function renderLobby(){
-  const host = NET.host;
+  const host = NET.host || NET.lead;   // chef de salle sur le serveur de jeu
   const link = location.origin + location.pathname + '?join=' + NET.code;
   let body;
   if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
@@ -723,7 +724,7 @@ function renderGame(v){
   const opps = v.players.map((p, k) => {
     if(k===v.me) return '';
     const pick = step==='opp';
-    const tags = p.bot ? `<span class="badge">${p.sub ? 'bot remplaçant' : 'bot'}</span>` : off(p.pid) ? `<span class="badge off">déconnecté</span>${NET && NET.host ? ` <button class="btn small" data-act="botify" data-i="${k}">Faire jouer un bot</button>` : ''}` : '';
+    const tags = p.bot ? `<span class="badge">${p.sub ? 'bot remplaçant' : 'bot'}</span>` : off(p.pid) ? `<span class="badge off">déconnecté</span>${NET && (NET.host || NET.lead) ? ` <button class="btn small" data-act="botify" data-i="${k}">Faire jouer un bot</button>` : ''}` : '';
     return `<section class="opp${k===v.turn && v.phase==='play' ? ' cur' : ''}${pick ? ' pick' : ''}${resp===k ? ' cur' : ''}" data-r="seat:${k}"${pick ? ` data-pick="opp" data-k="${k}" role="button" tabindex="0"` : ''} aria-label="Royaume de ${esc(p.name)}">
       <div class="hd"><b>${esc(p.name)}</b>${setsHTML(p)}<span class="chip" title="Cartes en main">🂠 ${p.handN}</span><span class="chip gold" data-r="bank:${k}" title="Trésor">${E.bankTotal(p)} ${U}</span>${tags}</div>
       ${realmHTML(v, k, { step })}
@@ -776,7 +777,7 @@ function renderOverlay(v){
   else if(v && v.phase==='over' && UI.ov!=='closed' && UI.hold <= Date.now() && v.winner!=null){
     const order = v.players.map((p, k) => k).sort((a, b) => (a===v.winner ? -1 : b===v.winner ? 1 : 0) || E.setsOf(v.players[b]) - E.setsOf(v.players[a]) || E.worth(E.payables(v.players[b])) - E.worth(E.payables(v.players[a])));
     const rows = order.map((k, pos) => { const p = v.players[k]; return `<tr class="${k===v.winner ? 'win' : ''}"><td>${pos+1}. <b>${esc(p.name)}</b>${k===v.me ? ' (vous)' : ''}</td><td class="num">${E.setsOf(p)}</td><td class="num">${p.props.length}</td><td class="num">${E.bankTotal(p)}</td></tr>`; }).join('');
-    const canNext = isLocal();
+    const canNext = isLocal() || !!(NET && NET.lead);
     html = `<div class="box"><h2>${v.winner===v.me ? 'La couronne est à vous !' : esc(v.players[v.winner].name) + ' est couronné'}</h2>
       <table class="res"><thead><tr><th>Souverain</th><th class="num">Domaines</th><th class="num">Fiefs</th><th class="num">Trésor</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="row">${MODE==='solo' ? '<button class="btn primary" data-act="solo">Rejouer</button><button class="btn" data-act="closeov">Voir la table</button><button class="btn" data-act="quit">Menu</button>'
@@ -1034,7 +1035,7 @@ document.addEventListener('submit', e => {
 document.addEventListener('change', e => {
   if(e.target.id==='nbots') UI.soloBots = +e.target.value;
   if(e.target.id==='level'){ UI.level = +e.target.value; ls('couronnes.level', String(UI.level)); }
-  if(e.target.id==='llevel' && NET && NET.host){ NET.level = +e.target.value; save(); pushPresence(); }
+  if(e.target.id==='llevel' && NET && (NET.host || NET.lead)){ NET.level = +e.target.value; save(); pushPresence(); }
 });
 
 // Victoires en solo, comptées une fois par partie.

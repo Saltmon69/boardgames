@@ -188,6 +188,7 @@ table.res tr.win td{color:var(--gold)}
 <script src="../shared/presence.js"></script>
 <script src="../shared/tablee.js"></script>
 <script src="../shared/room.js"></script>
+<script src="../shared/net-server.js"></script>
 <script src="../shared/net.js"></script>
 <script src="engine.js"></script>
 <script src="../shared/audio.js"></script>
@@ -420,7 +421,7 @@ function renderMenu(){
 }
 
 function renderLobby(){
-  const host = NET.host;
+  const host = NET.host || NET.lead;   // chef de salle sur le serveur de jeu
   const link = location.origin + location.pathname + '?join=' + NET.code;
   let body;
   if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
@@ -496,7 +497,7 @@ function renderGame(v){
       <div class="hd"><span class="nm">${esc(p.name)}</span>${p.bot ? `<span class="badge">${p.sub?'bot remplaçant':'bot'}</span>` : ''}${isOff && !p.bot ? '<span class="badge off">déconnecté</span>' : ''}${v.closer===k ? '<span class="badge gold">a tout révélé</span>' : ''}<span class="sc" title="Total de la partie">${p.score}</span></div>
       <div class="grid mini" style="--cw:${ocw}px">${p.grid.map((c, kk) => cardHTML(c, { p:k, k:kk, cls:pr.has(kk) ? 'pair' : '' })).join('')}</div>
       <div class="small" style="margin-top:4px">Visible : <b class="sum">${visSum(p)}</b></div>
-      ${NET && NET.host && isOff && !p.bot ? `<button class="btn small" data-act="botify" data-i="${k}">Faire jouer un bot</button>` : ''}
+      ${NET && (NET.host || NET.lead) && isOff && !p.bot ? `<button class="btn small" data-act="botify" data-i="${k}">Faire jouer un bot</button>` : ''}
     </div>`;
   }).join('');
 
@@ -557,7 +558,7 @@ function renderOverlay(v){
       return `<tr class="${over && pos===0 ? 'win' : ''}"><td>${over ? (pos+1) + '. ' : ''}<b>${esc(p.name)}</b>${k===v.me ? ' (vous)' : ''}${r.closer===k ? ' <span class="badge gold" title="A révélé toutes ses cartes en premier">a fini</span>' : ''}</td>
         <td class="num">${x.pts}${x.doubled ? '<span class="x2" title="Pas le plus bas : points doublés">×2</span>' : ''}</td><td class="num">+<span class="cnt" data-to="${x.add}">${x.add}</span></td><td class="num"><b class="cnt" data-from="${p.score - x.add}" data-to="${p.score}">${p.score}</b></td></tr>`;
     }).join('');
-    const canNext = isLocal();
+    const canNext = isLocal() || !!(NET && NET.lead);
     const win = over ? v.players[v.ranking[0]] : null;
     html = `<div class="box"><h2>${over ? (v.ranking[0]===v.me ? 'Votre potion est la plus pure !' : esc(win.name) + ' remporte la partie') : 'Fin de la manche ' + v.round}</h2>
       <table class="res"><thead><tr><th>Alchimiste</th><th class="num">Manche</th><th class="num">Ajout</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>
@@ -794,7 +795,7 @@ document.addEventListener('submit', e => {
 document.addEventListener('change', e => {
   if(e.target.id==='nbots') UI.soloBots = +e.target.value;
   if(e.target.id==='target'){ UI.target = +e.target.value; ls('chaudron.target', String(UI.target)); }
-  if(e.target.id==='ltarget' && NET && NET.host){ NET.target = +e.target.value; save(); pushPresence(); }
+  if(e.target.id==='ltarget' && NET && (NET.host || NET.lead)){ NET.target = +e.target.value; save(); pushPresence(); }
 });
 document.addEventListener('keydown', e => { if(e.key==='Escape' && UI.ov==='rules'){ UI.ov = null; render(); } });
 

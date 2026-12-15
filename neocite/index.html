@@ -234,6 +234,7 @@ label.mod small{display:block;color:var(--mute);font-size:12.5px;line-height:1.3
 <script src="../shared/presence.js"></script>
 <script src="../shared/tablee.js"></script>
 <script src="../shared/room.js"></script>
+<script src="../shared/net-server.js"></script>
 <script src="../shared/net.js"></script>
 <script src="engine.js"></script>
 <script src="../shared/audio.js"></script>
@@ -535,7 +536,7 @@ function playersHTML(v){
           ${p.bot ? `<span class="badge">${p.sub ? 'bot remplaçant' : 'bot'}</span>` : ''}${isOff ? '<span class="badge off">déconnecté</span>' : ''}
           ${p.out ? '<span class="badge off">faillite</span>' : ''}${p.jail ? '<span class="badge acc">isolement</span>' : ''}${p.free ? '<span class="badge cy">passe-droit</span>' : ''}</div>
         <div class="chips" aria-hidden="true">${owned.map(c => `<i style="--g:${c.type==='prop' ? GR[c.g].color : '#b18bff'}"></i>`).join('')}</div>
-        ${NET && NET.host && isOff && !p.out ? `<button class="btn tiny" data-act="botify" data-i="${k}">Faire jouer un bot à sa place</button>` : ''}
+        ${NET && (NET.host || NET.lead) && isOff && !p.out ? `<button class="btn tiny" data-act="botify" data-i="${k}">Faire jouer un bot à sa place</button>` : ''}
       </div>
       <span class="cash num">${p.out ? '—' : esc(M(p.cash))}</span>
     </div>`;
@@ -795,7 +796,7 @@ function renderMenu(){
 }
 
 function renderLobby(){
-  const host = NET.host;
+  const host = NET.host || NET.lead;   // chef de salle sur le serveur de jeu
   const link = location.origin + location.pathname + '?join=' + NET.code;
   let body;
   if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';

@@ -198,6 +198,7 @@ table.res tr.win td{color:var(--gold)}
 <script src="../shared/presence.js"></script>
 <script src="../shared/tablee.js"></script>
 <script src="../shared/room.js"></script>
+<script src="../shared/net-server.js"></script>
 <script src="../shared/net.js"></script>
 <script src="engine.js"></script>
 <script src="../shared/audio.js"></script>
@@ -424,7 +425,7 @@ function renderMenu(){
 }
 
 function renderLobby(){
-  const host = NET.host;
+  const host = NET.host || NET.lead;   // chef de salle sur le serveur de jeu
   const link = location.origin + location.pathname + '?join=' + NET.code;
   let body;
   if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
@@ -511,7 +512,7 @@ function renderGame(v){
     <tr class="total"><td class="lbl" style="font-family:'Pirata One';font-size:22px">Butin</td>${tots.map((t, i) => `<td data-cell="${i}:total" class="${v.phase==='over' && v.ranking && v.ranking[0]===i ? 'win' : ''}">${t.total}</td>`).join('')}</tr>
     </tbody></table></div></div>`;
 
-  const others = v.players.map((p, i) => i===v.me ? '' : `${p.bot ? `<span class="badge">${esc(p.name)} · ${p.sub ? 'bot remplaçant' : 'bot'}</span>` : off(p.pid) ? `<span class="badge off">${esc(p.name)} · déconnecté</span>${NET && NET.host ? ` <button class="btn small" data-act="botify" data-i="${i}">Faire jouer un bot</button>` : ''}` : ''}`).join('');
+  const others = v.players.map((p, i) => i===v.me ? '' : `${p.bot ? `<span class="badge">${esc(p.name)} · ${p.sub ? 'bot remplaçant' : 'bot'}</span>` : off(p.pid) ? `<span class="badge off">${esc(p.name)} · déconnecté</span>${NET && (NET.host || NET.lead) ? ` <button class="btn small" data-act="botify" data-i="${i}">Faire jouer un bot</button>` : ''}` : ''}`).join('');
 
   $('app').innerHTML = `
     ${hostGone ? `<p class="msg err">${NET.lost ? 'L\'hôte est parti et la partie n\'a pas pu être reprise (sauvegarde introuvable).' : 'L\'hôte s\'est déconnecté. Si personne ne revient, un joueur reprend la partie dans quelques secondes…'}</p>` : ''}
@@ -547,7 +548,7 @@ function renderOverlay(v){
       return `<tr class="${pos===0 ? 'win' : ''}"><td>${pos+1}. <b>${esc(p.name)}</b>${k===v.me ? ' (vous)' : ''}</td>
         <td class="num">${t.up}${t.bonus ? ' +' + t.bonus : ''}</td><td class="num">${t.low}</td><td class="num">${t.kb ? '+' + t.kb : '·'}</td><td class="num"><b class="cnt" data-to="${t.total}">${t.total}</b></td></tr>`;
     }).join('');
-    const canNext = isLocal();
+    const canNext = isLocal() || !!(NET && NET.lead);
     const win = v.players[v.ranking[0]];
     const solo1 = v.players.length===1;
     let rec = '';
@@ -745,7 +746,7 @@ document.addEventListener('submit', e => {
 document.addEventListener('change', e => {
   if(e.target.id==='nbots') UI.soloBots = +e.target.value;
   if(e.target.id==='level'){ UI.level = +e.target.value; ls('butin.level', String(UI.level)); }
-  if(e.target.id==='llevel' && NET && NET.host){ NET.level = +e.target.value; save(); pushPresence(); }
+  if(e.target.id==='llevel' && NET && (NET.host || NET.lead)){ NET.level = +e.target.value; save(); pushPresence(); }
 });
 document.addEventListener('keydown', e => {
   if(e.key==='Escape' && UI.ov==='rules'){ UI.ov = null; return render(); }

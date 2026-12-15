@@ -1,0 +1,122 @@
+// Essai rapide du serveur de jeu, sur votre PC (aucun accès à Internet, aucun compte).
+//
+//   cd server
+//   npm install
+//   npm run smoke
+//
+// Pour chaque jeu : lance un serveur local (bots accélérés), crée un salon, fait entrer un
+// second joueur, lance la partie, vérifie que chacun reçoit SA vue, puis les deux joueurs
+// partent : les bots les remplacent et finissent la partie. On vérifie enfin que la partie
+// finie est bien sauvegardée sur le disque et que le chef de salle la retrouve en revenant.
+'use strict';
+const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const WebSocket = require('ws');
+const GAMES = require('../games');
+
+const PORT = 18787 + Math.floor(Math.random() * 1000);
+const URL_WS = `ws://127.0.0.1:${PORT}/ws`;
+const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'tablee-smoke-'));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rnd = n => Array.from({ length:n }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+
+// Un joueur de test : ouvre une connexion, garde les messages reçus, attend celui qu'on veut.
+function player(){
+  const ws = new WebSocket(URL_WS);
+  const box = [], waiters = [];
+  ws.on('message', d => {
+    const m = JSON.parse(d.toString());
+    box.push(m);
+    waiters.slice().forEach(w => { if(w.f(m)){ waiters.splice(waiters.indexOf(w), 1); clearTimeout(w.t); w.ok(m); } });
+  });
+  const open = new Promise((ok, ko) => { ws.on('open', ok); ws.on('error', ko); });
+  return {
+    ws, box, open,
+    send:o => ws.send(JSON.stringify(o)),
+    wait:(f, ms = 8000, what = 'message') => {
+      const found = box.find(f);
+      if(found) return Promise.resolve(found);
+      return new Promise((ok, ko) => { const w = { f, ok, t:setTimeout(() => ko(new Error('attendu : ' + what)), ms) }; waiters.push(w); });
+    },
+    close:() => new Promise(r => { ws.once('close', r); ws.close(); })
+  };
+}
+
+async function oneGame(game){
+  const def = GAMES[game], code = rnd(4);
+  const A = { pid:'a' + rnd(8).toLowerCase(), secret:'s' + rnd(30) }, B = { pid:'b' + rnd(8).toLowerCase(), secret:'s' + rnd(30) };
+  const bots = def.max - 2;
+
+  const a = player(); await a.open;
+  a.send({ t:'hello', game, code, pid:A.pid, secret:A.secret, nick:'Alice', create:true, bots, opts:{} });
+  await a.wait(m => m.t==='welcome', 8000, 'accueil du chef de salle');
+
+  const b = player(); await b.open;
+  b.send({ t:'hello', game, code, pid:B.pid, secret:B.secret, nick:'Bob' });
+  await b.wait(m => m.t==='welcome', 8000, 'accueil du 2e joueur');
+  await a.wait(m => m.t==='room' && m.seats.length===def.max, 8000, 'salon complet (2 joueurs + bots)');
+
+  // Un intrus qui reprend l'identifiant de Bob sans son secret est refusé.
+  const x = player(); await x.open;
+  x.send({ t:'hello', game, code, pid:B.pid, secret:'s' + rnd(30), nick:'Intrus' });
+  await x.wait(m => m.t==='refused' && m.why==='taken', 8000, 'refus de l\'intrus');
+  await x.close();
+
+  a.send({ t:'start' });
+  const va = await a.wait(m => m.t==='view', 8000, 'vue du chef de salle');
+  const vb = await b.wait(m => m.t==='view', 8000, 'vue du 2e joueur');
+  if(va.v.me===vb.v.me) throw new Error('les deux joueurs ont reçu la même place');
+
+  // Les deux joueurs partent : les bots finissent la partie.
+  await a.close(); await b.close();
+  const file = path.join(DATA, game + '-' + code + '.json');
+  const t0 = Date.now();
+  for(;;){
+    await sleep(300);
+    let d = null;
+    try{ d = JSON.parse(fs.readFileSync(file, 'utf8')); }catch(e){}
+    if(d && d.G && d.G.phase==='over') break;
+    if(Date.now() - t0 > 90000) throw new Error('la partie ne s\'est pas finie en 90 s (phase : ' + (d && d.G && d.G.phase) + ')');
+  }
+
+  // Le chef de salle revient : il retrouve la partie finie.
+  const a2 = player(); await a2.open;
+  a2.send({ t:'hello', game, code, pid:A.pid, secret:A.secret, nick:'Alice' });
+  const v2 = await a2.wait(m => m.t==='view', 8000, 'vue au retour');
+  if(v2.v.phase!=='over') throw new Error('au retour, la partie n\'est pas finie');
+  await a2.close();
+  return Math.round((Date.now() - t0) / 100) / 10;
+}
+
+(async () => {
+  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
+    env:Object.assign({}, process.env, { PORT:String(PORT), DATA_DIR:DATA, AUTOBOT_MS:'300', BOT_SPEED:'0.02' }),
+    stdio:['ignore', 'pipe', 'pipe']
+  });
+  let log = '';
+  srv.stdout.on('data', d => { log += d; });
+  srv.stderr.on('data', d => { log += d; });
+  let fails = 0;
+  try{
+    for(let i = 0; i < 50 && !/écoute/.test(log); i++) await sleep(100);
+    if(!/écoute/.test(log)) throw new Error('le serveur n\'a pas démarré :\n' + log);
+    // Salon inconnu : le serveur répond « nope » (le jeu passe alors en mode navigateur).
+    const p = player(); await p.open;
+    p.send({ t:'hello', game:'senat', code:'ZZZZ', pid:'pnope123', secret:'s' + rnd(30), nick:'X' });
+    await p.wait(m => m.t==='nope', 5000, 'réponse « nope »');
+    await p.close();
+    console.log('✓ salon inconnu : renvoi vers le mode navigateur');
+    for(const game of Object.keys(GAMES)){
+      try{ const s = await oneGame(game); console.log(`✓ ${game} : partie complète (bots en ${s} s), vues séparées, intrus refusé, sauvegarde OK`); }
+      catch(e){ fails++; console.log(`✗ ${game} : ${e.message}`); }
+    }
+  }catch(e){ fails++; console.log('✗', e.message); }
+  srv.kill('SIGTERM');
+  await sleep(300);
+  if(fails) console.log('\nJournal du serveur :\n' + log.split('\n').slice(-40).join('\n'));
+  fs.rmSync(DATA, { recursive:true, force:true });
+  console.log(fails ? `\n${fails} échec(s).` : '\nTout est bon.');
+  process.exit(fails ? 1 : 0);
+})();

@@ -1,0 +1,16 @@
+{
+  "name": "tablee-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Serveur de jeu de Tablée : fait tourner les parties en ligne (règles, bots, vues par joueur).",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "smoke": "node test/smoke.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "jose": "^6.0.0",
+    "ws": "^8.18.0"
+  }
+}

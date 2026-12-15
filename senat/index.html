@@ -209,6 +209,7 @@ table.res .ms .y{color:var(--up)}
 <script src="../shared/presence.js"></script>
 <script src="../shared/tablee.js"></script>
 <script src="../shared/room.js"></script>
+<script src="../shared/net-server.js"></script>
 <script src="../shared/net.js"></script>
 <script src="engine.js"></script>
 <script src="../shared/audio.js"></script>
@@ -495,7 +496,7 @@ function renderMenu(){
 }
 
 function renderLobby(){
-  const host = NET.host;
+  const host = NET.host || NET.lead;   // chef de salle sur le serveur de jeu
   const link = location.origin + location.pathname + '?join=' + NET.code;
   let body;
   if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
@@ -644,7 +645,7 @@ function renderGame(v){
 
   const opps = v.players.map((p, k) => {
     if(k===v.me) return '';
-    const tags = p.bot ? `<span class="badge">${p.sub ? 'bot remplaçant' : 'bot'}</span>` : off(p.pid) ? `<span class="badge off">déconnecté</span>${NET && NET.host ? ` <button class="btn small" data-act="botify" data-i="${k}">Faire jouer un bot</button>` : ''}` : '';
+    const tags = p.bot ? `<span class="badge">${p.sub ? 'bot remplaçant' : 'bot'}</span>` : off(p.pid) ? `<span class="badge off">déconnecté</span>${NET && (NET.host || NET.lead) ? ` <button class="btn small" data-act="botify" data-i="${k}">Faire jouer un bot</button>` : ''}` : '';
     return `<section class="dom${k===v.turn && v.phase==='play' ? ' cur' : ''}${destRival ? ' dest' : ''}" data-r="seat:${k}"${destRival ? ` data-act="dest" data-to="rival" data-k="${k}" role="button" tabindex="0"` : ''} aria-label="Domaine de ${esc(p.name)}">
       <div class="hd"><b>${esc(p.name)}</b>${ptsChip(v, k)}<span class="chip" title="Cartes dans son domaine">👥 ${p.dom.length}</span>${p.kills ? `<span class="chip" title="Cartes éliminées par ses sicaires">🗡 ${p.kills}</span>` : ''}${k===v.turn && v.phase==='play' ? `<span class="chip gold">🂠 ${p.handN}</span>` : ''}${tags}</div>
       ${domHTML(v, k)}
@@ -696,7 +697,7 @@ function renderOverlay(v){
     const rows = order.map((k, pos) => { const p = v.players[k], s = S[k];
       const ms = s.miss.map(m => `<div class="${m.ok ? 'y' : ''}">${m.ok ? '✓' : '✗'} ${esc(E.missionText(m.id))} (${m.ok ? '+' + m.pts : '0'})</div>`).join('');
       return `<tr class="${k===v.winner ? 'win' : ''}"><td>${pos+1}. <b>${esc(p.name)}</b>${k===v.me ? ' (vous)' : ''}<div class="ms">${ms}</div></td><td class="num">${s.dom > 0 ? '+' : ''}${s.dom}</td><td class="num">+${s.total - s.dom}</td><td class="num"><b>${s.total}</b></td></tr>`; }).join('');
-    const canNext = isLocal();
+    const canNext = isLocal() || !!(NET && NET.lead);
     html = `<div class="box"><h2>${WREATH(40)} ${v.winner===v.me ? 'Ave, vous triomphez !' : esc(v.players[v.winner].name) + ' triomphe'}</h2>
       <p class="small">Séance levée : les espions sont révélés et chaque domaine est compté avec le Sénat final.</p>
       <table class="res"><thead><tr><th>Sénateur et missions</th><th class="num">Domaine</th><th class="num">Missions</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>
@@ -889,7 +890,7 @@ document.addEventListener('submit', e => {
 document.addEventListener('change', e => {
   if(e.target.id==='nbots') UI.soloBots = +e.target.value;
   if(e.target.id==='level'){ UI.level = +e.target.value; ls('senat.level', String(UI.level)); }
-  if(e.target.id==='llevel' && NET && NET.host){ NET.level = +e.target.value; save(); pushPresence(); }
+  if(e.target.id==='llevel' && NET && (NET.host || NET.lead)){ NET.level = +e.target.value; save(); pushPresence(); }
 });
 
 // Victoires en solo, comptées une fois par partie.
