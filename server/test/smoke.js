@@ -163,6 +163,28 @@ async function oneGame(game){
       await h.close(); await k.close(); await v.close(); await w.close();
       console.log('✓ salons publics : liste, partie rapide (même simultanée), salon privé caché');
     }catch(e){ fails++; console.log('✗ salons publics :', e.message); }
+    // Chat du salon : message nettoyé et reçu par tous, historique pour qui arrive, anti-spam.
+    try{
+      const code = rnd(4), A = { pid:'c' + rnd(8).toLowerCase(), secret:'s' + rnd(30) };
+      const c1 = player(); await c1.open;
+      c1.send({ t:'hello', game:'butin', code, pid:A.pid, secret:A.secret, nick:'Chat1', create:true, opts:{} });
+      await c1.wait(m => m.t==='welcome', 5000, 'accueil (chat)');
+      const c2 = player(); await c2.open;
+      c2.send({ t:'hello', game:'butin', code, pid:'d' + rnd(8).toLowerCase(), secret:'s' + rnd(30), nick:'Chat2' });
+      await c2.wait(m => m.t==='welcome', 5000, 'accueil du 2e joueur (chat)');
+      c1.send({ t:'chat', text:'  Salut\u202e  à   tous ' + 'x'.repeat(300) });
+      const got = await c2.wait(m => m.t==='chat', 5000, 'message de chat reçu');
+      if(got.nick!=='Chat1' || got.pid!==A.pid) throw new Error('auteur du message incorrect');
+      if(!got.text.startsWith('Salut à tous x') || Array.from(got.text).length!==200) throw new Error('message mal nettoyé : ' + JSON.stringify(got.text.slice(0, 30)));
+      const c3 = player(); await c3.open;
+      c3.send({ t:'hello', game:'butin', code, pid:'e' + rnd(8).toLowerCase(), secret:'s' + rnd(30), nick:'Chat3' });
+      const log = await c3.wait(m => m.t==='chat-log', 5000, 'historique du chat');
+      if(!log.list.some(m => m.id===got.id)) throw new Error('le nouveau venu ne reçoit pas l\'historique');
+      for(let i = 0; i < 6; i++) c2.send({ t:'chat', text:'spam ' + i });
+      await c2.wait(m => m.t==='chat-slow', 5000, 'anti-spam');
+      await c1.close(); await c2.close(); await c3.close();
+      console.log('✓ chat : message nettoyé, historique pour les nouveaux venus, anti-spam');
+    }catch(e){ fails++; console.log('✗ chat :', e.message); }
     for(const game of Object.keys(GAMES)){
       try{ const s = await oneGame(game); console.log(`✓ ${game} : partie complète (bots en ${s} s), vues séparées, intrus refusé, sauvegarde OK`); }
       catch(e){ fails++; console.log(`✗ ${game} : ${e.message}`); }

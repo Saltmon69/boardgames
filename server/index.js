@@ -153,6 +153,7 @@ async function onMessage(ws, m){
     case 'lobby': return r.setLobby(ws.pid, m);
     case 'start': return r.start(ws.pid);
     case 'botify': return r.botify(ws.pid, m.i);
+    case 'chat': return r.chat(ws.pid, m.text);
     case 'sync': r.broadcastRoom(); return r.sendView(ws.pid);
     case 'leave': ws.quit = true; return ws.close(1000, 'leave');   // départ volontaire (bouton « Quitter »)
     case 'auto': if(STRESS && !r.auto(ws.pid)) hub.send(ws, { t:'noop' }); return;
@@ -198,6 +199,7 @@ async function hello(ws, m){
   hub.send(ws, { t:'welcome', pid, account:!!who, version:VERSION });
   r.broadcastRoom();
   r.sendView(pid);
+  r.sendChatLog(pid);
 }
 
 /* ===== Salons publics ===== */

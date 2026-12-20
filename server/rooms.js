@@ -16,9 +16,17 @@ const NEXT_MS = 4000;         // entre deux manches, sans chef de salle connect�
 const IDLE_LOBBY_MS = 15 * 60000;   // salon vide (pas de partie) effacé après 15 min
 const IDLE_GAME_MS = 3 * 3600000;   // partie sans aucun joueur connecté effacée après 3 h
 const NICK_MAX = 20;
+// Chat du salon (shared/chat.js) : messages courts, gardés en mémoire seulement (jamais sur le disque).
+const CHAT_MAX = 200;         // caractères par message
+const CHAT_LOG = 40;          // derniers messages renvoyés à un joueur qui (re)vient
+const CHAT_RATE = 5, CHAT_WIN = 10000;   // au plus 5 messages par 10 s et par joueur
 
 const rid = () => crypto.randomBytes(6).toString('base64url');
 const hash = s => crypto.createHash('sha256').update(String(s)).digest('base64url');
+// Texte d'un message : sans caractères de contrôle ni d'inversion du sens d'écriture, espaces regroupés.
+// Le navigateur l'affiche toujours comme du texte (jamais comme du HTML).
+const cleanChat = t => typeof t!=='string' ? ''
+  : Array.from(t.replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, CHAT_MAX).join('');
 const cleanNick = n => String(n || 'Joueur').replace(/[<>"'&`\u0000-\u001f]/g, '').trim().slice(0, NICK_MAX) || 'Joueur';
 
 class Room {
@@ -32,6 +40,7 @@ class Room {
     this.pub = false;           // salon public : visible dans « Parties ouvertes », la partie rapide peut y placer des joueurs
     this.touched = Date.now(); this.created = Date.now();
     this.botT = null; this.leadT = null; this.awayT = new Map();
+    this.chatLog = []; this.chatSeq = 0;
     if(data) this.restore(data);
   }
 
@@ -262,6 +271,29 @@ class Room {
   }
   broadcastViews(){ for(const m of this.members.values()) if(m.sock) this.sendView(m.pid); }
 
+  /* ===== Chat ===== */
+  chat(pid, text){
+    const m = this.members.get(pid);
+    if(!m || !m.sock) return;
+    const t = cleanChat(text);
+    if(!t) return;
+    // Anti-spam : 5 messages par 10 s, et pas le même message deux fois de suite en 10 s.
+    const now = Date.now();
+    m.chatAt = (m.chatAt || []).filter(x => now - x < CHAT_WIN);
+    if(m.chatAt.length >= CHAT_RATE || (m.chatLast===t && now - m.chatAt[m.chatAt.length - 1] < CHAT_WIN))
+      return this.hub.send(m.sock, { t:'chat-slow' });
+    m.chatAt.push(now); m.chatLast = t;
+    const msg = { t:'chat', id:++this.chatSeq, pid, nick:m.nick, text:t, at:now };
+    this.chatLog.push(msg);
+    if(this.chatLog.length > CHAT_LOG) this.chatLog.shift();
+    this.touched = now;
+    for(const x of this.members.values()) if(x.sock) this.hub.send(x.sock, msg);
+  }
+  sendChatLog(pid){
+    const m = this.members.get(pid);
+    if(m && m.sock) this.hub.send(m.sock, { t:'chat-log', list:this.chatLog });
+  }
+
   roomInfo(){
     const lead = this.members.get(this.lead);
     return { t:'room', code:this.code, lead:this.lead, leadNick:lead ? lead.nick : '', bots:this.bots, opts:this.opts, pub:this.pub,
@@ -279,4 +311,4 @@ class Room {
   }
 }
 
-module.exports = { Room, cleanNick };
+module.exports = { Room, cleanNick, cleanChat };
