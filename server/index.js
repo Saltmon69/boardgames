@@ -181,8 +181,13 @@ async function hello(ws, m){
     r.pub = m.pub===true;
     rooms.set(id, r);
     console.log('[salon]', id, 'créé' + (r.pub ? ' (public)' : '') + ' (' + rooms.size + ' salon(s) en tout)');
-  } else if(m.create && !r.members.has(pid)){
+  } else if(r.quickAt && !r.members.size && m.create){
+    // Salon réservé par la partie rapide, encore vide : le premier arrivé le crée avec ses réglages.
+    r.bots = Math.max(0, Math.min(r.def.max - 1, Number.isInteger(m.bots) ? m.bots : 0));
+    r.opts = r.def.opts(m.opts || {});
+  } else if(m.create && !r.members.has(pid) && !(r.quickAt && !r.G)){
     // Code déjà pris par un autre salon : le jeu en tire un autre.
+    // (Salon de partie rapide : deux joueurs ont reçu le même code, le second le rejoint simplement.)
     return hub.send(ws, { t:'taken-code' });
   }
   const err = r.join(ws, { pid, secret:m.secret, nick:m.nick, uid:who && who.uid });
@@ -210,18 +215,30 @@ function publicRooms(game){
   return list.slice(0, 40);
 }
 
-// Partie rapide : le code du salon public le plus rempli de ce jeu, ou un code libre pour en ouvrir un.
-// Le jeu rejoint (create:false) ou crée (create:true, salon public) ce salon par le « hello » habituel.
+// Partie rapide : le code du salon public le plus rempli de ce jeu, ou un salon public neuf.
+// Le jeu rejoint (create:false) ou crée (create:true) ce salon par le « hello » habituel.
+// Le salon neuf est réservé tout de suite (vide, sans chef de salle) : si d'autres joueurs cliquent
+// « Partie rapide » avant que le premier soit entré, ils reçoivent le MÊME code et se retrouvent ensemble.
+const QUICK_HOLD_MS = 30000;   // réservation gardée 30 s si personne n'y entre
 function quick(ws, m){
   const game = String(m.game || '');
   if(!GAME_RE.test(game) || !GAMES[game]) return hub.send(ws, { t:'quick', game, code:null });
   const best = publicRooms(game)[0];
   if(best) return hub.send(ws, { t:'quick', game, code:best.code, create:false });
+  const now = Date.now();
+  for(const r of rooms.values()){
+    if(r.game===game && r.quickAt && !r.G && now - r.quickAt < QUICK_HOLD_MS && r.lobbyHumans().length < r.def.max)
+      return hub.send(ws, { t:'quick', game, code:r.code, create:true });
+  }
   if(rooms.size >= MAX_ROOMS) return hub.send(ws, { t:'quick', game, code:null, why:'busy' });
   const AL = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code;
   do code = Array.from({ length:4 }, () => AL[crypto.randomInt(AL.length)]).join('');
   while(rooms.has(game + '-' + code));
+  const r = new Room(hub, game, code);
+  r.pub = true; r.quickAt = now;
+  rooms.set(r.id, r);
+  console.log('[salon]', r.id, 'réservé par la partie rapide (' + rooms.size + ' salon(s) en tout)');
   hub.send(ws, { t:'quick', game, code, create:true });
 }
 
@@ -238,7 +255,9 @@ const pingT = setInterval(() => {
 const sweepT = setInterval(() => {
   const now = Date.now();
   for(const [id, r] of rooms){
-    if(r.expired(now)){ r.dispose(); rooms.delete(id); store.remove(id); }
+    // Réservation de partie rapide où personne n'est entré : libérée après 30 s.
+    const stale = r.quickAt && !r.members.size && now - r.quickAt > QUICK_HOLD_MS;
+    if(stale || r.expired(now)){ r.dispose(); rooms.delete(id); store.remove(id); }
   }
 }, 60000);
 

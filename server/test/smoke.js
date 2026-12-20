@@ -150,8 +150,18 @@ async function oneGame(game){
       v.send({ t:'quick', game:'jade' });
       const q2 = await v.wait(m => m.t==='quick', 5000, 'réponse de la partie rapide (2)');
       if(!q2.create || !q2.code || q2.code===pubCode || q2.code===privCode) throw new Error('la partie rapide aurait dû proposer un nouveau salon');
-      await h.close(); await k.close(); await v.close();
-      console.log('✓ salons publics : liste, partie rapide, salon privé caché');
+      // Deux parties rapides au même instant, sans salon ouvert : même code, et les deux joueurs se retrouvent ensemble.
+      const w = player(); await w.open;
+      v.box.length = 0;
+      v.send({ t:'quick', game:'delta' }); w.send({ t:'quick', game:'delta' });
+      const [q3, q4] = await Promise.all([v.wait(m => m.t==='quick', 5000, 'partie rapide A'), w.wait(m => m.t==='quick', 5000, 'partie rapide B')]);
+      if(!q3.code || q3.code!==q4.code) throw new Error('deux parties rapides simultanées ont reçu deux salons différents');
+      v.send({ t:'hello', game:'delta', code:q3.code, pid:'v' + rnd(8).toLowerCase(), secret:'s' + rnd(30), nick:'Rapide1', create:true, pub:true, opts:{} });
+      w.send({ t:'hello', game:'delta', code:q4.code, pid:'w' + rnd(8).toLowerCase(), secret:'s' + rnd(30), nick:'Rapide2', create:true, pub:true, opts:{} });
+      await w.wait(m => m.t==='welcome', 5000, 'accueil du 2e joueur rapide');
+      await v.wait(m => m.t==='room' && m.seats.filter(x => !x.bot).length===2, 5000, 'les deux joueurs rapides dans le même salon');
+      await h.close(); await k.close(); await v.close(); await w.close();
+      console.log('✓ salons publics : liste, partie rapide (même simultanée), salon privé caché');
     }catch(e){ fails++; console.log('✗ salons publics :', e.message); }
     for(const game of Object.keys(GAMES)){
       try{ const s = await oneGame(game); console.log(`✓ ${game} : partie complète (bots en ${s} s), vues séparées, intrus refusé, sauvegarde OK`); }

@@ -28,6 +28,7 @@ class Room {
     this.members = new Map();   // pid → { pid, nick, sech, uid, sock, gone }
     this.seen = [];             // ordre d'arrivée des joueurs (ordre des places)
     this.lead = null; this.bots = 0; this.opts = this.def.opts({}); this.G = null;
+    this.quickAt = 0;           // salon ouvert par la partie rapide (heure de la réservation)
     this.pub = false;           // salon public : visible dans « Parties ouvertes », la partie rapide peut y placer des joueurs
     this.touched = Date.now(); this.created = Date.now();
     this.botT = null; this.leadT = null; this.awayT = new Map();
@@ -36,14 +37,14 @@ class Room {
 
   /* ===== Sauvegarde ===== */
   toJSON(){
-    return { v:1, game:this.game, code:this.code, lead:this.lead, bots:this.bots, opts:this.opts, seen:this.seen, pub:this.pub,
+    return { v:1, game:this.game, code:this.code, lead:this.lead, bots:this.bots, opts:this.opts, seen:this.seen, pub:this.pub, quickAt:this.quickAt || 0,
       members:[...this.members.values()].map(m => ({ pid:m.pid, nick:m.nick, sech:m.sech, uid:m.uid || null })),
       G:this.G, touched:this.touched };
   }
   restore(d){
     this.lead = d.lead || null; this.bots = d.bots || 0; this.opts = this.def.opts(d.opts || {});
     this.seen = Array.isArray(d.seen) ? d.seen : []; this.G = d.G || null; this.touched = d.touched || Date.now();
-    this.pub = d.pub===true;
+    this.pub = d.pub===true; this.quickAt = d.quickAt || 0;
     for(const m of d.members || []) this.members.set(m.pid, { pid:m.pid, nick:cleanNick(m.nick), sech:m.sech, uid:m.uid || null, sock:null, gone:Date.now() });
   }
   save(){ this.touched = Date.now(); this.hub.store.save(this.id, () => this.toJSON()); }
