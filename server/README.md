@@ -7,7 +7,7 @@ Un petit programme Node.js qui fait tourner les parties en ligne à la place du 
 - Les joueurs se connectent en WebSocket sur `/ws`. Une page de santé répond sur `/health`.
 - Les parties sont sauvegardées sur le disque (`data/`) : après un redémarrage du serveur, elles reprennent et les joueurs se reconnectent tout seuls.
 - Les comptes, les amis et la présence restent sur Supabase. Le serveur vérifie le jeton de connexion Supabase du joueur (sa place est alors liée à son compte) ; sans compte, on joue en invité comme avant.
-- Jeux pris en charge : Expédition, Néocité, Chaudron, Butin, Couronnes, Sénat. Écho stellaire garde son propre mode.
+- Jeux pris en charge : Expédition, Néocité, Chaudron, Butin, Couronnes, Sénat, Jade. Écho stellaire garde son propre mode.
 
 Tant que `gameServer` est vide dans `shared/config.js`, rien ne change pour les joueurs. Si le serveur ne répond pas, les jeux reviennent tout seuls au mode navigateur.
 
