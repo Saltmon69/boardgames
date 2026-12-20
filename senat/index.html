@@ -184,6 +184,27 @@ table.res .ms .y{color:var(--up)}
 .rules .cards{display:flex;flex-wrap:wrap;gap:8px;--cw:92px;margin:6px 0}
 .legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;font-size:15px}
 .legend div{display:flex;align-items:center;gap:8px;background:#0005;border-radius:8px;padding:5px 8px}
+/* ----- Téléphone : cartes et jetons plus compacts ----- */
+@media (max-width:600px){
+  :root{--cw:86px}
+  .wrap{padding:0 8px 30px}
+  .hand{gap:8px;padding-top:16px}
+  .hand .card:hover:not(.sel):not(.dis){transform:none}
+  .piles{--cw:56px}
+  .senate{padding:6px}
+  .cols{gap:5px}
+  .col .hd{font-size:12px;padding:4px 5px;gap:4px}
+  .col .hd svg{width:16px;height:16px}
+  .half{min-height:50px;padding:4px;gap:3px}
+  .half .tile{width:24px;height:31px}.half .tile svg.t{width:15px;height:15px}
+  .half .tile .v2{width:14px;height:14px;font-size:9px;line-height:14px;right:-4px;bottom:-4px}
+  .dom{flex-basis:100%;padding:8px}
+  .tile{width:30px;height:39px}.tile svg.t{width:19px;height:19px}
+  .grp .tiles{max-width:none}
+  .rules .cards{--cw:76px}
+  .ov{padding:8px}
+  .ov .box{padding:14px}
+}
 </style>
 </head>
 <body>
