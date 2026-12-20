@@ -207,6 +207,9 @@ window.Tablee = {
   // Client Supabase unique de la page : le multijoueur (shared/net.js) passe aussi par lui,
   // pour n'ouvrir qu'une connexion temps réel par joueur.
   client(){ T.sb = client(); return T.sb; },
-  get profile(){ return T.me ? { id:T.me.id, username:T.me.username } : null; }
+  get profile(){ return T.me ? { id:T.me.id, username:T.me.username } : null; },
+  // Jeu de la page et clé de son pseudo (utilisés par shared/lobby.js).
+  get game(){ return T.game; },
+  get nickKey(){ return T.nickKey; }
 };
 })();

@@ -20,6 +20,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const GAMES = require('./games');
 const { Room } = require('./rooms');
@@ -142,6 +143,9 @@ wss.on('connection', ws => {
 
 async function onMessage(ws, m){
   if(m.t==='hello') return hello(ws, m);
+  // Liste des parties ouvertes et partie rapide : possibles sans être dans un salon (accueil, menu d'un jeu).
+  if(m.t==='rooms') return hub.send(ws, { t:'rooms', game:m.game || '', rooms:publicRooms(m.game) });
+  if(m.t==='quick') return quick(ws, m);
   const r = ws.room;
   if(!r) return;
   switch(m.t){
@@ -174,8 +178,9 @@ async function hello(ws, m){
     r = new Room(hub, game, code);
     r.bots = Math.max(0, Math.min(r.def.max - 1, Number.isInteger(m.bots) ? m.bots : 0));
     r.opts = r.def.opts(m.opts || {});
+    r.pub = m.pub===true;
     rooms.set(id, r);
-    console.log('[salon]', id, 'créé (' + rooms.size + ' salon(s) en tout)');
+    console.log('[salon]', id, 'créé' + (r.pub ? ' (public)' : '') + ' (' + rooms.size + ' salon(s) en tout)');
   } else if(m.create && !r.members.has(pid)){
     // Code déjà pris par un autre salon : le jeu en tire un autre.
     return hub.send(ws, { t:'taken-code' });
@@ -188,6 +193,36 @@ async function hello(ws, m){
   hub.send(ws, { t:'welcome', pid, account:!!who, version:VERSION });
   r.broadcastRoom();
   r.sendView(pid);
+}
+
+/* ===== Salons publics ===== */
+// Salons publics qui attendent des joueurs (d'un jeu, ou de tous si game est vide), les plus remplis d'abord.
+function publicRooms(game){
+  const g = typeof game==='string' && GAME_RE.test(game) && GAMES[game] ? game : '';
+  if(game && !g) return [];
+  const list = [];
+  for(const r of rooms.values()){
+    if(g && r.game!==g) continue;
+    const info = r.publicInfo();
+    if(info) list.push(info);
+  }
+  list.sort((a, b) => (b.n / b.max) - (a.n / a.max) || a.at - b.at);
+  return list.slice(0, 40);
+}
+
+// Partie rapide : le code du salon public le plus rempli de ce jeu, ou un code libre pour en ouvrir un.
+// Le jeu rejoint (create:false) ou crée (create:true, salon public) ce salon par le « hello » habituel.
+function quick(ws, m){
+  const game = String(m.game || '');
+  if(!GAME_RE.test(game) || !GAMES[game]) return hub.send(ws, { t:'quick', game, code:null });
+  const best = publicRooms(game)[0];
+  if(best) return hub.send(ws, { t:'quick', game, code:best.code, create:false });
+  if(rooms.size >= MAX_ROOMS) return hub.send(ws, { t:'quick', game, code:null, why:'busy' });
+  const AL = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code;
+  do code = Array.from({ length:4 }, () => AL[crypto.randomInt(AL.length)]).join('');
+  while(rooms.has(game + '-' + code));
+  hub.send(ws, { t:'quick', game, code, create:true });
 }
 
 /* ===== Entretien ===== */

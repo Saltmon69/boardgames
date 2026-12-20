@@ -126,6 +126,33 @@ async function oneGame(game){
       await back.close();
       console.log('✓ « Quitter » du dernier joueur : salon fermé tout de suite, même avec des bots');
     }catch(e){ fails++; console.log('✗ « Quitter » :', e.message); }
+    // Salons publics : listés, trouvés par la partie rapide ; un salon privé n'apparaît jamais.
+    try{
+      const pubCode = rnd(4), privCode = rnd(4);
+      const h = player(); await h.open;
+      h.send({ t:'hello', game:'jade', code:pubCode, pid:'h' + rnd(8).toLowerCase(), secret:'s' + rnd(30), nick:'Public', create:true, pub:true, opts:{} });
+      await h.wait(m => m.t==='welcome', 5000, 'accueil (salon public)');
+      const k = player(); await k.open;
+      k.send({ t:'hello', game:'jade', code:privCode, pid:'k' + rnd(8).toLowerCase(), secret:'s' + rnd(30), nick:'Prive', create:true, opts:{} });
+      await k.wait(m => m.t==='welcome', 5000, 'accueil (salon privé)');
+      const v = player(); await v.open;
+      v.send({ t:'rooms', game:'jade' });
+      const l = await v.wait(m => m.t==='rooms', 5000, 'liste des salons');
+      if(!l.rooms.some(r => r.code===pubCode && r.n===1)) throw new Error('le salon public n\'est pas dans la liste');
+      if(l.rooms.some(r => r.code===privCode)) throw new Error('le salon privé est dans la liste');
+      v.send({ t:'quick', game:'jade' });
+      const q = await v.wait(m => m.t==='quick', 5000, 'réponse de la partie rapide');
+      if(q.code!==pubCode || q.create) throw new Error('la partie rapide ne propose pas le salon public');
+      // Le chef de salle le rend privé : il disparaît de la liste, et la partie rapide en ouvre un autre.
+      h.send({ t:'lobby', pub:false, opts:{} });
+      await h.wait(m => m.t==='room' && m.pub===false, 5000, 'salon passé en privé');
+      v.box.length = 0;
+      v.send({ t:'quick', game:'jade' });
+      const q2 = await v.wait(m => m.t==='quick', 5000, 'réponse de la partie rapide (2)');
+      if(!q2.create || !q2.code || q2.code===pubCode || q2.code===privCode) throw new Error('la partie rapide aurait dû proposer un nouveau salon');
+      await h.close(); await k.close(); await v.close();
+      console.log('✓ salons publics : liste, partie rapide, salon privé caché');
+    }catch(e){ fails++; console.log('✗ salons publics :', e.message); }
     for(const game of Object.keys(GAMES)){
       try{ const s = await oneGame(game); console.log(`✓ ${game} : partie complète (bots en ${s} s), vues séparées, intrus refusé, sauvegarde OK`); }
       catch(e){ fails++; console.log(`✗ ${game} : ${e.message}`); }

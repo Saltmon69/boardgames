@@ -60,3 +60,14 @@ Tout se règle par variables d'environnement (voir le haut de `index.js`) : `POR
 1. Le jeu doit avoir un `engine.js` utilisable par Node (`module.exports`), avec `newGame`, `apply`, `view` et `botAction`.
 2. Ajoutez une entrée dans `games.js` en recopiant ce que fait `scheduleBot()` dans la page du jeu.
 3. Dans la page du jeu, incluez `../shared/net-server.js` avant `../shared/net.js`, et utilisez `NET.host || NET.lead` là où le salon d'attente teste `NET.host`.
+4. Pour les salons publics et la partie rapide : incluez `../shared/lobby.js` après `../shared/net.js`, ajoutez `<div data-tablee-public="mon-jeu"></div>` dans le menu « Entre amis » et `<div data-tablee-pubflag></div>` dans le salon d'attente du chef de salle, puis ajoutez le jeu à la liste `NAMES` de `shared/lobby.js`.
+
+## Salons publics et partie rapide
+
+Un salon est privé par défaut (on y entre avec le code). Le chef de salle peut cocher « Salon public » dans le salon d'attente ; la « Partie rapide » ouvre directement un salon public.
+Un salon public figure dans la liste « Parties ouvertes » (menu du jeu et accueil) tant que la partie n'a pas commencé, que son chef de salle est connecté et qu'il reste une place pour un humain. Il y revient quand le chef de salle retourne au salon après une partie.
+
+Messages WebSocket (sans être dans un salon, sur la même adresse `/ws`) :
+- `{ t:'rooms', game }` → `{ t:'rooms', game, rooms:[{ game, code, nick, n, max, bots }] }` (game vide : tous les jeux) ;
+- `{ t:'quick', game }` → `{ t:'quick', game, code, create }` : le salon public le plus rempli (create:false), ou un code libre à créer en public (create:true).
+Rien à changer dans Caddy : tout passe par `/ws`.
