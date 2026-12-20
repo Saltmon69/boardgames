@@ -159,7 +159,21 @@ const senat = (() => {
   };
 })();
 
-const GAMES = { butin, chaudron, couronnes, expedition, neocite, senat };
+const jade = (() => {
+  const E = load('jade');
+  return {
+    engine:E, max:E.MAXP,
+    bots:['Dame Pivoine','Maître Bambou','Grue Blanche','Lune d’automne'],
+    opts:o => ({ level:lvl(o) }),
+    newGame:(seats, o) => { const g = E.newGame(seats); g.level = o.level; return g; },
+    botDue:G => { if(G.phase!=='play') return -1; const j = E.actor(G); return j >= 0 && G.players[j].bot ? j : -1; },
+    // Même calcul que la page du jeu : le temps que les tuiles posées glissent sur la table.
+    botDelay:G => { const ev = G.ev || [], p = ev[ev.length - 2]; return p && p.t==='play' ? 400 + 180 * Math.min(8, (p.tiles || []).length) + (p.first ? 600 : 0) : 900; },
+    botPlay:(G, k) => play(E, G, k, E.botAction(G, k, { level:G.level ?? 1 }), () => ({ t:'draw' }))
+  };
+})();
+
+const GAMES = { butin, chaudron, couronnes, expedition, neocite, senat, jade };
 for(const g of Object.values(GAMES)){
   g.leadOnly = g.leadOnly || (() => false);
   g.skipVersion = g.skipVersion || (() => false);
