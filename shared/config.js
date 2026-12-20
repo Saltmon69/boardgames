@@ -8,5 +8,5 @@ window.TABLEE_CONFIG = {
   // avec l'hôte dans le navigateur. Exemples : "ws://localhost:8787/ws" pour tester sur son PC,
   // "wss://votre-nom.duckdns.org/ws" une fois le serveur en ligne. Si le serveur ne répond pas,
   // les jeux reviennent tout seuls au mode navigateur.
-  gameServer: ""
+  gameServer: "wss://tablee.duckdns.org/ws"
 };
