@@ -14,6 +14,24 @@ assert.deepStrictEqual(E.hitSpots(g, 96), ['lo']);
 assert(E.findLay([0,12,24,1,13,96], E.STAGES[0]));
 assert(!E.findLay([0,12,1,13], E.STAGES[0]));
 assert.strictEqual(E.missing([0,12,1,13], E.STAGES[0]), 2);
+// Composition manuelle : débuts possibles d'une suite, pose complétée, place des Boussoles
+assert.deepStrictEqual(E.runStarts({t:'run',n:4},[1,2,3,96]), [1,2]);   // 2,3,4 + Boussole en 1 ou en 5
+assert.deepStrictEqual(E.runStarts({t:'run',n:4},[1,2,96]), []);        // trop court
+assert.strictEqual(E.makeGroup({t:'run',n:4},[1,2,3,96],{start:null}).s, 2);
+assert(!E.makeGroup({t:'run',n:4},[1,2,3,96],{start:'x'}));
+{
+  const hand = [0,12,24,1,13,96,5];
+  const lay = E.completeLay(hand, E.STAGES[0], [[1],[]]);   // le joueur veut ses 2 dans le groupe 1
+  assert(lay && lay[0].ids.includes(1) && lay[0].ids.includes(13) && lay[0].ids.includes(96));
+  assert.deepStrictEqual(lay[1].ids.slice().sort((a,b)=>a-b), [0,12,24]);
+  assert(!E.completeLay(hand, E.STAGES[0], [[0,1],[]]));    // 1 et 2 ensemble : impossible
+  assert(E.completeLay(hand, E.STAGES[0], [[],[]]));
+  const st = E.newGame([{name:'A'},{name:'B'}]);
+  st.players[0].stage = 2; st.players[0].hand = [0,12,24,1,2,3,96,50]; st.turn = 0; st.step = 'play';
+  assert(!E.apply(st, 0, {t:'lay', groups:[[0,12,24],[1,2,3,96]], starts:[null,1]}));
+  assert.strictEqual(st.players[0].laid[1].s, 1);           // Boussole placée en 1, pas en 5
+  assert.strictEqual(st.players[0].laid[1].ids[0], 96);
+}
 // Orages : à 2 joueurs, impossible de viser deux fois de suite le même joueur
 {
   const st = E.newGame([{name:'A'},{name:'B'}]);
