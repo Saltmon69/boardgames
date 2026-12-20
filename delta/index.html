@@ -187,6 +187,7 @@ table.res .mini svg{width:30px}
 <script src="../shared/room.js"></script>
 <script src="../shared/net-server.js"></script>
 <script src="../shared/net.js"></script>
+<script src="../shared/lobby.js"></script>
 <script src="engine.js"></script>
 <script src="../shared/audio.js"></script>
 <script src="sound.js"></script>
@@ -417,10 +418,11 @@ function renderMenu(){
       ${ONLINE ? `<p class="small">De 2 à ${MAXP} joueurs, bots en renfort si vous voulez. Les comptes Tablée permettent d'inviter un ami depuis l'accueil, mais un code suffit.</p>
       <label for="nick2">Votre nom</label>
       <input id="nick2" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
-      <button class="btn primary full" data-act="create">Créer une partie</button>
+      <button class="btn primary full" data-act="create">Créer une partie privée</button>
       <form id="joinform"><label for="joinin">Ou rejoindre avec un code</label>
       <div class="row"><input id="joinin" maxlength="4" placeholder="ABCD" style="text-transform:uppercase" autocomplete="off"><button class="btn" type="submit" style="flex:0 0 auto">Rejoindre</button></div></form>
-      ${UI.menuMsg ? `<p class="msg err">${esc(UI.menuMsg)}</p>` : ''}`
+      ${UI.menuMsg ? `<p class="msg err">${esc(UI.menuMsg)}</p>` : ''}
+      <div data-tablee-public="delta"></div>`
       : '<p class="small">Le jeu en ligne n\'est pas configuré (voir shared/config.js). Le solo reste disponible.</p>'}
     </div>
   </div>`;
@@ -433,7 +435,7 @@ function renderLobby(){
   if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
   else if(host){
     const seats = lobbySeats(), humans = seats.filter(s => !s.bot).length;
-    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p>
+    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p><div data-tablee-pubflag></div>
       <h3 class="small" style="margin-top:14px;font-family:inherit">Les bâtisseurs (${seats.length}/${MAXP})</h3>
       <ul class="seats">${seats.map(s => `<li><span>${esc(s.name)}${s.pid===NET.pid?' (vous)':''}</span><span class="badge">${s.bot?'bot':'joueur'}</span></li>`).join('')}</ul>
       <div class="row" style="justify-content:flex-start;gap:10px"><span class="small" style="flex:0 0 auto">Bots en renfort</span>

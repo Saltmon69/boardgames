@@ -13,7 +13,7 @@
 (function(){
 'use strict';
 
-const { rid, newCode } = window.TableeUtil;   // shared/util.js
+const { rid, newCode, ss } = window.TableeUtil;   // shared/util.js
 const FIRST_MS = 4000;     // délai de la toute première connexion avant de revenir au mode navigateur
 const RESEND_MS = 2500;    // renvoi d'une action restée sans réponse
 // Adresse du serveur : shared/config.js (gameServer), ou, pour tester sans toucher au dépôt,
@@ -39,6 +39,16 @@ async function token(){
   }catch(e){ return null; }
 }
 
+// La « partie rapide » (shared/lobby.js) recharge la page avec ?create=CODE et laisse ici une marque :
+// le salon créé sera public. La marque ne sert qu'une fois.
+function takePub(game, code){
+  const k = 'tablee.pub', v = ss(k);
+  if(v!==game + '-' + code) return false;
+  ss(k, null);
+  return true;
+}
+let active = null;   // salon ouvert dans cette page (pour shared/lobby.js)
+
 // fallback(rec) : appelé quand il faut jouer ce salon en mode navigateur.
 function create(A, fallback){
   const extras = A.extras || {};
@@ -49,10 +59,12 @@ function create(A, fallback){
     const NET = { code:rec.code, pid:rec.pid || rid() + rid(), nick:rec.nick || 'Joueur', host:false,
                   lead:!!(rec.host || rec.lead), bots:rec.bots ?? 0, srv:true, sec:rec.sec || secret(),
                   resume:!!rec.srv, create:!!rec.host && !rec.srv, welcomed:false,
+                  pub:!!rec.pub || (!!rec.host && !rec.srv && takePub(A.game, rec.code)),
                   room:null, pending:null, status:'connexion', full:false, lost:false };
     for(const k in extras) NET[k] = extras[k](rec);
     A.set({ NET, G:null, V:null, MODE:'lobby' });
     A.save();
+    active = ctl;
     tries = 0;
     connect(NET, rec);
     A.render();
@@ -76,7 +88,7 @@ function create(A, fallback){
       const o = {};
       for(const k in extras) o[k] = NET[k];
       put({ t:'hello', game:A.game, code:NET.code, pid:NET.pid, secret:NET.sec, nick:NET.nick, token:tk,
-            create:NET.create, bots:NET.bots, opts:o });
+            create:NET.create, bots:NET.bots, opts:o, pub:NET.pub });
     };
     sock.onmessage = e => {
       if(!cur()) return;
@@ -146,6 +158,7 @@ function create(A, fallback){
     // Les réglages du salon viennent du chef de salle ; les autres (et un nouveau chef) les reprennent.
     if(!NET.lead || !was){
       NET.bots = m.bots ?? NET.bots;
+      NET.pub = !!m.pub;
       if(m.opts) for(const k in extras) if(k in m.opts) NET[k] = m.opts[k];
     }
     const { V } = st();
@@ -177,7 +190,7 @@ function create(A, fallback){
 
   function record(){
     const { NET } = st();
-    const r = { code:NET.code, pid:NET.pid, nick:NET.nick, host:false, lead:NET.lead, bots:NET.bots, srv:true, sec:NET.sec, G:null };
+    const r = { code:NET.code, pid:NET.pid, nick:NET.nick, host:false, lead:NET.lead, bots:NET.bots, srv:true, sec:NET.sec, pub:NET.pub, G:null };
     // Tant que le serveur n'a pas accueilli le salon, un rechargement doit encore le créer.
     if(!NET.welcomed && NET.create){ r.host = true; r.srv = false; }
     for(const k in extras) r[k] = NET[k];
@@ -195,8 +208,22 @@ function create(A, fallback){
     if(!NET || !NET.lead || NET.status!=='ok') return;
     const o = {};
     for(const k in extras) o[k] = NET[k];
-    put({ t:'lobby', bots:NET.bots, opts:o, inLobby:MODE==='lobby' });
+    put({ t:'lobby', bots:NET.bots, opts:o, inLobby:MODE==='lobby', pub:!!NET.pub });
   }
+
+  // Pour shared/lobby.js : la case « Salon public » du salon d'attente.
+  const ctl = {
+    info(){
+      const { NET, MODE } = st();
+      if(!NET || !NET.srv || NET.gone || active!==ctl) return null;
+      return { lead:!!NET.lead, ok:NET.status==='ok', lobby:MODE==='lobby', pub:!!NET.pub };
+    },
+    setPublic(b){
+      const { NET } = st();
+      if(!NET || !NET.srv || !NET.lead) return;
+      NET.pub = !!b; A.save(); pushPresence(); A.render();
+    }
+  };
 
   const present = pid => { const { NET } = st(); return !!NET && (pid===NET.pid || !!(NET.room && NET.room.peers.some(p => p.pid===pid))); };
 
@@ -241,5 +268,10 @@ function create(A, fallback){
            sendView:none, broadcastViews:none, botify, seat };
 }
 
-window.TableeServerNet = { enabled:() => !!url() && typeof WebSocket!=='undefined', create };
+window.TableeServerNet = {
+  enabled:() => !!url() && typeof WebSocket!=='undefined', create, url,
+  // Salon du serveur ouvert dans cette page : { lead, ok, lobby, pub }, ou null.
+  current:() => active ? active.info() : null,
+  setPublic:b => { if(active) active.setPublic(b); }
+};
 })();

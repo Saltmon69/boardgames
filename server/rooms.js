@@ -28,20 +28,22 @@ class Room {
     this.members = new Map();   // pid → { pid, nick, sech, uid, sock, gone }
     this.seen = [];             // ordre d'arrivée des joueurs (ordre des places)
     this.lead = null; this.bots = 0; this.opts = this.def.opts({}); this.G = null;
-    this.touched = Date.now();
+    this.pub = false;           // salon public : visible dans « Parties ouvertes », la partie rapide peut y placer des joueurs
+    this.touched = Date.now(); this.created = Date.now();
     this.botT = null; this.leadT = null; this.awayT = new Map();
     if(data) this.restore(data);
   }
 
   /* ===== Sauvegarde ===== */
   toJSON(){
-    return { v:1, game:this.game, code:this.code, lead:this.lead, bots:this.bots, opts:this.opts, seen:this.seen,
+    return { v:1, game:this.game, code:this.code, lead:this.lead, bots:this.bots, opts:this.opts, seen:this.seen, pub:this.pub,
       members:[...this.members.values()].map(m => ({ pid:m.pid, nick:m.nick, sech:m.sech, uid:m.uid || null })),
       G:this.G, touched:this.touched };
   }
   restore(d){
     this.lead = d.lead || null; this.bots = d.bots || 0; this.opts = this.def.opts(d.opts || {});
     this.seen = Array.isArray(d.seen) ? d.seen : []; this.G = d.G || null; this.touched = d.touched || Date.now();
+    this.pub = d.pub===true;
     for(const m of d.members || []) this.members.set(m.pid, { pid:m.pid, nick:cleanNick(m.nick), sech:m.sech, uid:m.uid || null, sock:null, gone:Date.now() });
   }
   save(){ this.touched = Date.now(); this.hub.store.save(this.id, () => this.toJSON()); }
@@ -111,6 +113,17 @@ class Room {
   // Partie finie ou pas commencée : effacée vite. Partie en cours : on laisse aux joueurs le temps de revenir.
   expired(now){ return this.empty() && now - this.touched > (this.G && this.G.phase!=='over' ? IDLE_GAME_MS : IDLE_LOBBY_MS); }
 
+  /* ===== Salon public ===== */
+  // Ce que la liste « Parties ouvertes » montre de ce salon, ou null s'il n'y a pas à y figurer :
+  // salon privé, partie lancée, chef de salle absent, ou plus de place pour un humain.
+  publicInfo(){
+    if(!this.pub || this.G || !this.connected(this.lead)) return null;
+    const n = this.lobbyHumans().length;
+    if(n >= this.def.max) return null;
+    const lead = this.members.get(this.lead);
+    return { game:this.game, code:this.code, nick:lead ? lead.nick : '', n, max:this.def.max, bots:this.bots, at:this.created };
+  }
+
   /* ===== Salon d'attente ===== */
   lobbyHumans(){ return this.seen.map(pid => this.members.get(pid)).filter(m => m && (m.sock || m.pid===this.lead)); }
   lobbySeats(){
@@ -124,6 +137,7 @@ class Room {
     if(pid!==this.lead) return;
     if(this.G && msg.inLobby && this.G.phase==='over'){ this.G = null; clearTimeout(this.botT); }
     if(this.G) return;
+    if(typeof msg.pub==='boolean') this.pub = msg.pub;
     const b = Number.isInteger(msg.bots) ? msg.bots : this.bots;
     this.bots = Math.max(0, Math.min(this.def.max - 1, b));
     this.opts = this.def.opts(msg.opts || {});
@@ -249,7 +263,7 @@ class Room {
 
   roomInfo(){
     const lead = this.members.get(this.lead);
-    return { t:'room', code:this.code, lead:this.lead, leadNick:lead ? lead.nick : '', bots:this.bots, opts:this.opts,
+    return { t:'room', code:this.code, lead:this.lead, leadNick:lead ? lead.nick : '', bots:this.bots, opts:this.opts, pub:this.pub,
       seats:this.lobbySeats(), peers:[...this.members.values()].filter(m => m.sock).map(m => ({ pid:m.pid, nick:m.nick })),
       gid:this.G ? this.G.gid : null };
   }
