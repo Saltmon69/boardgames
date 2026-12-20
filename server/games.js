@@ -173,7 +173,22 @@ const jade = (() => {
   };
 })();
 
-const GAMES = { butin, chaudron, couronnes, expedition, neocite, senat, jade };
+const delta = (() => {
+  const E = load('delta');
+  return {
+    engine:E, max:E.MAXP,
+    bots:['Néferet','Khaï','Satamon','Ipouy','Menna'],
+    opts:o => ({ level:lvl(o), target:pick(o && o.target, E.TARGETS, 200) }),
+    newGame:(seats, o) => { const g = E.newGame(seats, { target:o.target }); g.level = o.level; return g; },
+    botDue:G => { const j = E.actor(G); return j >= 0 && G.players[j].bot ? j : -1; },
+    // Même attente que la page du jeu : la tuile vole, puis les bonus s'affichent.
+    botDelay:G => { const l = G.last || {}; return l.t==='place' ? (l.bonus && l.bonus.length ? 2000 : 1250) : l.t==='draw' ? 750 : l.t==='round' ? 1600 : 1000; },
+    botPlay:(G, i) => play(E, G, i, E.botAction(G, i, { level:G.level ?? 1 }), () => E.fallback(G, i)),
+    leadOnly:a => a.t==='next'
+  };
+})();
+
+const GAMES = { butin, chaudron, couronnes, expedition, neocite, senat, jade, delta };
 for(const g of Object.values(GAMES)){
   g.leadOnly = g.leadOnly || (() => false);
   g.skipVersion = g.skipVersion || (() => false);
