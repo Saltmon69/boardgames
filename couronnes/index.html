@@ -186,6 +186,30 @@ table.res tr.win td{color:var(--gold)}
 .lands{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;font-size:15px}
 .lands div{display:flex;align-items:center;gap:6px;background:#0005;border-radius:8px;padding:4px 8px}
 .lands i{width:14px;height:14px;border-radius:4px;display:inline-block;flex:0 0 auto}
+/* ----- Téléphone : cartes plus compactes, main sur une seule ligne qui défile ----- */
+@media (max-width:600px){
+  :root{--cw:80px}
+  body{font-size:17px}
+  .wrap{padding:0 8px 30px}
+  header.top h1{font-size:22px}
+  .hand{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overflow-y:visible;padding:20px 4px 8px;gap:6px;
+    scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  .hand .card{scroll-snap-align:start}
+  .hand .card:hover:not(.sel):not(.dis){transform:none}
+  .hand .card.sel{transform:translateY(-12px)}
+  .opp{flex-basis:100%;padding:8px;--cw:44px}
+  .opp .realm{gap:4px}
+  .mine{padding:10px}
+  .mine .realm{--cw:58px;gap:6px}
+  .realm{gap:6px}
+  .piles{--cw:58px}
+  .stack .meta{font-size:12px}
+  .stack .bld i{width:20px;height:20px;font-size:11px}
+  .rules .cards{--cw:70px}
+  .ov{padding:8px}
+  .ov .box{padding:14px}
+  .ov h2{font-size:24px}
+}
 </style>
 </head>
 <body>

@@ -144,7 +144,7 @@ input{font:16px Nunito;min-height:44px;border-radius:10px;border:2px solid #3d38
     <div data-only="multi" id="mp" class="mp"></div>
     <div data-game>
       <h2 id="palh">Votre carte</h2>
-      <p class="small" style="margin:2px 0 8px">Choisissez un corps puis touchez une case pour le poser. Touchez un corps posé pour le reprendre.</p>
+      <p class="small" style="margin:2px 0 8px">Choisissez un corps puis touchez une case pour le poser (au doigt : un premier toucher montre l'aperçu, un second sur la même case le pose). Touchez un corps posé pour le reprendre.</p>
       <div class="pal" id="pal"></div>
     </div>
     <div class="tools" data-game>
@@ -356,6 +356,8 @@ const chipBg=m=>MIXES[m][1]==='none'?'':`background:${MIXES[m][1]}`;
 const txtOn=hex=>['#f2f2f7','#f5c542','#f28c28','#f49ac1','#f2ea7a','#8cc8f2','#f8c08a','#c7a3e6','#9be29b','#9a9aa0'].includes(hex)?'#1b1838':'#fff';
 let stars=''; { const r=rng('ciel'); for(let i=0;i<110;i++){ stars+=`<circle cx="${(M+r()*W*C).toFixed(1)}" cy="${(M+r()*H*C).toFixed(1)}" r="${(r()*1.4+.3).toFixed(2)}" fill="#fff" opacity="${(r()*.6+.2).toFixed(2)}"/>`; } }
 let hover=null;
+// Au doigt, il n'y a pas de survol : le premier toucher place un aperçu (touchAt), le second sur la même case pose le corps.
+let touchAt=null, lastPtr='mouse';
 function render(){
   const shotOf = new Map(); S.shots.forEach((s,i)=>{ if(s.port&&!s.pending){ shotOf.set(s.port,i); if(s.exit) shotOf.set(s.exit,i);} });
   let g=`<defs><radialGradient id="neb" cx=".3" cy=".35" r=".8"><stop offset="0" stop-color="#4a2370"/><stop offset=".55" stop-color="#1f1650"/><stop offset="1" stop-color="#0d0b26"/></radialGradient><radialGradient id="neb2" cx=".78" cy=".75" r=".45"><stop offset="0" stop-color="#b0306e" stop-opacity=".45"/><stop offset="1" stop-color="#b0306e" stop-opacity="0"/></radialGradient><clipPath id="clip"><rect x="${M}" y="${M}" width="${W*C}" height="${H*C}" rx="8"/></clipPath></defs>`;
@@ -427,8 +429,9 @@ function renderResult(setup){
   el.innerHTML=head+`<span>Laser</span><span class="pl">${lab(s.port)}</span>${out}<span class="col">${chip}${m[0]}</span>`;
 }
 function ghostCells(){
-  if(!hover||!S.sel||S.probe||!canEdit()) return null;
-  return orient(pname(S.sel).cells,S.rot,S.flip).map(([x,y,t])=>[x+hover[0],y+hover[1],t]);
+  const at=hover||touchAt;
+  if(!at||!S.sel||S.probe||!canEdit()) return null;
+  return orient(pname(S.sel).cells,S.rot,S.flip).map(([x,y,t])=>[x+at[0],y+at[1],t]);
 }
 function valid(cells){
   const occ=new Set(); for(const [id,h] of Object.entries(tgt())) if(id!==S.sel) h.cells.forEach(([x,y])=>occ.add(x+','+y));
@@ -443,8 +446,9 @@ function drawGhost(){
 
 /* ===== Entrées ===== */
 const cellFrom=e=>{ const r=svg.getBoundingClientRect(),k=BW/r.width,x=Math.floor(((e.clientX-r.left)*k-M)/C),y=Math.floor(((e.clientY-r.top)*k-M)/C); return inside(x,y)?[x,y]:null; };
-svg.addEventListener('pointermove',e=>{ const c=cellFrom(e); if(String(c)!==String(hover)){hover=c; drawGhost();} });
-svg.addEventListener('pointerleave',()=>{hover=null;drawGhost();});
+svg.addEventListener('pointerdown',e=>{ lastPtr=e.pointerType||'mouse'; });
+svg.addEventListener('pointermove',e=>{ if(e.pointerType&&e.pointerType!=='mouse') return; const c=cellFrom(e); if(String(c)!==String(hover)){hover=c; drawGhost();} });
+svg.addEventListener('pointerleave',e=>{ if(e.pointerType&&e.pointerType!=='mouse') return; hover=null;drawGhost();});
 svg.addEventListener('click',e=>{
   if(S.lobby) return;
   const port=e.target.closest('.port'); if(port){ S.msg=''; document.getElementById('portsel').value=port.dataset.port; act({type:'fire',port:+port.dataset.port}); return; }
@@ -452,16 +456,21 @@ svg.addEventListener('click',e=>{
   const c=cellFrom(e); if(!c) return;
   if(S.probe){ act({type:'ask',x:c[0],y:c[1]}); return; }
   const hit=Object.entries(tgt()).find(([,h])=>h.cells.some(([x,y])=>x===c[0]&&y===c[1]));
-  if(hit && !S.sel){ act({type:'select',id:hit[0],keep:true}); return; }
+  if(hit && !S.sel){ touchAt=null; act({type:'select',id:hit[0],keep:true}); return; }
   if(!S.sel){ msg('Choisissez d\'abord un corps dans la console.'); render(); return; }
-  hover=c; const cells=ghostCells();
-  if(cells && valid(cells)){ S.msg=''; act({type:'place',cells:cells.map(a=>a.slice())}); }
+  if(lastPtr!=='mouse' && String(c)!==String(touchAt)){
+    // Premier toucher sur cette case : on montre seulement l'aperçu.
+    hover=null; touchAt=c; msg('Aperçu : touchez de nouveau la même case pour poser le corps (vous pouvez d\'abord le tourner ou le retourner).'); render(); return;
+  }
+  if(lastPtr==='mouse') hover=c;
+  const cells=orient(pname(S.sel).cells,S.rot,S.flip).map(([x,y,t])=>[x+c[0],y+c[1],t]);
+  if(valid(cells)){ S.msg=''; touchAt=null; act({type:'place',cells:cells.map(a=>a.slice())}); }
   else { msg('Le corps sort du secteur ou chevauche un autre corps.'); render(); }
 });
 document.getElementById('pal').addEventListener('click',e=>{ const b=e.target.closest('[data-pick]'); if(b&&canEdit()) act({type:'select',id:b.dataset.pick}); });
 document.getElementById('log').addEventListener('click',e=>{ const b=e.target.closest('[data-focus]'); if(b) act({type:'focus',i:+b.dataset.focus}); });
 ['rot','flip','clear','check','give','probe'].forEach(id=>document.getElementById(id).onclick=()=>act({type:id}));
-document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT')return; if(S.lobby)return; if(e.key==='r'||e.key==='R')act({type:'rot'}); if(e.key==='f'||e.key==='F')act({type:'flip'}); if(e.key==='Escape'){S.sel=null;S.probe=false;render();} });
+document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT')return; if(S.lobby)return; if(e.key==='r'||e.key==='R')act({type:'rot'}); if(e.key==='f'||e.key==='F')act({type:'flip'}); if(e.key==='Escape'){S.sel=null;S.probe=false;touchAt=null;render();} });
 function start(code){ load(fresh(code)); SOLO=S; S.sel=piecesFor(S.mode)[0].id; S.msg=''; hideOv(); save(); render(); }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-new]'); if(!b) return; if(S.multi){ leaveRoom(); return; } start(newCode(b.dataset.new==='again'?S.mode:b.dataset.new)); document.getElementById('newd').open=false; });
 document.getElementById('codeform').addEventListener('submit',e=>{ e.preventDefault(); const v=document.getElementById('codein').value.trim().toUpperCase(); if(/^[A-Z0-9]{4}-[BE]$/.test(v)) start(v); else { msg('Code attendu sous la forme ABCD-B (base) ou ABCD-E (expert).'); render(); } });
