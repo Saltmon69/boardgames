@@ -55,7 +55,13 @@ const stats = { started:Date.now(), msgs:0, acts:0, refused:0 };
 const hub = {
   games:GAMES, store,
   send(sock, obj){ if(sock.readyState===1) sock.send(JSON.stringify(obj)); },
-  kick(sock, why){ hub.send(sock, { t:'bye', why }); try{ sock.close(4000, why); }catch(e){} }
+  kick(sock, why){ hub.send(sock, { t:'bye', why }); try{ sock.close(4000, why); }catch(e){} },
+  // Salon fermé tout de suite (le dernier joueur a cliqué « Quitter »).
+  close(r){
+    if(rooms.get(r.id)!==r) return;
+    r.dispose(); rooms.delete(r.id); store.remove(r.id);
+    console.log('[salon]', r.id, 'fermé : tous les joueurs ont quitté (' + rooms.size + ' salon(s) en tout)');
+  }
 };
 
 // Parties en cours avant le dernier arrêt du serveur.
@@ -129,7 +135,7 @@ wss.on('connection', ws => {
   ws.on('close', () => {
     const n = (perIp.get(ws.ip) || 1) - 1;
     if(n > 0) perIp.set(ws.ip, n); else perIp.delete(ws.ip);
-    if(ws.room) ws.room.leave(ws);
+    if(ws.room) ws.room.leave(ws, !!ws.quit);
   });
   ws.on('error', () => {});
 });
@@ -144,7 +150,7 @@ async function onMessage(ws, m){
     case 'start': return r.start(ws.pid);
     case 'botify': return r.botify(ws.pid, m.i);
     case 'sync': r.broadcastRoom(); return r.sendView(ws.pid);
-    case 'leave': return ws.close(1000, 'leave');
+    case 'leave': ws.quit = true; return ws.close(1000, 'leave');   // départ volontaire (bouton « Quitter »)
     case 'auto': if(STRESS && !r.auto(ws.pid)) hub.send(ws, { t:'noop' }); return;
   }
 }
