@@ -19,27 +19,30 @@ html,body{margin:0}
 body{background:radial-gradient(900px 520px at 50% -160px,#3b2c4a 0,transparent 70%),var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;min-height:100vh}
 h1,h2,h3{font-family:Fraunces,Georgia,serif;margin:0;line-height:1.1}
 a{color:var(--acc)}
-.wrap{max-width:1140px;margin:0 auto;padding:0 max(4vw,16px)}
+.wrap{max-width:1680px;margin:0 auto;padding:0 max(4vw,16px)}
 header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 0 8px}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
 .brand svg{flex:0 0 auto}
 .brand h1{font-size:clamp(30px,4vw,40px);font-weight:800;letter-spacing:-.01em}
 .who{color:var(--mute);font-size:15px;text-align:right}
 .who b{color:var(--ink)}
-.intro{color:var(--mute);max-width:60ch;margin:6px 0 26px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:24px;align-items:start;padding-bottom:40px}
+.intro{color:var(--mute);max-width:75ch;margin:4px 0 18px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start;padding-bottom:40px}
+@media (min-width:1500px){.layout{grid-template-columns:minmax(0,1fr) 380px}}
 @media (max-width:860px){.layout{grid-template-columns:1fr}}
 h2{font-size:24px;margin-bottom:12px}
-.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:14px}
+@media (max-width:520px){.games{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 .game{position:relative;display:flex;flex-direction:column;background:var(--felt);border:1px solid var(--line);border-radius:18px;overflow:hidden;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
 a.game:hover,a.game:focus-visible{border-color:var(--acc);transform:translateY(-2px);outline:none}
-.game .art{height:120px;display:block;width:100%}
-.game .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
-.game h3{font-size:22px}
-.game p{margin:0;color:var(--mute);font-size:15px}
+.game .art{height:96px;display:block;width:100%}
+.game .body{padding:10px 14px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.game h3{font-size:20px}
+.game p{margin:0;color:var(--mute);font-size:14px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
-.tag{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:var(--wood);border-radius:99px;padding:3px 10px;color:var(--mute)}
-.game.soon{border-style:dashed;justify-content:center;align-items:center;text-align:center;min-height:140px;padding:20px;color:var(--mute)}
+.tag{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:var(--wood);border-radius:99px;padding:3px 10px;color:var(--mute)}
+.game.soon{border-style:dashed;justify-content:center;align-items:center;text-align:center;min-height:110px;padding:16px;color:var(--mute);font-size:14px}
+@media (max-width:520px){.game .art{height:72px}.game .body{padding:8px 10px 10px}.game h3{font-size:17px}.game p{font-size:13px}.game .tags .tag:nth-child(n+3){display:none}}
 aside{display:flex;flex-direction:column;gap:16px}
 .panel{background:var(--felt);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
 .panel h2{font-size:20px;margin-bottom:10px}
