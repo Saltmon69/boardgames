@@ -108,6 +108,24 @@ async function oneGame(game){
     await p.wait(m => m.t==='nope', 5000, 'réponse « nope »');
     await p.close();
     console.log('✓ salon inconnu : renvoi vers le mode navigateur');
+    // Le dernier humain clique « Quitter » en pleine partie contre des bots : le salon est fermé tout de suite.
+    try{
+      const code = rnd(4), me = { pid:'q' + rnd(8).toLowerCase(), secret:'s' + rnd(30) };
+      const q = player(); await q.open;
+      q.send({ t:'hello', game:'senat', code, pid:me.pid, secret:me.secret, nick:'Quitte', create:true, bots:2, opts:{} });
+      await q.wait(m => m.t==='welcome', 5000, 'accueil');
+      q.send({ t:'start' });
+      await q.wait(m => m.t==='view', 5000, 'vue de la partie');
+      q.send({ t:'leave' });
+      await new Promise(r => q.ws.once('close', r));
+      await sleep(300);
+      if(fs.existsSync(path.join(DATA, 'senat-' + code + '.json'))) throw new Error('la sauvegarde du salon existe encore');
+      const back = player(); await back.open;
+      back.send({ t:'hello', game:'senat', code, pid:me.pid, secret:me.secret, nick:'Quitte' });
+      await back.wait(m => m.t==='nope', 5000, 'salon fermé (« nope »)');
+      await back.close();
+      console.log('✓ « Quitter » du dernier joueur : salon fermé tout de suite, même avec des bots');
+    }catch(e){ fails++; console.log('✗ « Quitter » :', e.message); }
     for(const game of Object.keys(GAMES)){
       try{ const s = await oneGame(game); console.log(`✓ ${game} : partie complète (bots en ${s} s), vues séparées, intrus refusé, sauvegarde OK`); }
       catch(e){ fails++; console.log(`✗ ${game} : ${e.message}`); }

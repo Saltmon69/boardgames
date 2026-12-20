@@ -65,7 +65,7 @@ class Room {
       if(!this.seen.includes(pid)) this.seen.push(pid);
     }
     if(nick) m.nick = cleanNick(nick);
-    m.sock = sock; m.gone = 0;
+    m.sock = sock; m.gone = 0; m.quit = false;
     sock.room = this; sock.pid = pid;
     clearTimeout(this.awayT.get(pid)); this.awayT.delete(pid);
     if(!this.lead) this.lead = pid;
@@ -81,10 +81,14 @@ class Room {
     return null;
   }
 
-  leave(sock){
+  // quit : le joueur a cliqué « Quitter » (sinon c'est une coupure, et il peut revenir).
+  leave(sock, quit){
     const pid = sock.pid, m = this.members.get(pid);
     if(!m || m.sock!==sock) return;
-    m.sock = null; m.gone = Date.now();
+    m.sock = null; m.gone = Date.now(); m.quit = !!quit;
+    // Plus aucun humain connecté, et tous sont partis volontairement : il ne reste que des bots, on ferme.
+    // Si quelqu'un a seulement été coupé, la partie l'attend (jusqu'à 3 h).
+    if(this.empty() && [...this.members.values()].every(x => x.quit)) return this.hub.close(this);
     // Dans le salon d'attente, un joueur qui part libère sa place.
     if(!this.G && pid!==this.lead) { this.members.delete(pid); this.seen = this.seen.filter(x => x!==pid); }
     if(pid===this.lead && !this.leadT) this.leadT = setTimeout(() => { this.leadT = null; this.passLead(); }, LEAD_MS);
