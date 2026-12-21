@@ -1,8 +1,9 @@
 // Tablée : qui a gagné une partie finie, quel que soit le jeu.
 //
-// Chaque moteur (engine.js) range la fin de partie à sa façon : un classement complet
-// (G.ranking ou G.rank : places des joueurs, du premier au dernier) ou seulement le
-// vainqueur (G.winner). Ce module en tire la place de chaque joueur.
+// Chaque moteur (engine.js) range la fin de partie à sa façon : la place de chaque joueur
+// (G.places, pour les jeux en équipes : les deux partenaires gagnants ont la place 1), un
+// classement complet (G.ranking ou G.rank : places des joueurs, du premier au dernier) ou
+// seulement le vainqueur (G.winner). Ce module en tire la place de chaque joueur.
 // Utilisé par le serveur de jeu (server/stats.js) et par les pages (shared/stats.js).
 (function(root, make){
   if(typeof module==='object' && module.exports) module.exports = make();
@@ -14,6 +15,7 @@
 function ranks(G){
   const n = G && Array.isArray(G.players) ? G.players.length : 0;
   const r = new Array(n).fill(null);
+  if(Array.isArray(G && G.places) && G.places.length===n && G.places.every(x => Number.isInteger(x) && x >= 1 && x <= n)) return G.places.slice();
   const order = Array.isArray(G && G.ranking) ? G.ranking : Array.isArray(G && G.rank) ? G.rank : null;
   if(order && order.length===n) order.forEach((k, pos) => { if(Number.isInteger(k) && k >= 0 && k < n) r[k] = pos + 1; });
   else if(G && Number.isInteger(G.winner) && G.winner >= 0 && G.winner < n) r[G.winner] = 1;
