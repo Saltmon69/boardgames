@@ -131,7 +131,8 @@
         while (e + 1 < 8 && hand.includes(s * 8 + e + 1)) e++;
         const L = e - r + 1;
         const run = (a, b, k) => out.push({ k, pts: ANN[k], top: b, suit: s, cards: [...Array(b - a + 1).keys()].map(x => s * 8 + a + x) });
-        if (L >= 5) { run(L === 8 ? e - 4 : r, e, 'cent'); if (L === 8) run(r, r + 2, 'tierce');   // 8 de suite : cent + tierce }
+        // 8 de suite : cent + tierce.
+        if (L >= 5) { run(L === 8 ? e - 4 : r, e, 'cent'); if (L === 8) run(r, r + 2, 'tierce'); }
         else if (L === 4) run(r, e, 'cinquante');
         else if (L === 3) run(r, e, 'tierce');
         r = e + 1;
