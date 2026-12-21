@@ -148,6 +148,10 @@ function create(A, fallback){
       case 'full': NET.full = true; A.render(); return;
       case 'room': return onRoom(NET, m);
       case 'view': return onView(NET, m);
+      // Chat du salon (shared/chat.js) : le serveur a déjà nettoyé le texte et appliqué l'anti-spam.
+      case 'chat': if(window.TableeChat) window.TableeChat.receive(m); return;
+      case 'chat-log': if(window.TableeChat && Array.isArray(m.list)) window.TableeChat.receiveLog(m.list); return;
+      case 'chat-slow': if(window.TableeChat) window.TableeChat.slow(); return;
     }
   }
 
@@ -253,6 +257,7 @@ function create(A, fallback){
   }
 
   function botify(i){ put({ t:'botify', i }); }
+  function chat(text){ const { NET } = st(); if(NET && NET.status==='ok') put({ t:'chat', text:String(text) }); }
   function seat(){ const { V } = st(); return V ? V.me : 0; }
 
   setInterval(() => { // renvoi d'une action restée sans réponse
@@ -265,7 +270,7 @@ function create(A, fallback){
 
   const none = () => {};
   return { open, leave, record, send:none, sendAct, pushPresence, present, hostPeer, lobbySeats, startOnline,
-           sendView:none, broadcastViews:none, botify, seat };
+           sendView:none, broadcastViews:none, botify, seat, chat };
 }
 
 window.TableeServerNet = {
