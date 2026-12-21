@@ -7,9 +7,9 @@ const assert = require('assert');
   const S = E.SPACES;
   assert.strictEqual(S[0].k, 'start');
   assert.strictEqual(S[S.length - 1].k, 'retro');
-  assert.strictEqual(E.UNITS, 4 * E.ROW, 'le plateau remplit 4 rangées');
+  assert.strictEqual(E.UNITS, E.ROWS * E.ROW, 'le plateau remplit toutes les rangées');
   const forks = S.filter(s => s.next.length > 1);
-  assert.deepStrictEqual(forks.map(s => s.fork), ['f1', 'f2', 'f3']);
+  assert.deepStrictEqual(forks.map(s => s.fork), ['f1', 'f2', 'f3', 'f4']);
   forks.forEach(s => assert.strictEqual(s.opts.length, 2));
   // Toutes les cases sont atteignables et mènent à la Rétrospective.
   const seen = new Set([0]), todo = [0];
@@ -18,8 +18,8 @@ const assert = require('assert');
   S.forEach(s => { if (s.k !== 'retro') assert(s.next.length, 'case sans suite : ' + s.id); });
   // Les routes d'un carrefour restent sur une même rangée du dessin.
   S.filter(s => s.lane).forEach(s => assert.strictEqual(Math.floor(s.u / E.ROW), Math.floor((s.u + 0.49) / E.ROW), 'route coupée : ' + s.id));
-  assert.strictEqual(E.OPP.length, 24);
-  E.EVENTS.forEach(c => assert(c.fx || c.opts, c.n));
+  assert.strictEqual(E.OPP.length, 30);
+  E.EVENTS.concat(E.FATE).forEach(c => assert(c.fx || c.opts, c.n));
 }
 
 function setup(n) {
@@ -39,7 +39,7 @@ function setup(n) {
   assert.strictEqual(p.money, 5);
   assert.strictEqual(st.step, 'spin');
   assert.strictEqual(st.turn, i, 'le même joueur lance ensuite la roue');
-  p.mod = 'pas'; p.modv = 2;   // deux cases : une carte Opportunité, sans choix à faire
+  p.mod = 'pas'; p.modv = 3;   // trois cases : une carte Opportunité, sans choix à faire
   assert.strictEqual(E.apply(st, i, { t: 'spin' }), null);
   assert.strictEqual(E.SPACES[p.at].k, 'opp');
   assert.strictEqual(p.hand.length, 2);
@@ -90,6 +90,50 @@ function setup(n) {
   assert.strictEqual(E.SPACES[p.at].k, 'ev');
   assert.strictEqual(p.money, 3, 'perte annulée');
   assert.strictEqual(p.hand.length, 0);
+}
+
+
+// Reculer, défier, vendre.
+{
+  const st = setup(2), i = st.turn, j = 1 - i, p = st.players[i], q = st.players[j];
+  E.apply(st, i, { t: 'choose', k: st.pend.opts.findIndex(o => o.br === 'self') });
+  E.apply(st, i, { t: 'choose', k: 0 });
+  p.mod = 'pas'; p.modv = 1;
+  E.apply(st, i, { t: 'spin' });          // première case de la route Autodidacte (un Cachet)
+  const first = p.at;
+  // Croche-pied : l'autre artiste fait reculer celui-ci jusqu'au départ.
+  E.apply(st, j, { t: 'choose', k: 0 });
+  if (st.pend) E.apply(st, j, { t: 'choose', k: 0 });
+  q.hand = [E.OPP.find(c => c.k === 'croche').id];
+  assert(E.apply(st, j, { t: 'card', k: 0, v: j }), 'on ne se vise pas soi-même');
+  assert.strictEqual(E.apply(st, j, { t: 'card', k: 0, v: i }), null);
+  assert.strictEqual(p.at, 0);
+  assert.strictEqual(p.route.f1, 'self', 'la route choisie est gardée');
+  // Revenu au départ, il repart sur la même route sans rechoisir.
+  st.turn = i; st.pend = null; st.step = 'spin'; p.played = false;
+  p.mod = 'pas'; p.modv = 1;
+  E.apply(st, i, { t: 'spin' });
+  assert.strictEqual(p.at, first);
+  // Duel : chacun lance la roue, le gagnant prend 2 ★ et 5 k€.
+  st.turn = i; st.pend = null; st.step = 'spin';
+  const f0 = p.fame + q.fame, m0 = p.money + q.money, l0 = p.loans + q.loans;
+  st.pend = { kind: 'target', who: i, why: 'duel', opts: [j], then: 'end', rem: 0 }; st.step = 'choose';
+  assert.strictEqual(E.apply(st, i, { t: 'choose', k: 0 }), null);
+  const d = st.ev.filter(e => e.t === 'duel').pop();
+  assert(d);
+  assert.strictEqual(p.fame + q.fame, f0 + (d.w < 0 ? 0 : 2));
+  assert.strictEqual(p.money + q.money - 20 * (p.loans + q.loans - l0), m0);
+  // Enchères : l'œuvre vendue disparaît et rapporte qualité × (roue + 3) ÷ 2.
+  st.turn = i; p.works = [6, 2];
+  st.pend = { kind: 'sale', who: i, opts: [0, 1, -1], then: 'end', rem: 0 }; st.step = 'choose';
+  const money = p.money;
+  E.apply(st, i, { t: 'choose', k: 0 });
+  const sold = st.ev.filter(e => e.t === 'sold').pop();
+  assert.deepStrictEqual(p.works, [2]);
+  assert.strictEqual(p.money, money + sold.price);
+  assert(sold.price >= 12 && sold.price <= 39);
+  // Les œuvres gardées comptent en ★ à la fin.
+  assert.strictEqual(E.score({ money: 0, loans: 0, fame: 1, joy: 0, works: [10, 1], hand: [] }).fame, 1 + 5 + 1);
 }
 
 // Parties complètes entre bots.

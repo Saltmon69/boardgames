@@ -131,7 +131,9 @@ ul.seats li span:first-child{flex:1;font-weight:800}
 .oc .ic{flex:0 0 auto;width:34px;height:44px;border-radius:7px;display:grid;place-items:center;font-size:18px;background:#bfe0d4;border:1.5px solid var(--ink)}
 .oc .tx{flex:1;font-size:13px;line-height:1.3}
 .oc .tx b{display:block;font:800 15px Fraunces,serif}
-.oc .bt{display:flex;gap:4px}
+.oc .bt{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:52%}
+.evcard.fate{background:#2b2530;color:#fbf6ec;box-shadow:inset 0 0 0 3px #e0a42b}
+.evcard.fate .small{color:#e8dcc8}
 ul.log{list-style:none;margin:0;padding:10px 14px;font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:3px;background:var(--card);border:1.5px solid var(--line);border-radius:18px}
 ul.log li:first-child{color:var(--ink)}
 
@@ -238,13 +240,15 @@ const KIND = {
   opp:{ f:'#bfe0d4', i:'✦', c:'#1f6a50' }, expo:{ f:'#f6c8b8', i:'★', c:'#c2412a' }, home:{ f:'#f6cfdc', i:'♥', c:'#c23a72' },
   love:{ f:'#d9578c', i:'❤', c:'#fff' }, baby:{ f:'#f6cfdc', i:'🍼', e:1 }, atelier:{ f:'#3557c4', i:'🏠', e:1 },
   fork:{ f:'#fbf6ec', i:'⇆', c:'#2b2530' }, grad:{ f:'#3557c4', i:'🎓', e:1 }, tour:{ f:'#f6c8b8', i:'✈', c:'#c2412a' },
-  risk:{ f:'#dccdf0', i:'🎲', e:1 }, prize:{ f:'#e0a42b', i:'🏆', e:1 }, retro:{ f:'#e0a42b', i:'🖼', e:1 }
+  risk:{ f:'#dccdf0', i:'🎲', e:1 }, prize:{ f:'#e0a42b', i:'🏆', e:1 }, retro:{ f:'#e0a42b', i:'🖼', e:1 },
+  fate:{ f:'#2b2530', i:'⚡', c:'#e0a42b' }, create:{ f:'#cfe0f6', i:'🖌', e:1 }, sale:{ f:'#f6dc9c', i:'🔨', e:1 }, duel:{ f:'#f3b0a0', i:'⚔', c:'#7a2010' },
+  rival:{ f:'#e9c8e2', i:'🗯', e:1 }, back:{ f:'#d9d2c6', i:'↩', c:'#5a5048' }, leap:{ f:'#c9ecd9', i:'➚', c:'#1f6a50' }, crisis:{ f:'#7a4bb0', i:'🌀', e:1 }
 };
-const OPPI = { elan:'🚀', double:'🎡', pas:'👣', cachet:'💼', promo:'🤝', muse:'🌸', presse:'📰', mecene:'🎩' };
+const OPPI = { elan:'🚀', double:'🎡', pas:'👣', cachet:'💼', promo:'🤝', muse:'🌸', presse:'📰', rumeur:'🗣', croche:'🦶', mecene:'🎩' };
 const kname = k => N.kinds[k].n;
 
 /* ===== Le dessin du plateau : 4 rangées de 13 places, en serpentin ===== */
-const VW = 1000, VH = 670, X0 = 95, X1 = 905, Y0 = 100, DY = 160, LANE = 40;
+const VW = 1000, VH = 950, X0 = 95, X1 = 905, Y0 = 100, DY = 150, LANE = 36;
 function pos(sp){
   const row = Math.floor(sp.u / E.ROW + 1e-9), col = sp.u - row * E.ROW;
   const step = (X1 - X0) / (E.ROW - 1);
@@ -437,7 +441,7 @@ function renderMenu(){
   <section class="hero">
     <div>
       <h2 style="font-size:clamp(30px,4.4vw,48px);margin-bottom:10px">Une vie d'artiste</h2>
-      <p>De l'atelier de jeunesse à la <b>Rétrospective</b>, lancez la roue et tracez votre route : <b>Beaux-Arts</b> ou <b>autodidacte</b>, <b>famille</b> ou <b>tournée</b>, <b>valeur sûre</b> ou <b>chef-d'œuvre</b>. Gardez vos cartes <b>Opportunité</b> pour le bon moment, achetez un atelier, et cherchez à la fois la <span class="fame">★ renommée</span> et le <span class="joy">♥ bonheur</span> : une vie équilibrée rapporte plus.</p>
+      <p>De l'atelier de jeunesse à la <b>Rétrospective</b>, lancez la roue et tracez votre route : <b>Beaux-Arts</b> ou <b>autodidacte</b>, <b>famille</b> ou <b>tournée</b>, <b>valeur sûre</b> ou <b>chef-d'œuvre</b>, <b>transmission</b> ou <b>coup d'éclat</b>. Créez des œuvres et vendez-les aux enchères, défiez vos rivaux, survivez aux coups du destin. Gardez vos cartes <b>Opportunité</b> pour le bon moment, achetez un atelier, et cherchez à la fois la <span class="fame">★ renommée</span> et le <span class="joy">♥ bonheur</span> : une vie équilibrée rapporte plus.</p>
       <button class="btn small" data-act="rules">Lire les règles</button>
       ${wins ? `<p class="small" style="margin-top:10px">Victoires en solo : <b style="color:var(--blue)">${wins}</b>.</p>` : ''}
     </div>
@@ -454,7 +458,7 @@ function renderMenu(){
   <div class="modes">
     <div class="panel">
       <h2>Solo</h2>
-      <p class="small">Contre 1 à ${MAXP-1} bots. Une partie dure de 10 à 20 minutes.</p>
+      <p class="small">Contre 1 à ${MAXP-1} bots. Une partie dure de 20 à 30 minutes.</p>
       <label for="nick">Votre nom</label>
       <input id="nick" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
       <div class="row">
@@ -570,7 +574,7 @@ function playerHTML(v, p, k, b){
   const tags = (k===v.me ? ' <span class="badge">vous</span>' : '') + (p.bot ? ` <span class="badge">${p.sub ? 'bot remplaçant' : 'bot'}</span>` : off ? ` <span class="badge off">déconnecté</span>${NET && (NET.host || NET.lead) ? ` <button class="btn small" data-act="botify" data-i="${k}">Faire jouer un bot</button>` : ''}` : '')
     + (p.retired ? ` <span class="badge">Rétrospective · ${p.rank}<sup>${p.rank===1 ? 'er' : 'e'}</sup></span>` : '');
   const sc = E.score(p).total;
-  const extra = [p.atelier!=null ? '🏠 ' + esc(E.ATELIERS[p.atelier].n) : '', p.kids ? '🍼 ' + p.kids : '', p.partner ? '❤' : ''].filter(Boolean).join(' · ');
+  const extra = [p.works && p.works.length ? '🖼 ' + p.works.join(' · ') : '', p.atelier!=null ? '🏠 ' + esc(E.ATELIERS[p.atelier].n) : '', p.kids ? '🍼 ' + p.kids : '', p.partner ? '❤' : ''].filter(Boolean).join(' · ');
   return `<div class="pl${k===v.turn && v.phase==='play' ? ' cur' : ''}${p.retired ? ' done' : ''}" style="--pc:${pc(k)}" data-r="seat:${k}">
     <span class="sc" title="Score si la partie s'arrêtait maintenant">${sc} pts</span>
     <div class="nm"><b>${esc(p.name)}</b>${tags}</div>
@@ -603,9 +607,21 @@ function choiceHTML(v, P, mine){
       return `<button class="choice" data-act="choose" data-k="${k}"${dis}><b>${esc(a.n)}</b><div class="nums"><span>Prix ${money(price)}</span>${a.f ? `<span class="fame">+${a.f} ★</span>` : ''}${a.j ? `<span class="joy">+${a.j} ♥</span>` : ''}</div>Revendu à la fin ${a.lo} ou ${a.hi} k€ (la roue : 6 ou plus pour le haut).${loans ? ` <span style="color:var(--bad)">Il faudra ${loans} prêt${loans > 1 ? 's' : ''}.</span>` : ''}</button>`;
     }).join('');
   }
+  if(P.kind==='target'){
+    const what = P.why==='duel' ? 'Défier' : P.why==='steal' ? 'Lui prendre 2 ★' : 'Lui prendre 1 ★';
+    return P.opts.map((j, k) => { const q = v.players[j];
+      return `<button class="choice" data-act="choose" data-k="${k}"${dis}><b><span style="color:${pc(j)}">●</span> ${esc(q.name)}</b><div class="nums"><span>💰 ${money(q.money)}</span><span class="fame">★ ${q.fame}</span><span class="joy">♥ ${q.joy}</span></div>${what}</button>`; }).join('');
+  }
+  if(P.kind==='sale'){
+    return P.opts.map((j, k) => j < 0 ? `<button class="choice" data-act="choose" data-k="${k}"${dis}><b>Tout garder</b>Vos œuvres compteront en ★ à la fin.</button>`
+      : `<button class="choice" data-act="choose" data-k="${k}"${dis}><b>🖼 Œuvre ${p.works[j]}/10</b>Gardée : ${E.workFame(p.works[j])} ★ à la fin. Vendue : de ${E.workPrice(p.works[j], 1)} à ${E.workPrice(p.works[j], 10)} k€, selon la roue.</button>`).join('');
+  }
+  if(P.kind==='crisis'){
+    return P.opts.map((j, k) => `<button class="choice" data-act="choose" data-k="${k}"${dis}><b>${esc(N.crisis[j].l)}</b>${esc(N.crisis[j].d)}</button>`).join('');
+  }
   if(P.kind==='event'){
-    const c = E.EVENTS[P.card];
-    return `<div class="evcard"><b>${esc(c.n)}</b><div class="small">${esc(c.d)}</div></div>` + P.opts.map((j, k) => `<button class="choice" data-act="choose" data-k="${k}"${dis}>${esc(c.opts[j].l)}</button>`).join('');
+    const c = (P.deck==='fate' ? E.FATE : E.EVENTS)[P.card];
+    return `<div class="evcard${P.deck==='fate' ? ' fate' : ''}"><b>${P.deck==='fate' ? '⚡ ' : ''}${esc(c.n)}</b><div class="small">${esc(c.d)}</div></div>` + P.opts.map((j, k) => `<button class="choice" data-act="choose" data-k="${k}"${dis}>${esc(c.opts[j].l)}</button>`).join('');
   }
   return '';
 }
@@ -634,8 +650,8 @@ function renderGame(v, vNow, b){
   else if(NET && NET.pending) big = '…';
   else if(P){
     const mine = P.who===vNow.me;
-    big = mine ? (P.kind==='fork' ? esc(N.forks[P.fork].n) : P.kind==='career' ? 'Choisissez votre discipline' : P.kind==='atelier' ? 'Un atelier à vous ?' : 'Imprévu : à vous de décider')
-      : esc(cur.name) + (P.kind==='fork' ? ' choisit sa route' : P.kind==='career' ? ' choisit sa discipline' : P.kind==='atelier' ? ' visite des ateliers' : ' réfléchit');
+    big = mine ? (P.kind==='fork' ? esc(N.forks[P.fork].n) : P.kind==='career' ? 'Choisissez votre discipline' : P.kind==='atelier' ? 'Un atelier à vous ?' : P.kind==='target' ? (P.why==='duel' ? 'Qui défier ?' : 'Quel rival viser ?') : P.kind==='sale' ? 'Enchères : vendre une œuvre ?' : P.kind==='crisis' ? 'Crise de milieu de carrière' : P.deck==='fate' ? 'Coup du destin : à vous de décider' : 'Imprévu : à vous de décider')
+      : esc(cur.name) + (P.kind==='fork' ? ' choisit sa route' : P.kind==='career' ? ' choisit sa discipline' : P.kind==='atelier' ? ' visite des ateliers' : P.kind==='target' ? (P.why==='duel' ? ' choisit qui défier' : ' choisit sa cible') : P.kind==='sale' ? ' hésite à vendre' : P.kind==='crisis' ? ' traverse une crise' : ' réfléchit');
     choices = `<div class="choices">${choiceHTML(vNow, P, mine && live)}</div>`;
   } else if(vNow.turn===vNow.me) { big = 'À vous de jouer'; hint = 'Lancez la roue (ou touchez-la). Touchez une case du plateau pour savoir ce qu\'elle fait.'; }
   else big = 'Tour de ' + esc(cur.name) + (cur.bot ? ' (bot)' : '');
@@ -646,7 +662,8 @@ function renderGame(v, vNow, b){
   const canCard = canSpin && !meNow.played;
   $('hand').innerHTML = hand.length ? `<div class="panel" style="padding:10px 12px"><h3>Vos cartes Opportunité (${hand.length}/${E.HAND})</h3><div class="hand" style="margin-top:6px">${hand.map((c, k) => {
     const kind = E.OPP[c].k, K = E.OPP_KINDS[kind];
-    const bt = kind==='mecene' ? '<span class="small">auto</span>' : kind==='pas' ? [1, 2, 3].map(n => `<button class="btn small" data-act="card" data-k="${k}" data-v="${n}" ${canCard ? '' : 'disabled'} aria-label="Avancer de ${n}">${n}</button>`).join('')
+    const rv = vNow.players.map((q, j) => j).filter(j => j!==vNow.me && !vNow.players[j].retired);
+    const bt = kind==='mecene' ? '<span class="small">auto</span>' : K.target ? (rv.length ? rv.map(j => `<button class="btn small" data-act="card" data-k="${k}" data-v="${j}" ${canCard ? '' : 'disabled'} title="Viser ${esc(vNow.players[j].name)}" style="border-color:${pc(j)}">${esc(vNow.players[j].name.slice(0, 8))}</button>`).join('') : '<span class="small">aucun rival</span>') : kind==='pas' ? [1, 2, 3].map(n => `<button class="btn small" data-act="card" data-k="${k}" data-v="${n}" ${canCard ? '' : 'disabled'} aria-label="Avancer de ${n}">${n}</button>`).join('')
       : `<button class="btn small" data-act="card" data-k="${k}" ${canCard ? '' : 'disabled'}>Jouer</button>`;
     return `<div class="oc" data-r="card:${k}"><span class="ic" aria-hidden="true">${OPPI[kind]}</span><span class="tx"><b>${esc(K.n)}</b>${esc(K.d)}</span><span class="bt">${bt}</span></div>`;
   }).join('')}</div></div>` : '';
@@ -673,7 +690,7 @@ function renderOverlay(v){
     const order = v.players.map((p, k) => k).sort((a, b) => R[b].total - R[a].total || a - b);
     const rows = order.map((k, pos) => { const p = v.players[k], r = R[k];
       return `<tr class="${k===v.winner ? 'win' : ''}"><td>${pos+1}. <span style="color:${pc(k)}">●</span> <b>${esc(p.name)}</b>${k===v.me ? ' (vous)' : ''}<div class="small">${esc(careerName(p))}</div></td>
-        <td class="num">${r.money}</td><td class="num">${r.loans ? '−' + r.loans * E.LOAN_COST : '0'}</td><td class="num fame">${r.fame}</td><td class="num joy">${r.joy}</td><td class="num">+${r.bal * 5}</td><td class="num">+${r.cards * 5}</td><td class="num"><b>${r.total}</b></td></tr>`; }).join('');
+        <td class="num">${r.money}</td><td class="num">${r.loans ? '−' + r.loans * E.LOAN_COST : '0'}</td><td class="num fame">${r.fame}${r.works ? `<div class="small">dont 🖼 ${r.works}</div>` : ''}</td><td class="num joy">${r.joy}</td><td class="num">+${r.bal * 5}</td><td class="num">+${r.cards * 5}</td><td class="num"><b>${r.total}</b></td></tr>`; }).join('');
     const canNext = isLocal() || !!(NET && NET.lead);
     html = `<div class="box"><h2>${v.winner===v.me ? 'Votre odyssée est la plus belle !' : esc(v.players[v.winner].name) + ' l\'emporte'}</h2>
       <p class="small">Score : argent, moins 25 k€ par prêt, plus 10 par ★ et par ♥, plus 5 × le plus petit des deux (l'équilibre), plus 5 par carte Opportunité gardée.</p>
@@ -690,15 +707,23 @@ function renderOverlay(v){
 
 function rulesHTML(){
   return `<div class="box rules"><h2>Règles d'Odyssée</h2>
-  <h3>But</h3><p>Vivre la plus belle vie d'artiste : à la fin, on compte l'argent (moins 25 k€ par prêt), <span class="fame">10 points par ★ renommée</span>, <span class="joy">10 points par ♥ bonheur</span>, <b>5 × le plus petit des deux</b> (une vie équilibrée rapporte plus) et 5 points par carte Opportunité gardée.</p>
+  <h3>But</h3><p>Vivre la plus belle vie d'artiste : à la fin, on compte l'argent (moins 25 k€ par prêt), <span class="fame">10 points par ★ renommée</span> (les œuvres gardées comptent), <span class="joy">10 points par ♥ bonheur</span>, <b>5 × le plus petit des deux</b> (une vie équilibrée rapporte plus) et 5 points par carte Opportunité gardée.</p>
   <h3>Votre tour</h3><ul>
     <li>Jouez si vous voulez <b>une carte Opportunité</b> (une par tour), puis <b>lancez la roue</b> (1 à 10) et avancez.</li>
     <li>En passant sur un <b>Cachet</b> (€), vous touchez votre cachet ; en vous y arrêtant aussi, avec le bonus de votre discipline.</li>
-    <li>Les cases à double cercle vous <b>arrêtent</b> : Rencontre, Atelier, Diplôme, Rétrospective. Aux <b>carrefours</b>, vous choisissez votre route, puis vous finissez votre mouvement.</li></ul>
+    <li>Les cases à double cercle vous <b>arrêtent</b> : Rencontre, Atelier, Diplôme, Crise de milieu de carrière, Rétrospective. Aux <b>carrefours</b>, vous choisissez votre route, puis vous finissez votre mouvement.</li></ul>
   <h3>Les carrefours</h3><ul>
     <li><b>Beaux-Arts</b> (25 k€ de frais, route plus longue, discipline mieux payée au choix parmi trois) ou <b>Autodidacte</b> (discipline tout de suite, parmi deux).</li>
     <li><b>Famille</b> (♥ et cachets) ou <b>Tournée</b> (plus courte, coûteuse, pleine de ★).</li>
-    <li><b>Valeur sûre</b> ou <b>Chef-d'œuvre</b> : plus courte, avec des paris où la roue décide.</li></ul>
+    <li><b>Valeur sûre</b> ou <b>Chef-d'œuvre</b> : plus courte, avec des paris où la roue décide.</li>
+    <li><b>Transmission</b> (élèves, ♥ et cachets) ou <b>Coup d'éclat</b> (plus courte : un défi, le Grand Prix, un coup du destin et des enchères).</li></ul>
+  <p>Entre les deux, la <b>Crise de milieu de carrière</b> : persévérer (+1 ★, +5 k€), vous réinventer (nouvelle discipline parmi trois, 10 k€) ou partir en année sabbatique (+3 ♥, −6 k€).</p>
+  <h3>Œuvres</h3><p>Sur une case <b>Création</b> 🖌, la roue donne la qualité de votre œuvre (1 à 10, +1 si vous sortez des Beaux-Arts, +1 pour la Musique de bar et la Sculpture). Gardée, une œuvre vaut à la fin la moitié de sa qualité en ★ (arrondi au-dessus). Aux <b>Enchères</b> 🔨, vous pouvez en vendre une : la roue fixe le prix, qualité × (roue + 3) ÷ 2 k€.</p>
+  <h3>Rebondissements</h3><ul>
+    <li>⚡ <b>Coup du destin</b> : scandale, krach du marché de l'art, incendie, plagiat, mécène, jumeaux, rencontre décisive…</li>
+    <li>⚔ <b>Défi artistique</b> : choisissez un rival, chacun lance la roue ; le gagnant prend +2 ★ et 5 k€ au perdant.</li>
+    <li>🗯 <b>Rivalité</b> : prenez 1 ★ au rival de votre choix.</li>
+    <li>↩ <b>Doute</b> : reculez de 3 cases. ➚ <b>Inspiration</b> : avancez encore de 3 cases.</li></ul>
   <h3>Argent et ateliers</h3><p>Sans assez d'argent, vous prenez automatiquement des prêts de 20 k€ (25 k€ à rendre à la fin). Un atelier acheté donne ★ ou ♥ tout de suite et se revend à la Rétrospective : la roue décide du prix (6 ou plus : prix haut).</p>
   <h3>Cartes Opportunité</h3><ul>${Object.keys(E.OPP_KINDS).map(k => `<li>${OPPI[k]} <b>${esc(E.OPP_KINDS[k].n)}</b> : ${esc(E.OPP_KINDS[k].d)}</li>`).join('')}</ul>
   <p>On en garde 3 au plus ; une de plus devient 5 k€.</p>
@@ -744,7 +769,7 @@ function vfx(v, evs){
   let t = t0 - Date.now();
   const at = (f, ms) => setTimeout(() => { try{ f(); }catch(e){ console.warn(e); } }, ms);
   const nm = k => v.players[k] ? v.players[k].name : '';
-  evs.slice(-14).forEach(e => {
+  evs.slice(-24).forEach(e => {
     const mine = e.who===v.me, vol = mine ? 1 : 0.7, d = t;
     if(e.t==='turn'){
       if(mine && v.phase==='play') at(() => { FX.banner('À vous de jouer', pc(v.me), { top:24, dur:1100 }); S_('turn'); }, d + 100);
@@ -773,14 +798,15 @@ function vfx(v, evs){
         t += 2000;
       }
     } else if(e.t==='wheel'){
-      const lbl = e.why==='sale' ? 'Revente de l\'atelier' : e.why==='prize' ? 'Grand Prix' : e.why==='risk' ? 'Pari artistique' : 'Coup de chance ?';
+      const lbl = e.why==='sale' ? 'Revente de l\'atelier' : e.why==='prize' ? 'Grand Prix' : e.why==='risk' ? 'Pari artistique' : e.why==='create' ? 'Création d\'une œuvre' : e.why==='auction' ? 'Enchères' : 'Coup de chance ?';
       at(() => { FX.banner(lbl, pc(e.who), { top:20, dur:1500 }); spinTo(e.r, 1500); }, d);
-      at(() => { FX.float(R($('wheel')), e.r + (e.win ? ' : réussi !' : ' : raté'), e.win ? '#2f8f6f' : '#c2412a'); S_(e.win ? 'fame' : 'loss', vol); }, d + 1530);
+      at(() => { if(e.why!=='create' && e.why!=='auction') FX.float(R($('wheel')), e.r + (e.win ? ' : réussi !' : ' : raté'), e.win ? '#2f8f6f' : '#c2412a'); else FX.float(R($('wheel')), String(e.r), pc(e.who)); S_(e.win ? 'fame' : e.why==='create' || e.why==='auction' ? 'pick' : 'loss', vol); }, d + 1530);
       t += 1900;
     } else if(e.t==='move'){
       const k = e.who;
       e.path.forEach((id, j) => at(() => {
-        UI.pawnAt[k] = id; placePawns(UI.shown || v, UI.pawnAt); S_('hop', vol);
+        UI.pawnAt[k] = id; placePawns(UI.shown || v, UI.pawnAt); S_(e.back ? 'tick' : 'hop', vol);
+        if(e.back && j===0) FX.float(spRect(id), 'Recule !', '#c2412a');
         if(j===0 || j % 3===0 || j===e.path.length - 1) scrollToSpace(id);
         const pay = (e.pays || []).find(x => x.at===id);
         if(pay){ FX.float(spRect(id), '+' + pay.m + ' k€', '#8a5a00'); S_('pay', vol); }
@@ -799,6 +825,11 @@ function vfx(v, evs){
         else if(e.k==='love'){ txt = 'Coup de foudre ! +2 ♥' + (e.m ? ', +' + e.m + ' k€' : ''); snd = 'love'; FX.sparkles(r(), ['#d9578c', '#f6cfdc', '#e2552f'], 18, { radius:70 }); }
         else if(e.k==='grad'){ txt = 'Diplôme !'; snd = 'fame'; FX.sparkles(r(), null, 14, { radius:60 }); }
         else if(e.k==='atelier'){ txt = 'Atelier'; }
+        else if(e.k==='crisis'){ txt = 'Crise !'; snd = 'loss'; }
+        else if(e.k==='back'){ txt = 'Doute : recule de 3'; snd = 'loss'; }
+        else if(e.k==='leap'){ txt = 'Inspiration : +3 cases'; snd = 'fame'; FX.sparkles(r(), null, 12); }
+        else if(e.k==='duel'){ txt = 'Défi artistique !'; }
+        else if(e.k==='rival'){ txt = 'Rivalité'; }
         if(txt) FX.float(r(), txt, e.k==='home' || e.k==='baby' || e.k==='love' ? '#c23a72' : e.k==='pay' ? '#8a5a00' : '#c2412a');
         S_(snd, vol);
       }, d);
@@ -808,12 +839,58 @@ function vfx(v, evs){
       at(() => { popCard('Imprévu · ' + nm(e.who), c.n, c.d, c.fx ? fxText(c.fx) : mine ? 'À vous de choisir…' : nm(e.who) + ' doit choisir…', 1400, '#7a4bb0'); S_('card', vol);
         if(c.fx) at(() => S_((c.fx.m || 0) < 0 || (c.fx.j || 0) < 0 || (c.fx.f || 0) < 0 ? 'loss' : (c.fx.f ? 'fame' : c.fx.j ? 'joy' : 'pay'), vol), 500); }, d);
       t += 1500;
+    } else if(e.t==='fate'){
+      const c = E.FATE[e.card];
+      at(() => { FX.banner('⚡ Coup du destin', '#e0a42b', { top:18, dur:1300 }); }, d);
+      at(() => { popCard('Destin · ' + nm(e.who), c.n, c.d, c.fx && !c.fx.sp ? fxText(c.fx) : c.opts ? (mine ? 'À vous de choisir…' : nm(e.who) + ' doit choisir…') : '', 1600, '#e0a42b'); S_('card', vol);
+        at(() => S_(c.fx && ((c.fx.m || 0) < 0 || (c.fx.f || 0) < 0 || ['krach', 'fire', 'back'].includes(c.fx.sp)) ? 'loss' : 'fame', vol), 600); }, d + 300);
+      t += 1900;
+    } else if(e.t==='special'){
+      at(() => {
+        const seat = k => rectOf('seat:' + k);
+        if(e.sp==='krach') (e.hit || []).forEach((m, k) => { if(m) FX.float(seat(k), '−' + m + ' k€', '#c2412a'); });
+        else if(e.sp==='boom') FX.float(seat(e.who), 'Œuvres : ' + e.works.join(' · '), '#2f8f6f');
+        else if(e.sp==='fire') FX.float(seat(e.who), e.lost ? 'Atelier brûlé, +' + e.back + ' k€ d\'assurance' : '−5 k€', '#c2412a');
+        else if(e.sp==='twins') FX.float(seat(e.who), 'Jumeaux ! +4 ♥', '#c23a72');
+        else if(e.sp==='fete'){ v.players.forEach((q, k) => { if(!q.retired) FX.float(seat(k), '+1 ♥' + (k===e.low ? ', +2 ★' : ''), '#c23a72'); }); FX.confetti(30); }
+        else if(e.sp==='museum') FX.float(seat(e.who), 'Au musée ! +' + e.f + ' ★', '#c2412a');
+        else if(e.sp==='leap') FX.float(seat(e.who), 'Avance de 5 !', '#2f8f6f');
+        else if(e.sp==='back') FX.float(seat(e.who), 'Recule de 4…', '#c2412a');
+      }, d);
+      t += 600;
+    } else if(e.t==='work'){
+      at(() => { FX.float(rectOf('seat:' + e.who), '🖼 Œuvre ' + e.q + '/10', e.q >= 7 ? '#2f8f6f' : '#2b2530'); if(e.q >= 7) FX.sparkles(rectOf('seat:' + e.who), null, 14); S_(e.q >= 7 ? 'fame' : 'pick', vol); }, d);
+      t += 600;
+    } else if(e.t==='sold'){
+      at(() => { FX.float(rectOf('seat:' + e.who), 'Œuvre ' + e.q + '/10 vendue ' + e.price + ' k€', '#8a5a00'); S_('pay', vol); }, d);
+      t += 600;
+    } else if(e.t==='steal'){
+      at(() => {
+        FX.float(rectOf('seat:' + e.vs), (e.f ? '−' + e.f + ' ★' : 'rien à perdre'), '#c2412a');
+        if(e.take && e.f) FX.float(rectOf('seat:' + e.who), '+' + e.f + ' ★', '#2f8f6f', { delay:300 });
+        FX.shake(q(`[data-r="seat:${e.vs}"]`)); S_(e.f ? 'loss' : 'tick', vol);
+      }, d);
+      t += 600;
+    } else if(e.t==='duel'){
+      at(() => { FX.banner('⚔ ' + esc(nm(e.who)) + ' contre ' + esc(nm(e.vs)), pc(e.who), { top:20, dur:2800 }); spinTo(e.r1, 1100); }, d);
+      at(() => FX.float(R($('wheel')), esc(nm(e.who)) + ' : ' + e.r1, pc(e.who)), d + 1150);
+      at(() => spinTo(e.r2, 1100), d + 1300);
+      at(() => {
+        FX.float(R($('wheel')), esc(nm(e.vs)) + ' : ' + e.r2, pc(e.vs));
+        if(e.w >= 0){ FX.float(rectOf('seat:' + e.w), 'Victoire ! +2 ★, +5 k€', '#2f8f6f', { delay:300 }); FX.sparkles(rectOf('seat:' + e.w), null, 16); }
+        else FX.float(R($('wheel')), 'Égalité', '#2b2530', { delay:400 });
+        S_(e.w===v.me ? 'fame' : e.w >= 0 ? 'loss' : 'tick');
+      }, d + 2450);
+      t += 3000;
     } else if(e.t==='choose'){
       let txt = '';
       if(e.kind==='fork') txt = N.forks[e.fork][e.br];
       else if(e.kind==='career') txt = E.CAREERS[e.id].n;
       else if(e.kind==='atelier') txt = e.id >= 0 ? E.ATELIERS[e.id].n : 'Locataire';
-      else if(e.kind==='event') txt = E.EVENTS[e.card].opts[e.k].l.replace(/ \(.*\)$/, '');
+      else if(e.kind==='event') txt = (e.deck==='fate' ? E.FATE : E.EVENTS)[e.card].opts[e.k].l.replace(/ \(.*\)$/, '');
+      else if(e.kind==='target') txt = (e.why==='duel' ? 'Défie ' : 'Vise ') + esc(nm(e.vs));
+      else if(e.kind==='sale') txt = 'Garde ses œuvres';
+      else if(e.kind==='crisis') txt = N.crisis[e.k].l;
       at(() => { FX.float(rectOf('seat:' + e.who), txt, pc(e.who)); S_('choose', vol); if(e.kind==='atelier' && e.id >= 0) FX.sparkles(rectOf('seat:' + e.who), null, 10); }, d);
       t += 600;
     } else if(e.t==='loan'){
