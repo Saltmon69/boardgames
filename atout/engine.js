@@ -29,7 +29,8 @@
      automatiquement, en jouant sa première carte). Seule l'équipe qui a la meilleure annonce
      marque toutes les siennes : la plus forte en points, un carré avant une suite de même valeur,
      puis la plus haute carte, puis une suite à l'atout, puis le premier à avoir parlé. Elles
-     comptent dans le contrat ; si le preneur est dedans, la défense les marque en plus de 162.
+     comptent dans le contrat ; si le preneur est dedans, la défense les marque en plus de 162 ;
+     l'équipe qui fait capot prend aussi celles de l'autre équipe.
    - La partie se joue jusqu'à l'objectif (1000 points par défaut).
 
    Cartes : identifiants 0..31. Couleur = id >> 3 (0 pique, 1 cœur, 2 carreau, 3 trèfle),
@@ -244,6 +245,8 @@
     const raw = [0, 1].map(t => capot === t ? CAPOT : capot != null ? 0 : st.cardPts[t]);
     const AR = st.annRes || { team: null, pts: 0 };
     const annPts = [0, 1].map(t => AR.team === t ? AR.pts : 0);
+    // Capot : l'équipe qui fait tous les plis prend aussi les annonces de l'autre.
+    if (capot != null && annPts[1 - capot]) { annPts[capot] += annPts[1 - capot]; annPts[1 - capot] = 0; }
     const withB = [0, 1].map(t => raw[t] + (bt === t ? BELOTE : 0) + annPts[t]);
     const sc = [0, 0];
     let result;
