@@ -11,7 +11,7 @@
 //
 // Réglages (-e NOM=valeur) :
 //   SERVER   adresse WebSocket du serveur      (défaut ws://localhost:8787/ws)
-//   GAME     butin, chaudron, couronnes, delta, expedition, neocite, safari, senat (défaut senat), ou « mix »
+//   GAME     butin, chaudron, couronnes, delta, expedition, groupe-b, neocite, safari, senat (défaut senat), ou « mix »
 //   TABLES   nombre de tables en même temps au plus fort (défaut 20)
 //   PLAYERS  joueurs humains par table           (défaut 4)
 //   THINK    temps de réflexion moyen en ms      (défaut 1500)
@@ -26,8 +26,8 @@ const GAME = __ENV.GAME || 'senat';
 const TABLES = +(__ENV.TABLES || 20);
 const PLAYERS = +(__ENV.PLAYERS || 4);
 const THINK = +(__ENV.THINK || 1500);
-const GAMES = ['butin', 'chaudron', 'couronnes', 'delta', 'expedition', 'neocite', 'safari', 'senat'];
-const MAXP = { butin:6, chaudron:8, couronnes:5, delta:6, expedition:6, neocite:6, safari:4, senat:5 };
+const GAMES = ['butin', 'chaudron', 'couronnes', 'delta', 'expedition', 'groupe-b', 'neocite', 'safari', 'senat'];
+const MAXP = { butin:6, chaudron:8, couronnes:5, delta:6, expedition:6, 'groupe-b':4, neocite:6, safari:4, senat:5 };
 
 export const options = {
   scenarios: {
