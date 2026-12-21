@@ -13,6 +13,7 @@ Des jeux de société à jouer dans le navigateur, seul ou entre amis. La page d
 | Sénat | [`senat/`](senat/) | solo contre des bots, 2 à 5 joueurs en ligne |
 | Jade | [`jade/`](jade/) | solo contre des bots, 2 à 4 joueurs en ligne |
 | Delta | [`delta/`](delta/) | solo contre des bots, 2 à 6 joueurs en ligne |
+| Vapeur | [`vapeur/`](vapeur/) | solo contre des bots, 2 à 4 joueurs en ligne |
 
 ## Organisation
 
@@ -22,7 +23,7 @@ Des jeux de société à jouer dans le navigateur, seul ou entre amis. La page d
 - `shared/tablee.js` : le compte Tablée dans les jeux (pseudo du profil, pastille « amis en ligne », bannière d'invitation, présence « joue à … »). Chaque jeu l'inclut et appelle `Tablee.init({ game, nickKey })`, avec un `<span data-tablee-bar></span>` dans son en-tête.
 - `shared/presence.js` : la présence « en ligne, joue à … », visible seulement par ses amis (un canal temps réel privé par joueur, réservé à lui et à ses amis par les règles de `schema.sql`). Utilisé par le hub et `shared/tablee.js`.
 - `shared/room.js` : salon temps réel générique (présence + messages) sur la connexion unique du joueur. Base de `shared/net.js`, utilisé directement par Écho stellaire (où chaque joueur répond lui-même aux questions sur son secteur caché).
-- `shared/net.js` : le multijoueur en ligne commun (salon, présence, vues, actions), avec sauvegarde de la partie en base et reprise par un autre joueur si l'hôte part. Utilisé par Expédition, Néocité, Chaudron, Butin, Couronnes, Sénat, Jade et Delta (modèle « hôte »).
+- `shared/net.js` : le multijoueur en ligne commun (salon, présence, vues, actions), avec sauvegarde de la partie en base et reprise par un autre joueur si l'hôte part. Utilisé par Expédition, Néocité, Chaudron, Butin, Couronnes, Sénat, Jade, Delta et Vapeur (modèle « hôte »).
 - `shared/net-server.js` : la même chose en passant par le serveur de jeu (`server/`), quand `gameServer` est rempli dans `shared/config.js`. Le serveur garde la partie, fait jouer les bots et envoie à chacun sa vue ; s'il ne répond pas, `shared/net.js` revient au mode navigateur.
 - `shared/lobby.js` : salons publics et partie rapide (par le serveur de jeu). Remplit les emplacements `data-tablee-public` (bouton « Partie rapide » et liste des parties ouvertes, dans le menu de chaque jeu et sur l'accueil) et `data-tablee-pubflag` (case « Salon public » du chef de salle dans le salon d'attente). Sans serveur de jeu, rien ne s'affiche et les codes de partie marchent comme avant.
 - `server/` : le serveur de jeu Node.js (voir [`server/README.md`](server/README.md)).

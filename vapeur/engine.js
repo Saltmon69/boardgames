@@ -1,0 +1,889 @@
+/* Vapeur : moteur de jeu pur (aucun accès à la page), utilisable dans le navigateur
+   (window.VapeurEngine) comme dans Node (require). Aucune dépendance : il tourne tel quel
+   sur le serveur de jeu.
+
+   1850, la vapeur gagne la région. Chaque joueur dirige une compagnie ferroviaire.
+   Le plateau : des tuiles hexagonales (forêt, mine de fer, pâturage, champs, houillère, lande),
+   chacune avec un numéro de 2 à 12 (sauf la lande). On construit des gares sur les coins,
+   des rails sur les côtés, et l'on change une gare en usine.
+
+   Un tour :
+   - lancer les deux dés : chaque tuile qui porte ce numéro produit une ressource pour chaque gare
+     (deux pour une usine) posée sur ses coins ; le Saboteur bloque sa tuile ;
+   - sur un 7 : qui a plus de 7 cartes en défausse la moitié, puis le joueur déplace le Saboteur
+     et vole une carte à un joueur installé autour ;
+   - ensuite, dans l'ordre qu'il veut : construire, acheter une carte de progrès, en jouer une
+     (une par tour, pas celle achetée ce tour-ci), échanger avec la banque (4 contre 1, ou mieux
+     grâce aux ports) ou proposer un échange aux autres joueurs ;
+   - le premier à 10 points pendant son tour gagne.
+   Points : gare 1, usine 2, Grande ligne (plus longue ligne de rails, 5 au moins) 2,
+   Agence de détectives (le plus de Détectives joués, 3 au moins) 2, carte Brevet 1.
+
+   Mise en place : chacun pose une gare et un rail, puis dans l'ordre inverse une deuxième gare
+   et un rail ; la deuxième gare rapporte une ressource de chaque tuile voisine.
+
+   Le plateau est décrit par une liste d'hexagones (coordonnées axiales q, r) : la géométrie
+   (coins, côtés, voisins) en est déduite et mise en cache. Une extension (plateau plus grand,
+   mer, etc.) n'aura qu'à fournir une autre disposition dans LAYOUTS. */
+(function (root) {
+  'use strict';
+
+  const MAXP = 4, MINP = 2, WIN = 10;
+  const WINS = [8, 10, 12];             // points pour gagner : partie courte, normale, longue
+  const RES = ['w', 'f', 'l', 'b', 'c'];      // bois, fer, laine, blé, charbon
+  const RES_NAMES = { w: 'bois', f: 'fer', l: 'laine', b: 'blé', c: 'charbon' };
+  const TERRAIN = { forest: 'w', iron: 'f', pasture: 'l', fields: 'b', coal: 'c', moor: null };
+  const TERRAIN_NAMES = { forest: 'Forêt', iron: 'Mine de fer', pasture: 'Pâturage', fields: 'Champs', coal: 'Houillère', moor: 'Lande' };
+  const COST = { road: { w: 1, f: 1 }, settle: { w: 1, f: 1, l: 1, b: 1 }, city: { b: 2, c: 3 }, dev: { l: 1, b: 1, c: 1 } };
+  const PIECES = { road: 15, settle: 5, city: 4 };
+  const DEV_NAMES = { knight: 'Détective', vp: 'Brevet', road: 'Concession', plenty: 'Subvention', mono: 'Cartel' };
+  const BUILD_NAMES = { road: 'rail', settle: 'gare', city: 'usine' };
+  const PIPS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
+
+  const LAYOUTS = {
+    // Jeu de base, 2 à 4 joueurs : 19 tuiles en hexagone (rayon 2), 9 ports.
+    base: {
+      radius: 2,
+      terrains: { forest: 4, iron: 3, pasture: 4, fields: 4, coal: 3, moor: 1 },
+      numbers: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12],
+      ports: ['any', 'any', 'any', 'any', 'w', 'f', 'l', 'b', 'c'],
+      dev: { knight: 14, vp: 5, road: 2, plenty: 2, mono: 2 },
+      bank: 19
+    }
+  };
+
+  function rngDefault() { return Math.random(); }
+  function shuffle(a, rng) {
+    rng = rng || rngDefault;
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  const emptyRes = () => ({ w: 0, f: 0, l: 0, b: 0, c: 0 });
+  const total = r => RES.reduce((n, k) => n + (r[k] || 0), 0);
+  const has = (r, cost) => RES.every(k => (r[k] || 0) >= (cost[k] || 0));
+  const isRes = k => RES.includes(k);
+  // Un paquet de ressources reçu d'un joueur : entiers positifs, ressources connues seulement.
+  function cleanRes(o) {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+    const r = emptyRes();
+    for (const k in o) {
+      if (!isRes(k)) return null;
+      const n = o[k];
+      if (!Number.isInteger(n) || n < 0 || n > 99) return null;
+      r[k] = n;
+    }
+    return r;
+  }
+  const resText = r => RES.filter(k => r[k]).map(k => r[k] + ' ' + RES_NAMES[k]).join(', ') || 'rien';
+
+  /* ===== Géométrie : hexagones « pointe en haut », coordonnées axiales ===== */
+  const SQ3 = Math.sqrt(3);
+  const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+  const center = (q, r) => [SQ3 * (q + r / 2), 1.5 * r];
+  function hexCoords(radius) {
+    const out = [];
+    for (let r = -radius; r <= radius; r++) for (let q = Math.max(-radius, -r - radius); q <= Math.min(radius, -r + radius); q++) out.push([q, r]);
+    return out;
+  }
+  const GEO = new Map();
+  // Coins (V) et côtés (Ed) du plateau, voisinages. Mis en cache par disposition.
+  function geo(hexes) {
+    const key = hexes.map(h => h.q + ',' + h.r).join(';');
+    let g = GEO.get(key);
+    if (g) return g;
+    const V = [], Ed = [], vmap = {}, emap = {};
+    const vid = (x, y) => {
+      const k = Math.round(x * 1000) + ',' + Math.round(y * 1000);
+      if (vmap[k] === undefined) { vmap[k] = V.length; V.push({ x, y, hexes: [], adj: [], edges: [] }); }
+      return vmap[k];
+    };
+    const hv = hexes.map((h, hi) => {
+      const [cx, cy] = center(h.q, h.r), vs = [];
+      for (let k = 0; k < 6; k++) {
+        const a = Math.PI / 180 * (60 * k - 90);
+        const v = vid(cx + Math.cos(a), cy + Math.sin(a));
+        V[v].hexes.push(hi); vs.push(v);
+      }
+      return vs;
+    });
+    hv.forEach((vs, hi) => {
+      for (let k = 0; k < 6; k++) {
+        const a = Math.min(vs[k], vs[(k + 1) % 6]), b = Math.max(vs[k], vs[(k + 1) % 6]), ek = a + '-' + b;
+        let e = emap[ek];
+        if (e === undefined) {
+          e = emap[ek] = Ed.length;
+          Ed.push({ a, b, hexes: [] });
+          V[a].adj.push(b); V[b].adj.push(a); V[a].edges.push(e); V[b].edges.push(e);
+        }
+        Ed[e].hexes.push(hi);
+      }
+    });
+    const hn = hexes.map(h => DIRS.map(([dq, dr]) => hexes.findIndex(o => o.q === h.q + dq && o.r === h.r + dr)).filter(k => k >= 0));
+    g = { V, Ed, hv, hn, emap };
+    GEO.set(key, g);
+    return g;
+  }
+  const edgeOf = (g, a, b) => { const e = g.emap[Math.min(a, b) + '-' + Math.max(a, b)]; return e === undefined ? -1 : e; };
+  const other = (ed, v) => ed.a === v ? ed.b : ed.a;
+
+  /* ===== Plateau ===== */
+  function makeBoard(L, R) {
+    const coords = hexCoords(L.radius);
+    const terr = [];
+    for (const t in L.terrains) for (let k = 0; k < L.terrains[t]; k++) terr.push(t);
+    let hexes = null;
+    for (let tries = 0; tries < 300; tries++) {
+      const ts = shuffle(terr.slice(), R), nums = shuffle(L.numbers.slice(), R);
+      let ni = 0;
+      hexes = coords.map(([q, r], i) => ({ q, r, t: ts[i], n: ts[i] === 'moor' ? null : nums[ni++] }));
+      // Les 6 et les 8 (les plus fréquents) ne se touchent jamais.
+      const hot = h => h.n === 6 || h.n === 8;
+      const g = geo(hexes);
+      if (!hexes.some((h, i) => hot(h) && g.hn[i].some(j => hot(hexes[j])))) break;
+    }
+    // Ports : sur les côtés du bord, régulièrement espacés (jamais deux sur le même coin).
+    const g = geo(hexes);
+    const coast = g.Ed.map((e, k) => k).filter(k => g.Ed[k].hexes.length === 1);
+    const ang = k => { const e = g.Ed[k]; return Math.atan2((g.V[e.a].y + g.V[e.b].y) / 2, (g.V[e.a].x + g.V[e.b].x) / 2); };
+    coast.sort((a, b) => ang(a) - ang(b));
+    const kinds = shuffle(L.ports.slice(), R);
+    const off = Math.floor(R() * coast.length);
+    const ports = kinds.map((k, i) => ({ e: coast[(off + Math.round(i * coast.length / kinds.length)) % coast.length], k }));
+    return { hexes, ports };
+  }
+
+  /* ===== Événements et journal ===== */
+  function emit(st, e) {
+    st.seq = (st.seq || 0) + 1; e.n = st.seq;
+    st.last = e;
+    (st.ev || (st.ev = [])).push(e);
+    if (st.ev.length > 30) st.ev.splice(0, st.ev.length - 30);
+  }
+  function log(st, s) { st.log.push(s); if (st.log.length > 50) st.log.splice(0, st.log.length - 50); }
+
+  /* ===== Partie ===== */
+  function newGame(players, opts, rng) {
+    opts = opts || {};
+    const R = rng || rngDefault;
+    const L = LAYOUTS[opts.layout] || LAYOUTS.base;
+    const ps = players.slice(0, MAXP);
+    const { hexes, ports } = makeBoard(L, R);
+    const dev = [];
+    for (const k in L.dev) for (let n = 0; n < L.dev[k]; n++) dev.push(k);
+    const n = ps.length, first = Math.floor(R() * n);
+    const order = [];
+    for (let k = 0; k < n; k++) order.push((first + k) % n);
+    for (let k = n - 1; k >= 0; k--) order.push((first + k) % n);
+    const bank = {}; RES.forEach(r => { bank[r] = L.bank; });
+    const st = {
+      ver: 0, phase: 'setup', layout: opts.layout && LAYOUTS[opts.layout] ? opts.layout : 'base', win: WINS.includes(opts.win) ? opts.win : WIN,
+      players: ps.map(p => ({ name: String(p.name || 'Compagnie').slice(0, 20), bot: !!p.bot, pid: p.pid || null, sub: false,
+        res: emptyRes(), dev: [], knights: 0, left: Object.assign({}, PIECES) })),
+      hexes, ports, robber: hexes.findIndex(h => h.t === 'moor'),
+      builds: {}, roads: {}, bank, deck: shuffle(dev, R),
+      order, si: 0, first, turn: order[0], step: 'settle', lastV: -1,
+      turnNo: 0, dice: null, disc: {}, after: 'main', free: 0, devPlayed: false, acts: 0,
+      offer: null, oid: 0, longest: -1, army: -1, lens: ps.map(() => 0),
+      winner: null, last: { t: 'start' }, ev: [], seq: 0, log: []
+    };
+    if (st.robber < 0) st.robber = 0;
+    log(st, 'Mise en place : ' + st.players[st.turn].name + ' pose la première gare.');
+    emit(st, { t: 'start', who: st.turn });
+    return st;
+  }
+
+  /* ===== Règles de pose ===== */
+  const bAt = (st, v) => st.builds[v];
+  function freeSpot(st, v) {
+    const g = geo(st.hexes);
+    if (!g.V[v] || bAt(st, v)) return false;
+    return g.V[v].adj.every(u => !bAt(st, u));        // règle de distance : aucun coin voisin occupé
+  }
+  const touchesRoad = (st, v, p) => geo(st.hexes).V[v].edges.some(e => st.roads[e] === p);
+  function canSettle(st, p, v) {
+    if (!freeSpot(st, v)) return false;
+    return st.phase === 'setup' || touchesRoad(st, v, p);
+  }
+  function canRoad(st, p, e) {
+    const g = geo(st.hexes), ed = g.Ed[e];
+    if (!ed || st.roads[e] !== undefined) return false;
+    if (st.phase === 'setup') return ed.a === st.lastV || ed.b === st.lastV;
+    return [ed.a, ed.b].some(v => {
+      const b = bAt(st, v);
+      if (b) return b[0] === p;
+      return g.V[v].edges.some(k => k !== e && st.roads[k] === p);
+    });
+  }
+  const canCity = (st, p, v) => { const b = bAt(st, v); return !!b && b[0] === p && b[1] === 1; };
+  function spots(st, p, kind) {
+    const g = geo(st.hexes);
+    if (kind === 'road') return g.Ed.map((e, k) => k).filter(k => canRoad(st, p, k));
+    if (kind === 'settle') return g.V.map((v, k) => k).filter(k => canSettle(st, p, k));
+    if (kind === 'city') return Object.keys(st.builds).map(Number).filter(k => canCity(st, p, k));
+    return [];
+  }
+
+  /* ===== Ports, points, titres ===== */
+  // Meilleur taux d'échange avec la banque pour une ressource (4, 3 ou 2).
+  function ratio(st, p, r) {
+    const g = geo(st.hexes);
+    let best = 4;
+    st.ports.forEach(pt => {
+      const e = g.Ed[pt.e];
+      if (![e.a, e.b].some(v => { const b = bAt(st, v); return b && b[0] === p; })) return;
+      if (pt.k === 'any') best = Math.min(best, 3);
+      else if (pt.k === r) best = 2;
+    });
+    return best;
+  }
+  function publicVP(st, p) {
+    let n = 0;
+    for (const v in st.builds) if (st.builds[v][0] === p) n += st.builds[v][1];
+    if (st.longest === p) n += 2;
+    if (st.army === p) n += 2;
+    return n;
+  }
+  const vpCards = (st, p) => st.players[p].dev.filter(d => d.k === 'vp').length;
+  const vp = (st, p) => publicVP(st, p) + vpCards(st, p);
+
+  // Plus longue ligne de rails d'un joueur (un coin occupé par un autre coupe la ligne).
+  function roadLen(st, p) {
+    const g = geo(st.hexes);
+    let best = 0;
+    const used = {};
+    const blocked = v => { const b = bAt(st, v); return !!b && b[0] !== p; };
+    function dfs(v, len) {
+      if (len > best) best = len;
+      if (len > 0 && blocked(v)) return;
+      for (const e of g.V[v].edges) {
+        if (st.roads[e] !== p || used[e]) continue;
+        used[e] = 1; dfs(other(g.Ed[e], v), len + 1); used[e] = 0;
+      }
+    }
+    for (const k in st.roads) if (st.roads[k] === p) { const e = g.Ed[+k]; dfs(e.a, 0); dfs(e.b, 0); }
+    return best;
+  }
+  function updateLongest(st) {
+    st.lens = st.players.map((q, k) => roadLen(st, k));
+    const max = Math.max(...st.lens), prev = st.longest;
+    // Le détenteur garde le titre s'il est encore à égalité en tête ; sinon il passe au seul
+    // joueur en tête (5 rails au moins), ou à personne en cas d'égalité.
+    if (prev >= 0 && st.lens[prev] >= 5 && st.lens[prev] === max) return;
+    const top = st.lens.map((n, k) => k).filter(k => st.lens[k] === max);
+    st.longest = max >= 5 && top.length === 1 ? top[0] : -1;
+    if (st.longest !== prev) {
+      emit(st, { t: 'title', k: 'road', who: st.longest, from: prev });
+      log(st, st.longest >= 0 ? st.players[st.longest].name + ' prend la Grande ligne (' + max + ' rails).' : 'Plus personne n\'a la Grande ligne.');
+    }
+  }
+  function updateArmy(st, p) {
+    const k = st.players[p].knights;
+    if (k < 3 || st.army === p) return;
+    if (st.army >= 0 && st.players[st.army].knights >= k) return;
+    const prev = st.army;
+    st.army = p;
+    emit(st, { t: 'title', k: 'army', who: p, from: prev });
+    log(st, st.players[p].name + ' prend l\'Agence de détectives (' + k + ' Détectives).');
+  }
+  function checkWin(st, p) {
+    if (st.phase !== 'play' || p !== st.turn || vp(st, p) < st.win) return;
+    st.phase = 'over'; st.winner = p; st.offer = null;
+    emit(st, { t: 'over', winner: p });
+    log(st, st.players[p].name + ' atteint ' + vp(st, p) + ' points et domine le réseau ferré !');
+  }
+
+  /* ===== Production ===== */
+  function produce(st, sum) {
+    const g = geo(st.hexes);
+    const flows = [];
+    st.hexes.forEach((h, hi) => {
+      if (h.n !== sum || hi === st.robber || !TERRAIN[h.t]) return;
+      g.hv[hi].forEach(v => { const b = bAt(st, v); if (b) flows.push({ h: hi, v, p: b[0], r: TERRAIN[h.t], n: b[1] }); });
+    });
+    // Banque à court : si plusieurs joueurs attendent une ressource qui manque, personne ne la reçoit ;
+    // un seul joueur reçoit ce qui reste.
+    const out = [];
+    RES.forEach(r => {
+      const fs = flows.filter(f => f.r === r);
+      const need = fs.reduce((n, f) => n + f.n, 0);
+      if (!need) return;
+      if (need <= st.bank[r]) { out.push(...fs); return; }
+      const who = new Set(fs.map(f => f.p));
+      if (who.size > 1) { log(st, 'La banque manque de ' + RES_NAMES[r] + ' : personne n\'en reçoit.'); return; }
+      let left = st.bank[r];
+      fs.forEach(f => { const n = Math.min(f.n, left); left -= n; if (n) out.push(Object.assign({}, f, { n })); });
+    });
+    const got = st.players.map(() => emptyRes());
+    out.forEach(f => { st.bank[f.r] -= f.n; st.players[f.p].res[f.r] += f.n; got[f.p][f.r] += f.n; });
+    emit(st, { t: 'prod', sum, flows: out.map(f => ({ h: f.h, v: f.v, p: f.p, r: f.r, n: f.n })) });
+    got.forEach((r, k) => { if (total(r)) log(st, st.players[k].name + ' reçoit ' + resText(r) + '.'); });
+  }
+
+  function nextTurn(st) {
+    st.offer = null;
+    st.turn = (st.turn + 1) % st.players.length;
+    st.step = 'roll'; st.devPlayed = false; st.turnNo++; st.acts = 0; st.dice = null;
+    emit(st, { t: 'turn', who: st.turn });
+  }
+  function pay(st, p, cost) { RES.forEach(r => { const n = cost[r] || 0; st.players[p].res[r] -= n; st.bank[r] += n; }); }
+
+  function placeSettle(st, p, v) {
+    st.builds[v] = [p, 1];
+    st.players[p].left.settle--;
+  }
+
+  /* ===== Actions =====
+     Mise en place : {t:'settle', v} puis {t:'road', e}.
+     Tour : {t:'roll'} · {t:'build', k:'road'|'settle'|'city', at} · {t:'buy'} · {t:'dev', k, res}
+       · {t:'bank', give, get} · {t:'offer', give:{…}, want:{…}} · {t:'deal', id, with} · {t:'cancel'}
+       · {t:'end'} · après un 7 : {t:'discard', res:{…}} (chaque joueur concerné) puis {t:'robber', h, from}
+       · Concession : {t:'build', k:'road', at} gratuits, ou {t:'done'}.
+     Les autres joueurs répondent à une offre : {t:'reply', id, ok}. */
+  function apply(st, i, a) {
+    if (!a || typeof a.t !== 'string') return 'Action inconnue.';
+    const p = st.players[i];
+    if (!p) return 'Joueur inconnu.';
+    if (st.phase === 'over') return 'La partie est finie.';
+    const g = geo(st.hexes);
+
+    // ----- Actions possibles hors de son tour -----
+    if (a.t === 'discard') {
+      const need = st.disc[i];
+      if (st.step !== 'discard' || !need) return 'Vous n\'avez rien à défausser.';
+      const r = cleanRes(a.res);
+      if (!r || total(r) !== need) return 'Défaussez exactement ' + need + ' cartes.';
+      if (!has(p.res, r)) return 'Vous n\'avez pas ces cartes.';
+      pay(st, i, r);
+      delete st.disc[i];
+      emit(st, { t: 'discard', who: i, k: need });
+      log(st, p.name + ' défausse ' + need + ' cartes.');
+      if (!Object.keys(st.disc).length) st.step = 'robber';
+      st.ver++;
+      return null;
+    }
+    if (a.t === 'reply') {
+      const o = st.offer;
+      if (!o || o.id !== a.id) return 'Cette offre n\'est plus d\'actualité.';
+      if (o.from === i) return 'C\'est votre offre.';
+      if (a.ok && !has(p.res, o.want)) return 'Vous n\'avez pas de quoi accepter.';
+      o.resp[i] = !!a.ok;
+      emit(st, { t: 'reply', who: i, ok: !!a.ok });
+      st.ver++;
+      return null;
+    }
+
+    if (st.turn !== i) return 'Ce n\'est pas votre tour.';
+
+    // ----- Mise en place -----
+    if (st.phase === 'setup') {
+      if (a.t === 'settle') {
+        if (st.step !== 'settle') return 'Posez d\'abord votre rail.';
+        if (!Number.isInteger(a.v) || !canSettle(st, i, a.v)) return 'Une gare se pose sur un coin libre, à deux côtés au moins de toute autre gare.';
+        placeSettle(st, i, a.v);
+        st.lastV = a.v; st.step = 'road';
+        const second = st.si >= st.players.length;
+        const got = emptyRes();
+        if (second) g.V[a.v].hexes.forEach(h => { const r = TERRAIN[st.hexes[h].t]; if (r && st.bank[r] > 0) { st.bank[r]--; p.res[r]++; got[r]++; } });
+        emit(st, { t: 'build', who: i, k: 'settle', at: a.v, got: second ? got : null });
+        log(st, p.name + ' pose une gare' + (second && total(got) ? ' et reçoit ' + resText(got) : '') + '.');
+        st.ver++;
+        return null;
+      }
+      if (a.t === 'road') {
+        if (st.step !== 'road') return 'Posez d\'abord une gare.';
+        if (!Number.isInteger(a.e) || !canRoad(st, i, a.e)) return 'Le rail part de la gare que vous venez de poser.';
+        st.roads[a.e] = i; p.left.road--;
+        emit(st, { t: 'build', who: i, k: 'road', at: a.e });
+        st.si++;
+        if (st.si >= st.order.length) {
+          st.phase = 'play'; st.turn = st.first; st.step = 'roll'; st.turnNo = 1; st.lastV = -1; st.acts = 0;
+          updateLongest(st);
+          log(st, 'Le réseau est en place. À ' + st.players[st.turn].name + ' de lancer les dés.');
+          emit(st, { t: 'turn', who: st.turn });
+        } else {
+          st.turn = st.order[st.si]; st.step = 'settle';
+          log(st, 'À ' + st.players[st.turn].name + ' de poser une gare.');
+        }
+        st.ver++;
+        return null;
+      }
+      return 'Pendant la mise en place, on pose une gare puis un rail.';
+    }
+
+    st.acts++;
+    // ----- Lancer -----
+    if (a.t === 'roll') {
+      if (st.step !== 'roll') return 'Les dés sont déjà lancés.';
+      const R = rngDefault;
+      const d = [1 + Math.floor(R() * 6), 1 + Math.floor(R() * 6)], sum = d[0] + d[1];
+      st.dice = d;
+      emit(st, { t: 'roll', who: i, d });
+      log(st, p.name + ' lance ' + d[0] + ' + ' + d[1] + ' = ' + sum + '.');
+      if (sum === 7) {
+        st.disc = {};
+        st.players.forEach((q, k) => { const n = total(q.res); if (n > 7) st.disc[k] = Math.floor(n / 2); });
+        st.after = 'main';
+        st.step = Object.keys(st.disc).length ? 'discard' : 'robber';
+        log(st, 'Sept ! Le Saboteur entre en scène.');
+      } else {
+        produce(st, sum);
+        st.step = 'main';
+      }
+      st.ver++;
+      return null;
+    }
+
+    // ----- Saboteur -----
+    if (a.t === 'robber') {
+      if (st.step !== 'robber') return 'Ce n\'est pas le moment de déplacer le Saboteur.';
+      if (!Number.isInteger(a.h) || !st.hexes[a.h]) return 'Tuile inconnue.';
+      if (a.h === st.robber) return 'Le Saboteur doit changer de tuile.';
+      const vics = victims(st, i, a.h);
+      let from = -1;
+      if (vics.length) {
+        from = vics.length === 1 && !Number.isInteger(a.from) ? vics[0] : a.from;
+        if (!vics.includes(from)) return 'Choisissez à qui voler une carte.';
+      }
+      st.robber = a.h;
+      emit(st, { t: 'robber', who: i, h: a.h });
+      let r = null;
+      if (from >= 0) {
+        const q = st.players[from], bag = [];
+        RES.forEach(k => { for (let n = 0; n < q.res[k]; n++) bag.push(k); });
+        r = bag[Math.floor(rngDefault() * bag.length)];
+        q.res[r]--; p.res[r]++;
+        emit(st, { t: 'steal', who: i, from, r, priv: [i, from] });
+        log(st, p.name + ' place le Saboteur et vole une carte à ' + q.name + '.');
+      } else log(st, p.name + ' place le Saboteur sur ' + TERRAIN_NAMES[st.hexes[a.h].t].toLowerCase() + '.');
+      st.step = st.after || 'main';
+      st.ver++;
+      return null;
+    }
+
+    // ----- Cartes de progrès (avant ou après le lancer) -----
+    if (a.t === 'dev') {
+      if (st.step !== 'roll' && st.step !== 'main') return 'Ce n\'est pas le moment.';
+      if (!DEV_NAMES[a.k] || a.k === 'vp') return 'Carte inconnue.';
+      if (st.devPlayed) return 'Une seule carte de progrès par tour.';
+      const idx = p.dev.findIndex(d => d.k === a.k && d.t < st.turnNo);
+      if (idx < 0) return p.dev.some(d => d.k === a.k) ? 'Une carte achetée ce tour-ci se joue au tour suivant.' : 'Vous n\'avez pas cette carte.';
+      let extra = {};
+      if (a.k === 'plenty') {
+        if (!Array.isArray(a.res) || a.res.length !== 2 || !a.res.every(isRes)) return 'Choisissez deux ressources.';
+        const want = emptyRes(); a.res.forEach(r => want[r]++);
+        if (!has(st.bank, want)) return 'La banque n\'en a pas assez.';
+        RES.forEach(r => { st.bank[r] -= want[r]; p.res[r] += want[r]; });
+        extra = { res: a.res.slice() };
+      } else if (a.k === 'mono') {
+        if (!isRes(a.res)) return 'Choisissez une ressource.';
+        let n = 0;
+        st.players.forEach((q, k) => { if (k !== i) { n += q.res[a.res]; q.res[a.res] = 0; } });
+        p.res[a.res] += n;
+        extra = { res: a.res, got: n };
+      }
+      p.dev.splice(idx, 1);
+      st.devPlayed = true;
+      if (a.k === 'knight') {
+        p.knights++;
+        st.after = st.step; st.step = 'robber';
+        updateArmy(st, i);
+      } else if (a.k === 'road') {
+        st.free = Math.min(2, p.left.road);
+        st.after = st.step;
+        if (st.free > 0 && spots(st, i, 'road').length) st.step = 'roads'; else st.free = 0;
+      }
+      emit(st, Object.assign({ t: 'dev', who: i, k: a.k }, extra));
+      log(st, p.name + ' joue ' + DEV_NAMES[a.k] + (a.k === 'plenty' ? ' : ' + a.res.map(r => RES_NAMES[r]).join(' et ') : a.k === 'mono' ? ' sur le ' + RES_NAMES[a.res] + ' (' + extra.got + ' cartes)' : '') + '.');
+      checkWin(st, i);
+      st.ver++;
+      return null;
+    }
+
+    // ----- Rails gratuits (Concession) -----
+    if (st.step === 'roads') {
+      if (a.t === 'done') { st.free = 0; st.step = st.after || 'main'; st.ver++; return null; }
+      if (a.t !== 'build' || a.k !== 'road') return 'Posez vos rails gratuits (ou arrêtez).';
+      if (!Number.isInteger(a.at) || !canRoad(st, i, a.at)) return 'Un rail prolonge votre réseau, sur un côté libre.';
+      st.roads[a.at] = i; p.left.road--; st.free--;
+      emit(st, { t: 'build', who: i, k: 'road', at: a.at, free: true });
+      log(st, p.name + ' pose un rail gratuit.');
+      updateLongest(st);
+      if (st.free <= 0 || !p.left.road || !spots(st, i, 'road').length) { st.free = 0; st.step = st.after || 'main'; }
+      checkWin(st, i);
+      st.ver++;
+      return null;
+    }
+
+    if (st.step === 'discard') return 'On attend les défausses.';
+    if (st.step === 'robber') return 'Déplacez d\'abord le Saboteur.';
+    if (st.step === 'roll') return 'Lancez d\'abord les dés.';
+
+    // ----- Construire -----
+    if (a.t === 'build') {
+      const k = a.k;
+      if (!COST[k] || k === 'dev') return 'Construction inconnue.';
+      if (!p.left[k]) return 'Vous n\'avez plus de ' + BUILD_NAMES[k] + ' en réserve.';
+      if (!has(p.res, COST[k])) return 'Pas assez de ressources.';
+      if (!Number.isInteger(a.at)) return 'Emplacement inconnu.';
+      if (k === 'road') {
+        if (!canRoad(st, i, a.at)) return 'Un rail prolonge votre réseau, sur un côté libre.';
+        st.roads[a.at] = i;
+      } else if (k === 'settle') {
+        if (!canSettle(st, i, a.at)) return 'Une gare se pose au bout de vos rails, à deux côtés au moins de toute autre gare.';
+        st.builds[a.at] = [i, 1];
+      } else {
+        if (!canCity(st, i, a.at)) return 'Une usine remplace une de vos gares.';
+        st.builds[a.at] = [i, 2]; p.left.settle++;
+      }
+      pay(st, i, COST[k]); p.left[k]--;
+      emit(st, { t: 'build', who: i, k, at: a.at });
+      log(st, p.name + ' construit ' + (k === 'city' ? 'une usine' : k === 'settle' ? 'une gare' : 'un rail') + '.');
+      if (k !== 'city') updateLongest(st);
+      checkWin(st, i);
+      st.ver++;
+      return null;
+    }
+    if (a.t === 'buy') {
+      if (!st.deck.length) return 'Il n\'y a plus de cartes de progrès.';
+      if (!has(p.res, COST.dev)) return 'Pas assez de ressources.';
+      pay(st, i, COST.dev);
+      const k = st.deck.pop();
+      p.dev.push({ k, t: st.turnNo });
+      emit(st, { t: 'buy', who: i, k, priv: [i] });
+      log(st, p.name + ' achète une carte de progrès.');
+      checkWin(st, i);
+      st.ver++;
+      return null;
+    }
+    if (a.t === 'bank') {
+      if (!isRes(a.give) || !isRes(a.get) || a.give === a.get) return 'Échange inconnu.';
+      const n = ratio(st, i, a.give);
+      if (p.res[a.give] < n) return 'Il faut ' + n + ' ' + RES_NAMES[a.give] + '.';
+      if (st.bank[a.get] < 1) return 'La banque n\'a plus de ' + RES_NAMES[a.get] + '.';
+      p.res[a.give] -= n; st.bank[a.give] += n; p.res[a.get]++; st.bank[a.get]--;
+      emit(st, { t: 'bank', who: i, give: a.give, get: a.get, k: n });
+      log(st, p.name + ' échange ' + n + ' ' + RES_NAMES[a.give] + ' contre 1 ' + RES_NAMES[a.get] + ' à la banque.');
+      st.ver++;
+      return null;
+    }
+    if (a.t === 'offer') {
+      const give = cleanRes(a.give), want = cleanRes(a.want);
+      if (!give || !want || !total(give) || !total(want)) return 'Indiquez ce que vous donnez et ce que vous voulez.';
+      if (RES.some(r => give[r] && want[r])) return 'Une même ressource ne peut pas être des deux côtés.';
+      if (!has(p.res, give)) return 'Vous n\'avez pas ces cartes.';
+      st.offer = { id: ++st.oid, from: i, give, want, resp: {} };
+      emit(st, { t: 'offer', who: i, give, want });
+      log(st, p.name + ' propose ' + resText(give) + ' contre ' + resText(want) + '.');
+      st.ver++;
+      return null;
+    }
+    if (a.t === 'deal') {
+      const o = st.offer, k = a.with;
+      if (!o || o.id !== a.id || o.from !== i) return 'Cette offre n\'est plus d\'actualité.';
+      if (!Number.isInteger(k) || o.resp[k] !== true) return 'Ce joueur n\'a pas accepté.';
+      const q = st.players[k];
+      if (!has(p.res, o.give)) return 'Vous n\'avez plus ces cartes.';
+      if (!has(q.res, o.want)) { o.resp[k] = false; st.ver++; return q.name + ' n\'a plus ces cartes.'; }
+      RES.forEach(r => { p.res[r] += o.want[r] - o.give[r]; q.res[r] += o.give[r] - o.want[r]; });
+      st.offer = null;
+      emit(st, { t: 'trade', a: i, b: k, give: o.give, want: o.want });
+      log(st, p.name + ' et ' + q.name + ' échangent ' + resText(o.give) + ' contre ' + resText(o.want) + '.');
+      st.ver++;
+      return null;
+    }
+    if (a.t === 'cancel') { st.offer = null; st.ver++; return null; }
+    if (a.t === 'end') {
+      log(st, p.name + ' termine son tour.');
+      nextTurn(st);
+      st.ver++;
+      return null;
+    }
+    return 'Action inconnue.';
+  }
+
+  // Nombre de cartes d'un joueur (dans une vue, les cartes des autres sont cachées : on a leur nombre).
+  const cardsOf = p => p.res ? total(p.res) : (p.n || 0);
+  // Joueurs à qui l'on peut voler en plaçant le Saboteur sur la tuile h.
+  function victims(st, i, h) {
+    const g = geo(st.hexes), out = [];
+    (g.hv[h] || []).forEach(v => { const b = bAt(st, v); if (b && b[0] !== i && !out.includes(b[0]) && cardsOf(st.players[b[0]]) > 0) out.push(b[0]); });
+    return out;
+  }
+
+  /* ===== Vue d'un joueur : ses cartes ; des autres, seulement le nombre (tout à la fin) ===== */
+  function view(st, me) {
+    const open = st.phase === 'over';
+    const ev = (st.ev || []).map(e => {
+      if (!e.priv || e.priv.includes(me) || open) { const c = Object.assign({}, e); delete c.priv; return c; }
+      const c = Object.assign({}, e); delete c.priv; delete c.r; delete c.k; if (e.t === 'buy') c.k = null; return c;
+    });
+    return {
+      ver: st.ver, phase: st.phase, me, turn: st.turn, step: st.step, win: st.win, layout: st.layout,
+      hexes: st.hexes.map(h => Object.assign({}, h)), ports: st.ports.map(p => Object.assign({}, p)), robber: st.robber,
+      builds: JSON.parse(JSON.stringify(st.builds)), roads: Object.assign({}, st.roads), bank: Object.assign({}, st.bank), deck: st.deck.length,
+      si: st.si, order: st.order.slice(), lastV: st.lastV, turnNo: st.turnNo, dice: st.dice ? st.dice.slice() : null,
+      disc: Object.assign({}, st.disc), after: st.after, free: st.free, devPlayed: st.devPlayed,
+      offer: st.offer ? JSON.parse(JSON.stringify(st.offer)) : null,
+      longest: st.longest, army: st.army, lens: st.lens.slice(), winner: st.winner,
+      players: st.players.map((p, k) => {
+        const mine = k === me || open;
+        return { name: p.name, bot: p.bot, pid: p.pid, sub: p.sub, n: total(p.res), res: mine ? Object.assign({}, p.res) : null,
+          devN: p.dev.length, dev: mine ? p.dev.map(d => Object.assign({}, d)) : null, knights: p.knights, left: Object.assign({}, p.left),
+          vp: publicVP(st, k), vpAll: mine ? vp(st, k) : null };
+      }),
+      last: ev.length ? ev[ev.length - 1] : st.last, ev, log: st.log.slice(-10)
+    };
+  }
+
+  /* ===== Bots =====
+     Trois niveaux (opts.level 0, 1, 2). Ils ne regardent que ce qu'un joueur voit (leurs cartes,
+     le plateau, le nombre de cartes des autres). Ils ne proposent pas d'échanges aux joueurs,
+     mais répondent à ceux qu'on leur propose et commercent avec la banque. */
+  function prodOf(st, p) {
+    const g = geo(st.hexes), pr = emptyRes();
+    for (const v in st.builds) {
+      const b = st.builds[v];
+      if (b[0] !== p) continue;
+      g.V[+v].hexes.forEach(h => { const x = st.hexes[h], r = TERRAIN[x.t]; if (r && x.n) pr[r] += (PIPS[x.n] || 0) * b[1] * (h === st.robber ? 0.3 : 1); });
+    }
+    return pr;
+  }
+  // Valeur d'un coin pour y poser une gare.
+  function spotValue(st, p, v, pr) {
+    const g = geo(st.hexes);
+    pr = pr || prodOf(st, p);
+    let val = 0;
+    const seen = {};
+    g.V[v].hexes.forEach(h => {
+      const x = st.hexes[h], r = TERRAIN[x.t];
+      if (!r || !x.n) return;
+      const pip = (PIPS[x.n] || 0) * (h === st.robber ? 0.4 : 1);
+      val += pip * (r === 'b' || r === 'c' ? 1.1 : 1);
+      if (!pr[r] && !seen[r]) val += 2.2;
+      seen[r] = 1;
+    });
+    st.ports.forEach(pt => {
+      const e = g.Ed[pt.e];
+      if (e.a !== v && e.b !== v) return;
+      val += pt.k === 'any' ? 1.5 : (pr[pt.k] || 0) >= 5 || seen[pt.k] ? 2.5 : 0.8;
+    });
+    return val;
+  }
+  const missing = (res, cost) => RES.reduce((n, r) => n + Math.max(0, (cost[r] || 0) - (res[r] || 0)), 0);
+
+  // Meilleur chemin de rails vers un coin où poser une gare (jusqu'à 3 rails).
+  function roadPlan(st, p) {
+    const g = geo(st.hexes), pr = prodOf(st, p);
+    const startV = new Set();
+    for (const k in st.roads) if (st.roads[k] === p) { const e = g.Ed[+k]; [e.a, e.b].forEach(v => { const b = bAt(st, v); if (!b || b[0] === p) startV.add(v); }); }
+    for (const v in st.builds) if (st.builds[v][0] === p) startV.add(+v);
+    let best = null, bv = -Infinity;
+    const seen = {}, queue = [];
+    startV.forEach(v => { seen[v] = 1; queue.push({ v, d: 0, first: -1 }); });
+    while (queue.length) {
+      const cur = queue.shift();
+      if (cur.d >= 3) continue;
+      for (const e of g.V[cur.v].edges) {
+        if (st.roads[e] !== undefined) continue;
+        const u = other(g.Ed[e], cur.v);
+        if (seen[u]) continue;
+        const bu = bAt(st, u);
+        if (bu && bu[0] !== p) continue;
+        seen[u] = 1;
+        const first = cur.first < 0 ? e : cur.first;
+        if (freeSpot(st, u)) { const val = spotValue(st, p, u, pr) - (cur.d + 1) * 2.2; if (val > bv) { bv = val; best = first; } }
+        queue.push({ v: u, d: cur.d + 1, first });
+      }
+    }
+    if (best === null) {
+      // Pas de coin libre en vue : un rail qui allonge la ligne (pour la Grande ligne).
+      const rs = spots(st, p, 'road');
+      if (!rs.length) return null;
+      let bl = -1;
+      rs.forEach(e => { st.roads[e] = p; const n = roadLen(st, p); delete st.roads[e]; if (n > bl) { bl = n; best = e; } });
+      return { e: best, val: -5 };
+    }
+    return { e: best, val: bv };
+  }
+  function bestSpot(st, p, list, R, noise) {
+    let best = -1, bv = -Infinity;
+    const pr = prodOf(st, p);
+    list.forEach(v => { const val = spotValue(st, p, v, pr) + R() * (noise || 0.01); if (val > bv) { bv = val; best = v; } });
+    return best;
+  }
+  // Ce que le bot cherche à construire, dans l'ordre.
+  function goals(st, p) {
+    const q = st.players[p], out = [];
+    if (q.left.city && spots(st, p, 'city').length) out.push('city');
+    if (q.left.settle && spots(st, p, 'settle').length) out.push('settle');
+    else if (q.left.road && q.left.settle) out.push('road');
+    if (st.deck.length) out.push('dev');
+    return out;
+  }
+  // Un échange avec la banque qui rapproche de l'objectif, ou null.
+  function bankStep(st, p, cost) {
+    const q = st.players[p];
+    const short = RES.filter(r => (q.res[r] || 0) < (cost[r] || 0) && st.bank[r] > 0);
+    if (!short.length) return null;
+    const need = missing(q.res, cost);
+    let can = 0, giveR = null;
+    RES.forEach(r => {
+      const spare = q.res[r] - (cost[r] || 0), n = ratio(st, p, r);
+      if (spare >= n) { can += Math.floor(spare / n); if (!giveR || spare - n > q.res[giveR] - (cost[giveR] || 0) - ratio(st, p, giveR)) giveR = r; }
+    });
+    if (can < need || !giveR) return null;
+    return { t: 'bank', give: giveR, get: short[0] };
+  }
+  function discardPick(st, p, n) {
+    const q = st.players[p], res = Object.assign({}, q.res), out = emptyRes();
+    const gl = goals(st, p), keep = gl.length ? COST[gl[0]] : {};
+    for (let k = 0; k < n; k++) {
+      let r = RES.filter(x => res[x] > 0).sort((a, b) => (res[b] - (keep[b] || 0)) - (res[a] - (keep[a] || 0)))[0];
+      res[r]--; out[r]++;
+    }
+    return out;
+  }
+  function robberPick(st, p) {
+    const g = geo(st.hexes);
+    let best = -1, bv = -Infinity, from = -1;
+    st.hexes.forEach((h, hi) => {
+      if (hi === st.robber) return;
+      let val = 0, mine = false;
+      g.hv[hi].forEach(v => {
+        const b = bAt(st, v);
+        if (!b) return;
+        if (b[0] === p) mine = true;
+        else val += (PIPS[h.n] || 0) * b[1] * (1 + publicVP(st, b[0]) / 4) + (total(st.players[b[0]].res) ? 1 : 0);
+      });
+      if (mine) val -= 20;
+      if (val > bv) { bv = val; best = hi; }
+    });
+    const vs = victims(st, p, best);
+    if (vs.length) from = vs.sort((a, b) => publicVP(st, b) - publicVP(st, a) || total(st.players[b].res) - total(st.players[a].res))[0];
+    return { t: 'robber', h: best, from };
+  }
+  const playable = (st, p, k) => !st.devPlayed && st.players[p].dev.some(d => d.k === k && d.t < st.turnNo);
+  const robberOnMe = (st, p) => geo(st.hexes).hv[st.robber].some(v => { const b = bAt(st, v); return b && b[0] === p; });
+
+  // Réponse d'un bot à une offre.
+  function replyFor(st, p, R, level) {
+    const o = st.offer, q = st.players[p];
+    if (!has(q.res, o.want)) return { t: 'reply', id: o.id, ok: false };
+    if (publicVP(st, o.from) >= st.win - 2 && level >= 1) return { t: 'reply', id: o.id, ok: false };
+    if (level === 0) return { t: 'reply', id: o.id, ok: R() < 0.35 };
+    const gl = goals(st, p);
+    const cost = gl.length ? COST[gl[0]] : COST.dev;
+    const after = emptyRes();
+    RES.forEach(r => { after[r] = q.res[r] - o.want[r] + o.give[r]; });
+    const before = missing(q.res, cost), now = missing(after, cost);
+    const gain = total(o.give) - total(o.want);
+    const ok = now < before ? gain >= -1 : now === before && gain >= 1;
+    return { t: 'reply', id: o.id, ok };
+  }
+
+  function botAction(st, i, opts, rng) {
+    opts = opts || {};
+    const R = rng || rngDefault;
+    const level = opts.level == null ? 1 : opts.level;
+    if (st.phase === 'over') return null;
+    const q = st.players[i];
+    if (st.step === 'discard' && st.disc[i]) return { t: 'discard', res: discardPick(st, i, st.disc[i]) };
+    if (st.offer && st.offer.from !== i && st.offer.resp[i] === undefined && st.turn !== i) return replyFor(st, i, R, level);
+    if (st.turn !== i) return null;
+    if (st.phase === 'setup') {
+      if (st.step === 'settle') return { t: 'settle', v: bestSpot(st, i, spots(st, i, 'settle'), R, level === 0 ? 6 : level === 1 ? 1.5 : 0.01) };
+      // Rail vers le meilleur coin libre à deux pas.
+      const g = geo(st.hexes);
+      let best = -1, bv = -Infinity;
+      spots(st, i, 'road').forEach(e => {
+        const u = other(g.Ed[e], st.lastV);
+        let val = R() * 0.5;
+        g.V[u].adj.forEach(w => { if (w !== st.lastV && freeSpot(st, w)) val = Math.max(val, spotValue(st, i, w) + R() * 0.5); });
+        if (val > bv) { bv = val; best = e; }
+      });
+      return { t: 'road', e: best };
+    }
+    if (st.step === 'discard') return null;
+    if (st.step === 'robber') return robberPick(st, i);
+    if (st.step === 'roads') { const pl = roadPlan(st, i); return pl && pl.e >= 0 ? { t: 'build', k: 'road', at: pl.e } : { t: 'done' }; }
+    if (st.step === 'roll') {
+      if (level >= 1 && playable(st, i, 'knight') && (robberOnMe(st, i) || (level >= 2 && q.knights >= 2 && st.army !== i))) return { t: 'dev', k: 'knight' };
+      return { t: 'roll' };
+    }
+    // ----- Tour principal -----
+    if (st.acts > 40) return { t: 'end' };
+    if (st.offer && st.offer.from === i) return { t: 'cancel' };
+    const gl = goals(st, i);
+    // Cartes de progrès
+    if (!st.devPlayed && level >= 1) {
+      if (playable(st, i, 'knight') && (robberOnMe(st, i) || q.knights + 1 >= 3 && st.army !== i)) return { t: 'dev', k: 'knight' };
+      if (playable(st, i, 'road') && q.left.road && gl.includes('road')) return { t: 'dev', k: 'road' };
+      if (playable(st, i, 'plenty') && gl.length) {
+        const cost = COST[gl[0]], need = [];
+        RES.forEach(r => { for (let n = q.res[r]; n < (cost[r] || 0); n++) need.push(r); });
+        if (need.length && need.length <= 2) {
+          while (need.length < 2) need.push(RES.slice().sort((a, b) => q.res[a] - q.res[b])[0]);
+          const want = emptyRes(); need.forEach(r => want[r]++);
+          if (has(st.bank, want)) return { t: 'dev', k: 'plenty', res: need };
+        }
+      }
+      if (playable(st, i, 'mono')) {
+        const others = st.players.reduce((n, p, k) => n + (k === i ? 0 : total(p.res)), 0);
+        if (others >= 7) { const pr = prodOf(st, i); return { t: 'dev', k: 'mono', res: RES.slice().sort((a, b) => pr[a] - pr[b])[0] }; }
+      }
+    }
+    if (level === 0 && R() < 0.25) return { t: 'end' };
+    for (const k of gl) {
+      const cost = COST[k];
+      if (has(q.res, cost)) {
+        if (k === 'dev') return { t: 'buy' };
+        if (k === 'city') return { t: 'build', k, at: bestSpot(st, i, spots(st, i, 'city'), R) };
+        if (k === 'settle') return { t: 'build', k, at: bestSpot(st, i, spots(st, i, 'settle'), R) };
+        const pl = roadPlan(st, i);
+        if (pl && pl.e >= 0 && (pl.val > -5 || total(q.res) > 7)) return { t: 'build', k: 'road', at: pl.e };
+        continue;
+      }
+      if (k === 'road') { const pl = roadPlan(st, i); if (!pl || pl.val <= -5) continue; }
+      if (level >= 1) { const b = bankStep(st, i, cost); if (b) return b; }
+      // Ne pas gaspiller sur un objectif secondaire si le premier est proche.
+      if (k !== 'dev' && missing(q.res, cost) <= 1 && level >= 2) break;
+    }
+    // Trop de cartes (risque de 7) : convertir quelque chose.
+    if (total(q.res) > 7 && st.deck.length && has(q.res, COST.dev)) return { t: 'buy' };
+    return { t: 'end' };
+  }
+
+  // Qui doit agir maintenant parmi les bots (ou -1) : défausses, réponses aux offres, joueur du tour.
+  function botDue(st) {
+    if (st.phase === 'over') return -1;
+    if (st.step === 'discard') {
+      for (const k in st.disc) if (st.players[+k].bot) return +k;
+      return -1;
+    }
+    if (st.offer) {
+      const k = st.players.findIndex((p, j) => p.bot && j !== st.offer.from && st.offer.resp[j] === undefined);
+      if (k >= 0) return k;
+      if (!st.players[st.offer.from].bot) return -1;
+    }
+    return st.players[st.turn].bot ? st.turn : -1;
+  }
+  // Coup de secours (ne jamais bloquer une partie).
+  function fallback(st, i) {
+    if (st.step === 'discard' && st.disc[i]) return { t: 'discard', res: discardPick(st, i, st.disc[i]) };
+    if (st.offer && st.offer.from !== i && st.turn !== i) return { t: 'reply', id: st.offer.id, ok: false };
+    if (st.turn !== i) return null;
+    if (st.phase === 'setup') return st.step === 'settle' ? { t: 'settle', v: spots(st, i, 'settle')[0] } : { t: 'road', e: spots(st, i, 'road')[0] };
+    if (st.step === 'roll') return { t: 'roll' };
+    if (st.step === 'robber') return { t: 'robber', h: st.robber === 0 ? 1 : 0, from: victims(st, i, st.robber === 0 ? 1 : 0)[0] };
+    if (st.step === 'roads') return { t: 'done' };
+    return { t: 'end' };
+  }
+  // Joueur dont on attend le coup (pour l'affichage) : celui du tour.
+  const actor = st => st.phase === 'over' ? -1 : st.turn;
+
+  const api = { MAXP, MINP, WIN, WINS, RES, RES_NAMES, TERRAIN, TERRAIN_NAMES, COST, PIECES, DEV_NAMES, BUILD_NAMES, PIPS, LAYOUTS,
+    geo, center, edgeOf, total, has, emptyRes, resText, freeSpot, canSettle, canRoad, canCity, spots, ratio, publicVP, vp, roadLen,
+    victims, newGame, apply, view, botAction, botDue, fallback, actor };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.VapeurEngine = api;
+})(typeof window !== 'undefined' ? window : this);
