@@ -26,7 +26,7 @@ function create({ supabaseUrl, jwtSecret }){
         let r;
         if(jwtSecret) r = await J.jwtVerify(token, new TextEncoder().encode(jwtSecret), { issuer, audience:'authenticated' });
         else {
-          jwks = jwks || J.createRemoteJWKSet(new URL(issuer + '/.well-known/jwks.json'));
+          jwks = jwks || J.createRemoteJWKSet(new URL(issuer + '/.well-known/jwks.json'), { timeoutDuration:2500 });
           r = await J.jwtVerify(token, jwks, { issuer, audience:'authenticated' });
         }
         return typeof r.payload.sub==='string' ? { uid:r.payload.sub } : null;

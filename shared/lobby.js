@@ -4,6 +4,7 @@
 // à chaque affichage, les emplacements suivants de la page :
 //   <div data-tablee-public="senat"></div>   bouton « Partie rapide » + parties ouvertes de ce jeu
 //   <div data-tablee-public=""></div>        sur l'accueil : tous les jeux (avec un choix du jeu)
+//   <p data-tablee-wait></p>                 chez un invité sans hôte : ce qui bloque, si le serveur est injoignable
 //   <div data-tablee-pubflag></div>          dans le salon d'attente : case « Salon public » du chef de salle
 // Un bloc marqué data-tablee-panel (et caché au départ) est montré seulement si un serveur de jeu est configuré.
 //
@@ -148,6 +149,8 @@ function paint(only){
     const html = flagHTML();
     if(el.innerHTML!==html) el.innerHTML = html;
   });
+  const w = S.waiting();
+  if(w) document.querySelectorAll('[data-tablee-wait]').forEach(el => { if(el.textContent!==w) el.textContent = w; });
   document.querySelectorAll('[data-tablee-panel]').forEach(el => { el.hidden = false; });
 }
 
