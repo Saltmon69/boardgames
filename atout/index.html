@@ -60,7 +60,7 @@ input,select{width:100%;font:600 16px 'Nunito Sans',sans-serif;color:var(--ink);
 /* ----- Cartes (dessins originaux) ----- */
 .cd{position:relative;display:inline-block;width:var(--cw);height:calc(var(--cw)*1.4);padding:0;border:0;background:none;border-radius:calc(var(--cw)*.09);flex:0 0 auto;
   box-shadow:0 3px 8px #0007;transition:transform .15s,box-shadow .15s,opacity .15s,filter .15s;font:inherit;color:inherit}
-.cd svg{display:block;width:100%;height:100%}
+.cd>svg{display:block;width:100%;height:100%}
 button.cd{cursor:pointer;touch-action:manipulation}
 .hand .cd.can{box-shadow:0 0 0 2px #8fe0a8,0 6px 14px #0008}
 .hand .cd.dim{filter:brightness(.62) saturate(.6)}
@@ -186,13 +186,13 @@ button.cd{cursor:pointer;touch-action:manipulation}
 </style>
 </head>
 <body>
-<!-- Les quatre couleurs, dessinées une fois et réutilisées partout. -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="su0" viewBox="-11 -12 22 24"><path d="M0-11C4-5 10-2 10 3 10 8 4 9 1 6L3 11H-3L-1 6C-4 9-10 8-10 3-10-2-4-5 0-11Z"/></symbol>
-  <symbol id="su1" viewBox="-11 -12 22 24"><path d="M0-3C-3-9-10-7-10-1-10 5-4 8 0 11 4 8 10 5 10-1 10-7 3-9 0-3Z"/></symbol>
-  <symbol id="su2" viewBox="-11 -12 22 24"><path d="M0-11 8 0 0 11-8 0Z"/></symbol>
-  <symbol id="su3" viewBox="-11 -12 22 24"><circle cx="0" cy="-5" r="4.6"/><circle cx="-5" cy="2" r="4.6"/><circle cx="5" cy="2" r="4.6"/><path d="M-1 2-3 11H3L1 2Z"/></symbol>
-</svg>
+<!-- Les quatre couleurs, dessinées une fois (centrées sur 0, 22 × 24) et réutilisées partout. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <g id="su0"><path d="M0-11C4-5 10-2 10 3 10 8 4 9 1 6L3 11H-3L-1 6C-4 9-10 8-10 3-10-2-4-5 0-11Z"/></g>
+  <g id="su1"><path d="M0-3C-3-9-10-7-10-1-10 5-4 8 0 11 4 8 10 5 10-1 10-7 3-9 0-3Z"/></g>
+  <g id="su2"><path d="M0-11 8 0 0 11-8 0Z"/></g>
+  <g id="su3"><circle cx="0" cy="-5" r="4.6"/><circle cx="-5" cy="2" r="4.6"/><circle cx="5" cy="2" r="4.6"/><path d="M-1 2-3 11H3L1 2Z"/></g>
+</defs></svg>
 <div class="wrap">
   <header class="top">
     <a class="back" href="../">← Tablée</a>
@@ -244,7 +244,8 @@ const SN = E.NAMES.suits;
 const RED = s => s===1 || s===2;
 
 /* ===== Dessins des cartes (originaux) ===== */
-const sym = (s, x, y, k, fill) => `<use href="#su${s}" x="${x - 11 * k}" y="${y - 12 * k}" width="${22 * k}" height="${24 * k}" fill="${fill}"/>`;
+// Une couleur centrée en (x, y), à l'échelle k (simple groupe déplacé : pas de cadre de symbole que le CSS pourrait agrandir).
+const sym = (s, x, y, k, fill) => `<use href="#su${s}" transform="translate(${x} ${y}) scale(${k})" fill="${fill}"/>`;
 const PIPS = {
   0:[[22,22],[48,22],[35,36],[22,50],[48,50],[22,77],[48,77]],
   1:[[22,22],[48,22],[35,35],[22,50],[48,50],[35,64],[22,77],[48,77]],
