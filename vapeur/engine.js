@@ -31,7 +31,19 @@
    bordés de mer et prolongent le réseau jusqu'aux îles ; rails et navires ne se relient que par
    une gare ou une usine. La première gare posée sur une île lointaine rapporte un Comptoir
    (1 point). Le Corsaire, sur la mer, bloque les navires des côtés de sa case : sur un 7 ou un
-   Détective, on déplace au choix le Saboteur (sur terre) ou le Corsaire (sur mer). */
+   Détective, on déplace au choix le Saboteur (sur terre) ou le Corsaire (sur mer).
+
+   Extension « Cités et Luddites » (option cities) :
+   - une usine sur une forêt, un pâturage ou une houillère produit 1 ressource et 1 marchandise
+     (papier, étoffe, acier) au lieu de 2 ressources ;
+   - avec des marchandises, on monte trois améliorations (niveau n : n marchandises, au plus 5,
+     avec au moins une usine) : Bourse (étoffe), Chambre (acier), Académie (papier). Au niveau 3,
+     chacune donne un avantage ; la première à atteindre le niveau 4 d'une amélioration prend sa
+     Métropole (2 points), reprise par celle qui atteint 5 avant elle ;
+   - un troisième dé : sur 1, 2 ou 3, les Luddites avancent d'une case ; à la 7e, ils attaquent.
+     Force : le nombre d'usines en jeu. Défense : les gardes armés. Gagné, le meilleur défenseur
+     reçoit 1 point (à égalité, chacun une ressource) ; perdu, les plus faibles défenseurs qui
+     ont une usine la voient redevenir une gare. Ensuite, tous les gardes sont désarmés. */
 (function (root) {
   'use strict';
 
@@ -46,6 +58,15 @@
   const ISLE_VP = 1;                     // Comptoir : première gare sur une île lointaine
   const DEV_NAMES = { knight: 'Détective', vp: 'Brevet', road: 'Concession', plenty: 'Subvention', mono: 'Cartel' };
   const BUILD_NAMES = { road: 'rail', ship: 'navire', settle: 'gare', city: 'usine' };
+  // Extension Cités et Luddites : marchandises, améliorations, gardes.
+  const COM = ['p', 't', 'a'];
+  const COM_NAMES = { p: 'papier', t: 'étoffe', a: 'acier' };
+  const COM_OF = { forest: 'p', pasture: 't', coal: 'a' };
+  const TRACK_NAMES = { t: 'Bourse', a: 'Chambre', p: 'Académie' };
+  const LUD_MAX = 7, GUARD_MAX = 6, IMP_MAX = 5;
+  COST.guard = { l: 1, f: 1 };     // engager un garde
+  COST.arm = { b: 1 };             // l'armer avant l'attaque
+  const emptyCom = () => ({ p: 0, t: 0, a: 0 });
   const PIPS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
 
   const LAYOUTS = {
@@ -276,7 +297,10 @@
     const st = {
       ver: 0, phase: 'setup', layout, win: WINS.includes(opts.win) ? opts.win : WIN,
       players: ps.map(p => ({ name: String(p.name || 'Compagnie').slice(0, 20), bot: !!p.bot, pid: p.pid || null, sub: false,
-        res: emptyRes(), dev: [], knights: 0, left: Object.assign({}, PIECES) })),
+        res: emptyRes(), dev: [], knights: 0, left: Object.assign({}, PIECES),
+        com: emptyCom(), imp: emptyCom(), gd: 0, ga: 0, hero: 0 })),
+      cities: opts.cities === true, lud: opts.cities === true ? { pos: 0, max: LUD_MAX, hits: 0 } : null,
+      metro: { p: -1, t: -1, a: -1 }, evd: 0,
       hexes, ports, robber: hexes.findIndex(h => h.t === 'moor'),
       builds: {}, roads: {}, ships: {}, pirate, isles: {}, bank, deck: shuffle(dev, R),
       order, si: 0, first, turn: order[0], step: 'settle', lastV: -1,
@@ -357,6 +381,8 @@
       if (pt.k === 'any') best = Math.min(best, 3);
       else if (pt.k === r) best = 2;
     });
+    // Bourse niveau 3 : 3 contre 1 pour toutes les ressources.
+    if (st.cities && st.players[p].imp && st.players[p].imp.t >= 3) best = Math.min(best, 3);
     return best;
   }
   function publicVP(st, p) {
@@ -365,6 +391,7 @@
     if (st.longest === p) n += 2;
     if (st.army === p) n += 2;
     for (const k in st.isles || {}) if (st.isles[k] === p) n += ISLE_VP;
+    if (st.cities) { COM.forEach(k => { if (st.metro[k] === p) n += 2; }); n += st.players[p].hero || 0; }
     return n;
   }
   const vpCards = (st, p) => st.players[p].dev.filter(d => d.k === 'vp').length;
@@ -427,7 +454,13 @@
     const flows = [];
     st.hexes.forEach((h, hi) => {
       if (h.n !== sum || hi === st.robber || !TERRAIN[h.t]) return;
-      g.hv[hi].forEach(v => { const b = bAt(st, v); if (b) flows.push({ h: hi, v, p: b[0], r: TERRAIN[h.t], n: b[1] }); });
+      g.hv[hi].forEach(v => {
+        const b = bAt(st, v);
+        if (!b) return;
+        // Cités et Luddites : une usine sur forêt, pâturage ou houillère donne 1 ressource + 1 marchandise.
+        const c = st.cities && b[1] === 2 ? COM_OF[h.t] || null : null;
+        flows.push({ h: hi, v, p: b[0], r: TERRAIN[h.t], n: c ? 1 : b[1], com: c });
+      });
     });
     // Banque à court : si plusieurs joueurs attendent une ressource qui manque, personne ne la reçoit ;
     // un seul joueur reçoit ce qui reste.
@@ -444,8 +477,24 @@
     });
     const got = st.players.map(() => emptyRes());
     out.forEach(f => { st.bank[f.r] -= f.n; st.players[f.p].res[f.r] += f.n; got[f.p][f.r] += f.n; });
-    emit(st, { t: 'prod', sum, flows: out.map(f => ({ h: f.h, v: f.v, p: f.p, r: f.r, n: f.n })) });
-    got.forEach((r, k) => { if (total(r)) log(st, st.players[k].name + ' reçoit ' + resText(r) + '.'); });
+    // Marchandises : pas de banque, toujours reçues.
+    const coms = flows.filter(f => f.com);
+    coms.forEach(f => { st.players[f.p].com[f.com]++; });
+    // Académie niveau 3 : qui ne reçoit rien prend la ressource qui lui manque le plus.
+    const sci = [];
+    if (st.cities) st.players.forEach((q, k) => {
+      if (q.imp.p < 3 || total(got[k]) || coms.some(f => f.p === k)) return;
+      const r = RES.filter(x => st.bank[x] > 0).sort((a, b) => q.res[a] - q.res[b])[0];
+      if (!r) return;
+      st.bank[r]--; q.res[r]++; got[k][r]++; sci.push({ p: k, r });
+    });
+    emit(st, { t: 'prod', sum, flows: out.map(f => ({ h: f.h, v: f.v, p: f.p, r: f.r, n: f.n })),
+      coms: coms.map(f => ({ h: f.h, p: f.p, c: f.com })), sci });
+    got.forEach((r, k) => {
+      const c = emptyCom(); coms.forEach(f => { if (f.p === k) c[f.com]++; });
+      const ct = COM.filter(x => c[x]).map(x => c[x] + ' ' + COM_NAMES[x]).join(', ');
+      if (total(r) || ct) log(st, st.players[k].name + ' reçoit ' + [total(r) ? resText(r) : '', ct].filter(Boolean).join(', ') + (sci.some(x => x.p === k) ? ' (Académie)' : '') + '.');
+    });
   }
 
   function nextTurn(st) {
@@ -484,6 +533,60 @@
     st.isles[id] = p;
     emit(st, { t: 'isle', who: p, at: v, isl: id });
     log(st, st.players[p].name + ' ouvre un comptoir sur une île lointaine (+' + ISLE_VP + ' point).');
+  }
+
+  /* ===== Cités et Luddites ===== */
+  const hasCity = (st, p) => Object.keys(st.builds).some(v => st.builds[v][0] === p && st.builds[v][1] === 2);
+  const cityPips = (st, v) => geo(st.hexes).V[v].hexes.reduce((n, h) => n + (PIPS[st.hexes[h].n] || 0), 0);
+  // Métropole : la première au niveau 4 la prend ; on la reprend en atteignant 5 avant son détenteur.
+  function updateMetro(st, p, k) {
+    const h = st.metro[k], lvl = st.players[p].imp[k];
+    if (lvl < 4 || h === p) return;
+    if (h >= 0 && !(lvl === IMP_MAX && st.players[h].imp[k] < IMP_MAX)) return;
+    st.metro[k] = p;
+    emit(st, { t: 'metro', who: p, k, from: h });
+    log(st, st.players[p].name + ' obtient la Métropole de la ' + TRACK_NAMES[k] + (h >= 0 ? ' (reprise à ' + st.players[h].name + ')' : '') + '.');
+  }
+  // Ressource la plus rare dans la main d'un joueur, s'il en reste à la banque.
+  function giveLeast(st, k) {
+    const q = st.players[k], r = RES.filter(x => st.bank[x] > 0).sort((a, b) => q.res[a] - q.res[b])[0];
+    if (r) { st.bank[r]--; q.res[r]++; }
+    return r || null;
+  }
+  // Attaque des Luddites : force = usines en jeu, défense = gardes armés (×2 avec la Chambre niveau 3).
+  function attack(st) {
+    const L = st.lud;
+    const str = Object.keys(st.builds).filter(v => st.builds[v][1] === 2).length;
+    const def = st.players.map(q => q.ga * (q.imp.a >= 3 ? 2 : 1));
+    const sum = def.reduce((a, b) => a + b, 0);
+    L.pos = 0; L.hits++;
+    const ev = { t: 'attack', str, def: sum, defs: def.slice() };
+    if (sum >= str) {
+      ev.won = true;
+      const max = Math.max(...def), top = def.map((d, k) => k).filter(k => max > 0 && def[k] === max);
+      if (top.length === 1) {
+        st.players[top[0]].hero++; ev.hero = top[0];
+        log(st, 'Les Luddites sont repoussés (' + sum + ' contre ' + str + '). ' + st.players[top[0]].name + ', meilleur défenseur, reçoit 1 point.');
+      } else {
+        ev.tie = top; ev.got = top.map(k => giveLeast(st, k));
+        log(st, 'Les Luddites sont repoussés (' + sum + ' contre ' + str + ').' + (top.length ? ' Les meilleurs défenseurs reçoivent chacun une ressource.' : ''));
+      }
+    } else {
+      ev.won = false;
+      const cand = st.players.map((q, k) => k).filter(k => hasCity(st, k));
+      const min = Math.min(...cand.map(k => def[k]));
+      ev.lost = [];
+      cand.filter(k => def[k] === min).forEach(k => {
+        const q = st.players[k];
+        if (q.left.settle <= 0) return;      // plus de gare en réserve : l'usine tient
+        const v = Object.keys(st.builds).map(Number).filter(x => st.builds[x][0] === k && st.builds[x][1] === 2).sort((a, b) => cityPips(st, a) - cityPips(st, b))[0];
+        st.builds[v] = [k, 1]; q.left.city++; q.left.settle--;
+        ev.lost.push({ p: k, v });
+      });
+      log(st, 'Les Luddites l\'emportent (' + sum + ' contre ' + str + ')' + (ev.lost.length ? ' : ' + ev.lost.map(x => st.players[x.p].name).join(', ') + ' perd une usine.' : '.'));
+    }
+    st.players.forEach(q => { q.ga = 0; });
+    emit(st, ev);
   }
 
   // Reste-t-il un côté où poser un rail ou un navire gratuit ?
@@ -580,8 +683,17 @@
       const R = rngDefault;
       const d = [1 + Math.floor(R() * 6), 1 + Math.floor(R() * 6)], sum = d[0] + d[1];
       st.dice = d;
-      emit(st, { t: 'roll', who: i, d });
+      // Cités et Luddites : le dé des événements (1, 2 ou 3 : les Luddites avancent).
+      const ev = st.cities ? 1 + Math.floor(R() * 6) : 0;
+      st.evd = ev;
+      emit(st, { t: 'roll', who: i, d, ev });
       log(st, p.name + ' lance ' + d[0] + ' + ' + d[1] + ' = ' + sum + '.');
+      if (ev && ev <= 3) {
+        st.lud.pos++;
+        emit(st, { t: 'lud', pos: st.lud.pos, max: st.lud.max });
+        log(st, st.lud.pos >= st.lud.max ? 'Les Luddites marchent sur les usines !' : 'Les Luddites avancent (' + st.lud.pos + ' / ' + st.lud.max + ').');
+        if (st.lud.pos >= st.lud.max) attack(st);
+      }
       if (sum === 7) {
         st.disc = {};
         st.players.forEach((q, k) => { const n = total(q.res); if (n > 7) st.disc[k] = Math.floor(n / 2); });
@@ -592,6 +704,7 @@
         produce(st, sum);
         st.step = 'main';
       }
+      checkWin(st, i);
       st.ver++;
       return null;
     }
@@ -689,7 +802,7 @@
     // ----- Construire -----
     if (a.t === 'build') {
       const k = a.k;
-      if (!COST[k] || k === 'dev') return 'Construction inconnue.';
+      if (!BUILD_NAMES[k]) return 'Construction inconnue.';
       if (!p.left[k]) return 'Vous n\'avez plus de ' + BUILD_NAMES[k] + ' en réserve.';
       if (!has(p.res, COST[k])) return 'Pas assez de ressources.';
       if (!Number.isInteger(a.at)) return 'Emplacement inconnu.';
@@ -711,6 +824,35 @@
       log(st, p.name + ' construit ' + (k === 'city' ? 'une usine' : k === 'settle' ? 'une gare' : k === 'ship' ? 'un navire' : 'un rail') + '.');
       if (k === 'settle') claimIsle(st, i, a.at);
       if (k !== 'city') updateLongest(st);
+      checkWin(st, i);
+      st.ver++;
+      return null;
+    }
+    if (a.t === 'imp' || a.t === 'guard' || a.t === 'arm') {
+      if (!st.cities) return 'Cette extension n\'est pas en jeu.';
+      if (a.t === 'imp') {
+        if (!COM.includes(a.k)) return 'Amélioration inconnue.';
+        const lvl = p.imp[a.k] + 1;
+        if (lvl > IMP_MAX) return 'Niveau maximum atteint.';
+        if (!hasCity(st, i)) return 'Il faut au moins une usine.';
+        if (p.com[a.k] < lvl) return 'Il faut ' + lvl + ' ' + COM_NAMES[a.k] + '.';
+        p.com[a.k] -= lvl; p.imp[a.k] = lvl;
+        emit(st, { t: 'imp', who: i, k: a.k, lvl });
+        log(st, p.name + ' porte sa ' + TRACK_NAMES[a.k] + ' au niveau ' + lvl + '.');
+        updateMetro(st, i, a.k);
+      } else if (a.t === 'guard') {
+        if (p.gd >= GUARD_MAX) return 'Vous avez déjà ' + GUARD_MAX + ' gardes.';
+        if (!has(p.res, COST.guard)) return 'Pas assez de ressources.';
+        pay(st, i, COST.guard); p.gd++;
+        emit(st, { t: 'guard', who: i, gd: p.gd });
+        log(st, p.name + ' engage un garde.');
+      } else {
+        if (p.ga >= p.gd) return p.gd ? 'Tous vos gardes sont déjà armés.' : 'Engagez d\'abord un garde.';
+        if (!has(p.res, COST.arm)) return 'Pas assez de ressources.';
+        pay(st, i, COST.arm); p.ga++;
+        emit(st, { t: 'arm', who: i, ga: p.ga });
+        log(st, p.name + ' arme un garde (' + p.ga + ' / ' + p.gd + ').');
+      }
       checkWin(st, i);
       st.ver++;
       return null;
@@ -797,6 +939,7 @@
       ver: st.ver, phase: st.phase, me, turn: st.turn, step: st.step, win: st.win, layout: st.layout,
       hexes: st.hexes.map(h => Object.assign({}, h)), ports: st.ports.map(p => Object.assign({}, p)), robber: st.robber,
       builds: JSON.parse(JSON.stringify(st.builds)), roads: Object.assign({}, st.roads),
+      cities: !!st.cities, lud: st.lud ? Object.assign({}, st.lud) : null, metro: Object.assign({}, st.metro || { p: -1, t: -1, a: -1 }), evd: st.evd || 0,
       ships: Object.assign({}, ships(st)), pirate: st.pirate === undefined ? -1 : st.pirate, isles: Object.assign({}, st.isles || {}), bank: Object.assign({}, st.bank), deck: st.deck.length,
       si: st.si, order: st.order.slice(), lastV: st.lastV, turnNo: st.turnNo, dice: st.dice ? st.dice.slice() : null,
       disc: Object.assign({}, st.disc), after: st.after, sbp: st.sbp, sbq: (st.sbq || []).slice(), actor: actor(st), free: st.free, devPlayed: st.devPlayed,
@@ -806,7 +949,9 @@
         const mine = k === me || open;
         return { name: p.name, bot: p.bot, pid: p.pid, sub: p.sub, n: total(p.res), res: mine ? Object.assign({}, p.res) : null,
           devN: p.dev.length, dev: mine ? p.dev.map(d => Object.assign({}, d)) : null, knights: p.knights, left: Object.assign({}, p.left),
-          vp: publicVP(st, k), vpAll: mine ? vp(st, k) : null };
+          vp: publicVP(st, k), vpAll: mine ? vp(st, k) : null,
+          com: mine && p.com ? Object.assign({}, p.com) : null, cn: p.com ? COM.reduce((n, x) => n + p.com[x], 0) : 0,
+          imp: Object.assign({}, p.imp || emptyCom()), gd: p.gd || 0, ga: p.ga || 0, hero: p.hero || 0 };
       }),
       last: ev.length ? ev[ev.length - 1] : st.last, ev, log: st.log.slice(-10)
     };
@@ -1027,6 +1172,11 @@
       }
     }
     if (level === 0 && R() < 0.25) return { t: 'end' };
+    // Cités et Luddites : améliorations dès que possible, gardes quand l'attaque approche.
+    if (st.cities) {
+      const c = cityBot(st, i, level, R);
+      if (c) return c;
+    }
     let plan;
     const planOf = () => plan === undefined ? (plan = roadPlan(st, i)) : plan;
     for (const k of gl) {
@@ -1048,6 +1198,21 @@
     // Trop de cartes (risque de 7) : convertir quelque chose.
     if (total(q.res) > 7 && st.deck.length && has(q.res, COST.dev)) return { t: 'buy' };
     return { t: 'end' };
+  }
+
+  function cityBot(st, i, level, R) {
+    const q = st.players[i];
+    if (hasCity(st, i)) {
+      const ks = COM.slice().sort((a, b) => q.com[b] - q.com[a] || q.imp[b] - q.imp[a]);
+      for (const k of ks) if (q.imp[k] < IMP_MAX && q.com[k] > q.imp[k] && (level > 0 || R() < 0.6)) return { t: 'imp', k };
+    }
+    const L = st.lud, near = L.pos >= L.max - (level >= 2 ? 3 : 2);
+    if (!near || level === 0 && R() < 0.5) return null;
+    const mine = Object.keys(st.builds).filter(v => st.builds[v][0] === i && st.builds[v][1] === 2).length;
+    if (!mine && level < 2) return null;
+    if (q.ga < q.gd && has(q.res, COST.arm)) return { t: 'arm' };
+    if (q.gd < Math.min(GUARD_MAX, mine + 1) && has(q.res, COST.guard) && total(q.res) >= 3) return { t: 'guard' };
+    return null;
   }
 
   // Qui doit agir maintenant parmi les bots (ou -1) : défausses, réponses aux offres, joueur du tour.
@@ -1080,7 +1245,7 @@
   // Joueur dont on attend le coup (pour l'affichage) : celui du tour.
   function actor(st) { return st.phase === 'over' ? -1 : st.step === 'special' ? st.sbp : st.turn; }
 
-  const api = { MAXP, MINP, WIN, WINS, layoutFor, RES, RES_NAMES, TERRAIN, TERRAIN_NAMES, COST, PIECES, DEV_NAMES, BUILD_NAMES, PIPS, LAYOUTS,
+  const api = { COM, COM_NAMES, COM_OF, TRACK_NAMES, LUD_MAX, GUARD_MAX, IMP_MAX, hasCity, MAXP, MINP, WIN, WINS, layoutFor, RES, RES_NAMES, TERRAIN, TERRAIN_NAMES, COST, PIECES, DEV_NAMES, BUILD_NAMES, PIPS, LAYOUTS,
     ISLE_VP, isLand,
     geo, center, edgeOf, total, has, emptyRes, resText, freeSpot, canSettle, canRoad, canShip, canCity, spots, isleOf, ratio, publicVP, vp, roadLen,
     victims, newGame, apply, view, botAction, botDue, fallback, actor };

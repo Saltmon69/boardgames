@@ -133,6 +133,23 @@ ul.seats li span:first-child{flex:1;font-weight:800}
 .r-l{background:linear-gradient(180deg,#9fbf72,#5f8340)}
 .r-b{background:linear-gradient(180deg,#e2c15e,#b08a2c)}
 .r-c{background:linear-gradient(180deg,#4a4540,#24211e)}
+.r-p{background:linear-gradient(180deg,#8a7a52,#5a4a2a)}
+.r-t{background:linear-gradient(180deg,#a8483a,#6a2a20)}
+.r-a{background:linear-gradient(180deg,#5c6a78,#323a44)}
+.rc.com{width:56px;border-style:dashed}
+.evd{width:34px;height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:20px;background:#2a221a;border:2px solid #6b4a2a;filter:drop-shadow(0 3px 4px #000a)}
+.evd.go{background:#7a2e1e;border-color:#ffb07a}
+.lud{display:flex;gap:3px;margin:4px 0 6px}
+.lud span{flex:1;height:14px;border-radius:4px;background:#2a221a;border:1px solid #4a3a2a}
+.lud span.on{background:#b8673a;border-color:#ffb07a}
+.lud span.last{background:#5a1a14}
+.lud span.last.on{background:#ff6a4a}
+.imp{display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;align-items:center;font-size:14px;margin:6px 0}
+.imp .dots{display:flex;gap:3px}
+.imp .dots i{width:10px;height:10px;border-radius:50%;background:#2a221a;border:1px solid #6b4a2a}
+.imp .dots i.on{background:#ffd36a}
+.imp .btn svg{width:16px;height:16px;vertical-align:-3px}
+.imp small{grid-column:1 / -1;color:var(--mute);font-size:12px;margin-top:-3px}
 .devs{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 260px}
 .dc{background:linear-gradient(180deg,#efe4cc,#d8c8a4);color:#2a1d12;border-radius:9px;padding:5px 9px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 8px #0008;border:2px solid #8a6a3a;font-size:14px}
 .dc b{font-family:'Playfair Display SC',serif}
@@ -268,6 +285,9 @@ const ICON = {
   f:'<path d="M-10 6l3-9h14l3 9z" fill="#a9b4c0" stroke="#2a2f36" stroke-width="1.2" stroke-linejoin="round"/><path d="M-7 -3l2-5h10l2 5z" fill="#c9d2dc" stroke="#2a2f36" stroke-width="1.2" stroke-linejoin="round"/><path d="M-6 3h12" stroke="#fff" stroke-width="1" opacity=".6"/>',
   l:'<g fill="#f4f1e6" stroke="#6b6650" stroke-width="1.1"><circle cx="-5" cy="1" r="5"/><circle cx="5" cy="1" r="5"/><circle cx="0" cy="-4" r="5.5"/><circle cx="0" cy="4" r="5"/></g><path d="M-3 -4q3 3 6 0M-4 2q4 3 8 0" fill="none" stroke="#b8b39a" stroke-width=".9"/>',
   b:'<g stroke="#6b4a12" stroke-width="1.1" fill="#f0cf6a"><path d="M0 11V-6" fill="none"/><ellipse cx="0" cy="-8" rx="2.4" ry="4"/><ellipse cx="-3.6" cy="-3" rx="2.2" ry="3.6" transform="rotate(-30 -3.6 -3)"/><ellipse cx="3.6" cy="-3" rx="2.2" ry="3.6" transform="rotate(30 3.6 -3)"/><ellipse cx="-3.6" cy="3" rx="2.2" ry="3.6" transform="rotate(-30 -3.6 3)"/><ellipse cx="3.6" cy="3" rx="2.2" ry="3.6" transform="rotate(30 3.6 3)"/></g>',
+  p:'<rect x="-8" y="-10" width="16" height="20" rx="2" fill="#f3ead2" stroke="#5a4a30" stroke-width="1.2"/><path d="M-4-5h8M-4-1h8M-4 3h5" stroke="#8a7a5a" stroke-width="1.2"/><path d="M-8 7q8 5 16 0" fill="none" stroke="#5a4a30" stroke-width="1"/>',
+  t:'<path d="M-11-6h13a4 6 0 0 1 0 12h-13z" fill="#b8473a" stroke="#3a1610" stroke-width="1.2"/><ellipse cx="2" cy="0" rx="4" ry="6" fill="#d86a5a" stroke="#3a1610" stroke-width="1.2"/><path d="M-11-2h12M-11 2h12" stroke="#f0b0a0" stroke-width=".8"/><circle cx="2" cy="0" r="1.4" fill="#3a1610"/>',
+  a:'<path d="M-11 6l4-10h14l4 10z" fill="#8a96a4" stroke="#1e242c" stroke-width="1.2" stroke-linejoin="round"/><path d="M-7-4h14" stroke="#dfe6ee" stroke-width="1.2"/><path d="M-5 1h10" stroke="#5a6470" stroke-width="1"/>',
   c:'<g stroke="#000" stroke-width="1.1" stroke-linejoin="round"><path d="M-10 6l2-7 6-3 5 4-1 6z" fill="#3a3632"/><path d="M0 7l2-8 6-2 3 6-3 4z" fill="#2a2724"/><path d="M-4 -2l3-7 6 1 1 6-5 2z" fill="#4a4540"/></g><path d="M-2 -7l3 1M4 -1l3 1" stroke="#9a948c" stroke-width="1"/>'
 };
 const resSVG = (r, cls) => `<svg viewBox="-12 -12 24 24" aria-hidden="true"${cls ? ` class="${cls}"` : ''}>${ICON[r]}</svg>`;
@@ -312,7 +332,7 @@ let NET = null;              // salon en ligne
 let botT = null;
 const UI = { flash:'', ov:null, mode:null, pick:null, rob:null, zoom:1, seen:0, hold:0, menuMsg:'', newAt:{},
   trade:{ give:E.emptyRes(), want:E.emptyRes(), bg:null, bw:null }, disc:E.emptyRes(), plenty:E.emptyRes(),
-  soloBots:+(ls('vapeur.bots') ?? 2), level:+(ls('vapeur.level') ?? 1), win:+(ls('vapeur.win') ?? 10), sea:ls('vapeur.sea')==='1', edge:'road' };
+  soloBots:+(ls('vapeur.bots') ?? 2), level:+(ls('vapeur.level') ?? 1), win:+(ls('vapeur.win') ?? 10), sea:ls('vapeur.sea')==='1', cities:ls('vapeur.cities')==='1', edge:'road' };
 if(!(UI.soloBots >= 1 && UI.soloBots < MAXP)) UI.soloBots = 2;
 if(!LEVELS[UI.level]) UI.level = 1;
 if(!E.WINS.includes(UI.win)) UI.win = 10;
@@ -349,7 +369,7 @@ function changed(){
 function botDelay(G0){
   const l = G0.last || {};
   if(l.t==='prod') return 900 + Math.min(10, (l.flows || []).length) * 90;
-  return { pirate:1000, isle:1200, special:700, roll:1300, build:850, robber:1000, steal:1100, discard:450, turn:900, reply:600, offer:900, title:1500, dev:1200, buy:900, bank:800, trade:1000, start:900 }[l.t] || 800;
+  return { lud:700, attack:2600, imp:900, metro:1500, guard:700, arm:600, pirate:1000, isle:1200, special:700, roll:1300, build:850, robber:1000, steal:1100, discard:450, turn:900, reply:600, offer:900, title:1500, dev:1200, buy:900, bank:800, trade:1000, start:900 }[l.t] || 800;
 }
 function scheduleBot(){
   clearTimeout(botT);
@@ -381,9 +401,9 @@ function save(){
 /* ===== Solo ===== */
 function startSolo(){
   const n = Math.max(1, Math.min(MAXP - 1, UI.soloBots));
-  ls('vapeur.bots', String(n)); ls('vapeur.level', String(UI.level)); ls('vapeur.win', String(UI.win)); ls('vapeur.sea', UI.sea ? '1' : '0');
+  ls('vapeur.bots', String(n)); ls('vapeur.level', String(UI.level)); ls('vapeur.win', String(UI.win)); ls('vapeur.sea', UI.sea ? '1' : '0'); ls('vapeur.cities', UI.cities ? '1' : '0');
   const players = [{ name:nick() || 'Ingénieur' }].concat(BOTS.slice(0, n).map(b => ({ name:b, bot:true })));
-  G = E.newGame(players, { win:UI.win, sea:UI.sea }); G.gid = rid(); G.level = LEVELS[UI.level].level;
+  G = E.newGame(players, { win:UI.win, sea:UI.sea, cities:UI.cities }); G.gid = rid(); G.level = LEVELS[UI.level].level;
   MODE = 'solo'; UI.ov = null; UI.hold = 0; UI.mode = null; resetSel(); UI.seen = 0;
   changed();
 }
@@ -399,8 +419,8 @@ const NK = window.TableeNet.create({
   game:'vapeur', maxPlayers:MAXP, bots:BOTS, engine:E,
   get:() => ({ G, V, NET, MODE }),
   set:o => { if('G' in o) G = o.G; if('V' in o) V = o.V; if('NET' in o) NET = o.NET; if('MODE' in o) MODE = o.MODE; },
-  extras:{ level:rec => LEVELS[rec.level] ? rec.level : 1, win:rec => E.WINS.includes(rec.win) ? rec.win : 10, sea:rec => rec.sea===true },
-  newGame:seats => { const g = E.newGame(seats, { win:NET.win, sea:NET.sea===true }); g.level = LEVELS[NET.level].level; return g; },
+  extras:{ level:rec => LEVELS[rec.level] ? rec.level : 1, win:rec => E.WINS.includes(rec.win) ? rec.win : 10, sea:rec => rec.sea===true, cities:rec => rec.cities===true },
+  newGame:seats => { const g = E.newGame(seats, { win:NET.win, sea:NET.sea===true, cities:NET.cities===true }); g.level = LEVELS[NET.level].level; return g; },
   skipVersion:a => a.t==='discard' || a.t==='reply',
   resetUI:() => { UI.ov = null; UI.hold = 0; UI.mode = null; resetSel(); UI.seen = 0; },
   onLeave:() => { clearTimeout(botT); ss('vapeur.multi', null); UI.ov = null; UI.hold = 0; UI.mode = null; resetSel(); },
@@ -522,6 +542,7 @@ function renderMenu(){
       <label for="win">Durée</label>
       <select id="win">${E.WINS.map(w => `<option value="${w}"${w===UI.win?' selected':''}>${WIN_NAMES[w]}</option>`).join('')}</select>
       <label class="check"><input type="checkbox" id="sea"${UI.sea ? ' checked' : ''}> Extension Outre-mer : îles lointaines, navires et Corsaire</label>
+      <label class="check"><input type="checkbox" id="cities"${UI.cities ? ' checked' : ''}> Extension Cités et Luddites : marchandises, améliorations et attaques</label>
       <button class="btn primary full" data-act="solo">Nouvelle partie</button>
       ${resume ? `<button class="btn full" data-act="resume">Reprendre la partie en cours</button>` : ''}
     </div>
@@ -561,11 +582,12 @@ function renderLobby(){
         <select id="lwin">${E.WINS.map(w => `<option value="${w}"${w===NET.win?' selected':''}>${WIN_NAMES[w]}</option>`).join('')}</select></div>
       </div>
       <label class="check"><input type="checkbox" id="lsea"${NET.sea===true ? ' checked' : ''}> Extension Outre-mer : îles lointaines, navires et Corsaire</label>
+      <label class="check"><input type="checkbox" id="lcities"${NET.cities===true ? ' checked' : ''}> Extension Cités et Luddites : marchandises, améliorations et attaques</label>
       <button class="btn primary full" data-act="start" ${seats.length<2||NET.status!=='ok'?'disabled':''}>Lancer la partie</button>
       ${seats.length<2 ? '<p class="small">Il faut au moins 2 joueurs : attendez un ami ou ajoutez un bot.</p>' : ''}`;
   } else {
     const h = hostPeer();
-    body = h ? `<p>Partie de <b>${esc(h.nick)}</b>${h.win!==undefined && WIN_NAMES[h.win] ? ' · ' + esc(WIN_NAMES[h.win]) : ''}${h.sea===true ? ' · Outre-mer' : ''}.</p><ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'La partie commence…' : 'En attente du départ donné par l\'hôte.'}</p>`
+    body = h ? `<p>Partie de <b>${esc(h.nick)}</b>${h.win!==undefined && WIN_NAMES[h.win] ? ' · ' + esc(WIN_NAMES[h.win]) : ''}${h.sea===true ? ' · Outre-mer' : ''}${h.cities===true ? ' · Cités et Luddites' : ''}.</p><ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'La partie commence…' : 'En attente du départ donné par l\'hôte.'}</p>`
       : '<p class="small">En attente de l\'hôte de la partie…</p>';
   }
   $('app').innerHTML = `<div class="panel lobby">
@@ -784,7 +806,9 @@ function barHTML(v){
 
 function handHTML(v){
   const me = v.players[v.me], res = me.res || E.emptyRes();
-  const cards = E.RES.map(r => `<div class="rc r-${r}${res[r] ? '' : ' zero'}" data-r="res:${r}" title="${E.RES_NAMES[r]}">${resSVG(r)}<b>${res[r]}</b><span>${E.RES_NAMES[r]}</span></div>`).join('');
+  const com = me.com || { p:0, t:0, a:0 };
+  const cards = E.RES.map(r => `<div class="rc r-${r}${res[r] ? '' : ' zero'}" data-r="res:${r}" title="${E.RES_NAMES[r]}">${resSVG(r)}<b>${res[r]}</b><span>${E.RES_NAMES[r]}</span></div>`).join('')
+    + (v.cities ? E.COM.map(r => `<div class="rc com r-${r}${com[r] ? '' : ' zero'}" data-r="res:${r}" title="${E.COM_NAMES[r]} (marchandise)">${resSVG(r)}<b>${com[r]}</b><span>${E.COM_NAMES[r]}</span></div>`).join('') : '');
   const groups = {};
   (me.dev || []).forEach(d => { const gk = groups[d.k] || (groups[d.k] = { n:0, fresh:0 }); gk.n++; if(d.t >= v.turnNo && d.k!=='vp') gk.fresh++; });
   const devs = Object.keys(E.DEV_NAMES).filter(k => groups[k]).map(k => {
@@ -792,6 +816,32 @@ function handHTML(v){
     return `<div class="dc" title="${DEV_DESC[k]}"><div><b>${E.DEV_NAMES[k]}</b>${gk.n > 1 ? ' ×' + gk.n : ''}<br><small>${DEV_DESC[k]}${gk.fresh ? ' (achetée ce tour : jouable au prochain)' : ''}</small></div>${devPlayable(v, k) ? `<button class="btn primary" data-act="play" data-k="${k}">Jouer</button>` : ''}</div>`;
   }).join('');
   return `<div class="hand" data-r="hand">${cards}<div class="devs" data-r="devs">${devs || '<span class="small">Pas de carte de progrès.</span>'}</div></div>`;
+}
+
+// Extension Cités et Luddites : avancée des Luddites, améliorations, gardes.
+const TRACK_DESC = { t:'Niveau 3 : 3 contre 1 à la banque pour tout.', a:'Niveau 3 : chaque garde armé compte double.', p:'Niveau 3 : un lancer qui ne vous rapporte rien vous donne une ressource.' };
+function citiesHTML(v){
+  const me = v.players[v.me], L = v.lud || { pos:0, max:7 };
+  const str = Object.keys(v.builds).filter(k => v.builds[k][1]===2).length;
+  const def = v.players.reduce((n, p) => n + p.ga * (p.imp.a >= 3 ? 2 : 1), 0);
+  const free = myTurnFree(v) && v.phase==='play' && v.step==='main', city = E.hasCity(v, v.me), com = me.com || {};
+  const track = Array.from({ length:L.max }, (_, k) => `<span class="${k < L.pos ? 'on' : ''}${k===L.max - 1 ? ' last' : ''}"></span>`).join('');
+  const imps = E.COM.map(k => {
+    const lvl = me.imp[k], next = lvl + 1, holder = v.metro[k];
+    const can = free && city && next <= E.IMP_MAX && com[k] >= next;
+    return `<b>${E.TRACK_NAMES[k]}</b><span class="dots">${Array.from({ length:E.IMP_MAX }, (_, j) => `<i class="${j < lvl ? 'on' : ''}"></i>`).join('')}</span>`
+      + (next <= E.IMP_MAX ? `<button class="btn small" data-act="imp" data-k="${k}" ${can ? '' : 'disabled'} title="Niveau ${next} : ${next} ${E.COM_NAMES[k]}${city ? '' : ' (il faut une usine)'}">${next}× ${resSVG(k)}</button>` : '<span class="small">max</span>')
+      + `<small>${TRACK_DESC[k]}${holder >= 0 ? ' Métropole : ' + nm(v, holder) + '.' : ' Métropole au niveau 4.'}</small>`;
+  }).join('');
+  return `<div class="box2" data-r="lud"><h3>Cités et Luddites</h3>
+    <div class="small">Luddites : ${L.pos} / ${L.max} · force ${str} (usines) contre défense ${def} (gardes armés)</div>
+    <div class="lud">${track}</div>
+    <div class="imp">${imps}</div>
+    <div class="small">Vos gardes : ${me.ga} armés sur ${me.gd}</div>
+    <div class="row" style="gap:6px;margin-top:4px">
+      <button class="btn small" data-act="guard" ${free && me.gd < E.GUARD_MAX && E.has(me.res, E.COST.guard) ? '' : 'disabled'}>Engager ${costHTML('guard')}</button>
+      <button class="btn small" data-act="arm" ${free && me.ga < me.gd && E.has(me.res, E.COST.arm) ? '' : 'disabled'}>Armer ${costHTML('arm')}</button>
+    </div></div>`;
 }
 
 function renderGame(v){
@@ -804,6 +854,7 @@ function renderGame(v){
     return `<div class="seat${k===v.turn && v.phase!=='over' ? ' cur' : ''}${k===v.me ? ' me' : ''}" style="--pc:${PCOL[k]}" data-r="seat:${k}">
       <div class="l1"><span class="nm">${esc(p.name)}${k===v.me ? ' (vous)' : ''}</span>${tags}<span class="vp" title="Points${k===v.me ? ' (avec vos Brevets secrets)' : ' visibles'}">${vpTxt}</span></div>
       <div class="l2"><span title="Cartes ressources">🂠 ${p.n}</span><span title="Cartes de progrès">✦ ${p.devN}</span><span title="Détectives joués">🕵 ${p.knights}</span><span title="Plus longue ligne">🛤 ${v.lens[k] || 0}</span>
+      ${v.cities ? `<span title="Améliorations : Bourse, Chambre, Académie">${E.COM.map(c => E.TRACK_NAMES[c][0] + p.imp[c]).join(' ')}</span><span title="Gardes armés / engagés">🛡 ${p.ga}/${p.gd}</span>${p.hero ? `<span class="badge gold" title="Défenseur des usines : +${p.hero}">★ ${p.hero}</span>` : ''}${E.COM.filter(c => v.metro[c]===k).map(c => `<span class="badge gold" title="Métropole : +2">Métropole ${E.TRACK_NAMES[c]}</span>`).join('')}` : ''}
       ${(() => { const n = Object.values(v.isles || {}).filter(x => x===k).length; return n ? `<span class="badge gold" title="Comptoirs sur les îles lointaines : +${n * E.ISLE_VP}">⚓ ${n}</span>` : ''; })()}
       ${v.longest===k ? '<span class="badge gold" title="Grande ligne : +2">Grande ligne</span>' : ''}${v.army===k ? '<span class="badge gold" title="Agence de détectives : +2">Agence</span>' : ''}</div></div>`;
   }).join('');
@@ -814,7 +865,7 @@ function renderGame(v){
     <div class="game">
       <div>
         <div class="boardwrap">
-          <div class="dicebox" data-r="dice">${v.dice ? dieSVG(v.dice[0]) + dieSVG(v.dice[1]) : ''}</div>
+          <div class="dicebox" data-r="dice">${v.dice ? dieSVG(v.dice[0]) + dieSVG(v.dice[1]) : ''}${v.cities && v.dice && v.evd ? `<span class="evd${v.evd <= 3 ? ' go' : ''}" title="Dé des événements : ${v.evd <= 3 ? 'les Luddites avancent' : 'rien'}">${v.evd <= 3 ? '⚒' : '·'}</span>` : ''}</div>
           <div class="zoom"><button class="btn small" data-act="zoomout" aria-label="Dézoomer" ${UI.zoom<=1?'disabled':''}>−</button><button class="btn small" data-act="zoomin" aria-label="Zoomer" ${UI.zoom>=2.5?'disabled':''}>+</button></div>
           <div class="board" data-r="board">${boardSVG(v)}</div>
         </div>
@@ -827,6 +878,7 @@ function renderGame(v){
       </div>
       <aside class="side">
         <div class="box2"><h3>Banque</h3><div class="bankrow" data-r="bank">${bank}<span title="Cartes de progrès restantes" data-r="deck">✦ ${v.deck}</span></div></div>
+        ${v.cities ? citiesHTML(v) : ''}
         <div class="box2"><h3>Journal</h3><ul class="log">${v.log.slice(-7).reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>
         <div class="box2 costs"><h3>Coûts · objectif ${v.win} points</h3>
           <div><span>${pieceIcon('road')} Rail</span>${costHTML('road')}</div>
@@ -940,6 +992,13 @@ function rulesHTML(){
     <li><b>Grande ligne</b> : rails et navires comptent ensemble (on passe de l'un à l'autre par une de vos gares).</li>
     <li><b>Le Corsaire</b> croise sur la mer. Sur un 7 ou avec un Détective, déplacez au choix le Saboteur (sur une tuile de terre) ou le Corsaire (sur une case de mer) : aucun navire ne se pose sur les côtés de sa case, et vous volez une carte à un joueur qui y a un navire.</li>
     <li>La Concession permet de poser 2 rails ou navires gratuits.</li></ul>
+  <h3>Extension Cités et Luddites</h3><p>À cocher avant la partie. Les usines attirent la colère des Luddites, et le commerce des villes fait naître des marchandises.</p><ul>
+    <li><b>Marchandises</b> : une usine sur une forêt donne 1 bois et 1 <b>papier</b>, sur un pâturage 1 laine et 1 <b>étoffe</b>, sur une houillère 1 charbon et 1 <b>acier</b> (au lieu de 2 ressources). Sur les champs et les mines de fer, elle donne toujours 2 ressources. Les marchandises ne se défaussent pas sur un 7.</li>
+    <li><b>Améliorations</b> (avec au moins une usine) : <b>Bourse</b> (étoffe), <b>Chambre</b> (acier), <b>Académie</b> (papier), niveaux 1 à 5 ; le niveau n coûte n marchandises. Au niveau 3 : Bourse, 3 contre 1 à la banque pour tout ; Chambre, chaque garde armé compte double ; Académie, un lancer qui ne vous rapporte rien vous donne la ressource qui vous manque le plus.</li>
+    <li><b>Métropole</b> (2 points) : la première compagnie au niveau 4 d'une amélioration la prend ; une autre la lui reprend en atteignant le niveau 5 la première.</li>
+    <li><b>Luddites</b> : un troisième dé est lancé avec les deux autres. Sur ⚒ (une chance sur deux), les Luddites avancent d'une case ; à la 7e, ils attaquent. Leur force : le nombre d'usines en jeu. La défense : la somme des gardes armés de toutes les compagnies.</li>
+    <li><b>Gardes</b> : engager ${costHTML('guard')} (6 au plus), armer ${costHTML('arm')}. Après chaque attaque, tous les gardes sont désarmés.</li>
+    <li><b>Attaque repoussée</b> : la compagnie qui a le plus défendu reçoit 1 point (à égalité, chacune une ressource). <b>Attaque perdue</b> : parmi les compagnies qui ont une usine, celles qui ont le moins défendu en perdent une, qui redevient une gare.</li></ul>
   <h3>Au toucher</h3><p>Choisissez « Rail », « Navire », « Gare » ou « Usine » : les emplacements possibles s'allument en doré. Touchez-en un pour voir l'aperçu, puis « Construire » (ou touchez-le une deuxième fois). « + » et « − » zooment le plateau.</p>
   <p class="small">Règles inspirées d'un jeu de colonisation sur plateau hexagonal existant, avec un nom, un thème et des visuels propres à Tablée.</p>
   <button class="btn primary full" data-act="closerules">Compris</button></div>`;
@@ -985,7 +1044,9 @@ function vfx(v, prev, old){
       if(e.d[0] + e.d[1]===7){ at(() => FX.banner('Sept ! Le Saboteur', '#ff7a6a', { top:30 }), d + 600); S0('seven', 1, (d + 600) / 1000); t += 600; }
       t += 650;
     } else if(e.t==='prod'){
-      if(!e.flows.length){ at(() => FX.float(rectOf('dice'), 'Rien', '#b9ad98'), d); t += 300; return; }
+      (e.coms || []).slice(0, 8).forEach((f, j) => at(() => FX.fly(flyRes(f.c), rectOf('hex:' + f.h, old), toRes(v, f.p, f.c, old), { w:26, dur:750 }), d + 200 + j * 110));
+      (e.sci || []).forEach(x => at(() => { FX.fly(flyRes(x.r), rectOf('bank', old), toRes(v, x.p, x.r, old), { w:26 }); FX.float(seatRect(x.p), 'Académie', '#9fd08a'); }, d + 400));
+      if(!e.flows.length && !(e.coms || []).length){ at(() => FX.float(rectOf('dice'), 'Rien', '#b9ad98'), d); t += 300; return; }
       e.flows.slice(0, 14).forEach((f, j) => {
         for(let n = 0; n < f.n; n++) at(() => FX.fly(flyRes(f.r), rectOf('hex:' + f.h, old), toRes(v, f.p, f.r, old), { w:28, dur:700 }), d + j * 90 + n * 70);
         if(j < 6) S0('prod', 0.8, (d + j * 90) / 1000);
@@ -997,6 +1058,28 @@ function vfx(v, prev, old){
       S0(edge ? 'road' : e.k, vol, d / 1000);
       if(e.got) E.RES.forEach(r => { for(let n = 0; n < e.got[r]; n++) at(() => FX.fly(flyRes(r), rectOf(key), toRes(v, e.who, r, old), { w:26 }), d + 400 + n * 80); });
       t += edge ? 350 : 600;
+    } else if(e.t==='lud'){
+      at(() => { const r = rectOf('lud'); FX.float(r || rectOf('dice'), e.pos >= e.max ? 'Les Luddites attaquent !' : 'Luddites : ' + e.pos + ' / ' + e.max, '#ffb07a'); }, d);
+      S0(e.pos >= e.max ? 'seven' : 'card', 0.8, d / 1000);
+      t += 400;
+    } else if(e.t==='attack'){
+      const txt = e.won ? 'Luddites repoussés (' + e.def + ' contre ' + e.str + ')' + (e.hero >= 0 && e.hero!==undefined ? ' : ' + v.players[e.hero].name + ' +1' : '')
+        : 'Les Luddites l\'emportent (' + e.def + ' contre ' + e.str + ')';
+      at(() => { FX.banner(txt, e.won ? '#9fe0a0' : '#ff7a6a', { top:34, dur:2300 }); (e.lost || []).forEach(x => FX.steam(rectOf('v:' + x.v), 12, '#6a6058')); if(e.hero >= 0) FX.hat(seatRect(e.hero)); }, d + 200);
+      S0(e.won ? 'title' : 'robber', 1, (d + 200) / 1000);
+      t += 1600;
+    } else if(e.t==='imp'){
+      at(() => FX.float(seatRect(e.who), E.TRACK_NAMES[e.k] + ' ' + e.lvl, '#ffd36a'), d);
+      S0('buy', vol, d / 1000);
+      t += 400;
+    } else if(e.t==='metro'){
+      at(() => { FX.banner('Métropole ' + E.TRACK_NAMES[e.k] + ' : ' + v.players[e.who].name, '#e8c48a', { top:34, dur:1900 }); FX.hat(seatRect(e.who)); }, d + 200);
+      S0('title', 1, (d + 200) / 1000);
+      t += 900;
+    } else if(e.t==='guard' || e.t==='arm'){
+      at(() => FX.float(seatRect(e.who), e.t==='guard' ? '+1 garde' : 'Garde armé', '#b9d0ff'), d);
+      S0('card', vol, d / 1000);
+      t += 250;
     } else if(e.t==='pirate'){
       at(() => { const r = rectOf('pirate'); FX.steam(r, 8, '#5a6a78'); }, d);
       S0('robber', 1, d / 1000);
@@ -1126,6 +1209,9 @@ document.addEventListener('click', e => {
     case 'end': UI.mode = null; return act({ t:'end' });
     case 'done': return act({ t:'done' });
     case 'pass': UI.mode = null; return act({ t:'pass' });
+    case 'imp': return act({ t:'imp', k:b.dataset.k });
+    case 'guard': return act({ t:'guard' });
+    case 'arm': return act({ t:'arm' });
     case 'edge': UI.edge = b.dataset.k==='ship' ? 'ship' : 'road'; UI.pick = null; if(SFX) SFX.play('pick'); return render();
     case 'buy': return act({ t:'buy' });
     case 'rob': { if(!UI.rob) return; const k = +b.dataset.k; return act({ t:'robber', h:UI.rob.h, from:k }); }
@@ -1154,6 +1240,7 @@ document.addEventListener('click', e => {
       const lv = $('level'); if(lv) UI.level = +lv.value;
       const w = $('win'); if(w) UI.win = +w.value;
       const se = $('sea'); if(se) UI.sea = se.checked;
+      const ci = $('cities'); if(ci) UI.cities = ci.checked;
       if(NET) leaveRoom();
       UI.counted = null;
       return startSolo();
@@ -1165,7 +1252,7 @@ document.addEventListener('click', e => {
     }
     case 'create': {
       const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur'; ls(NICK, nk);
-      return openRoom({ code:newCode(), nick:nk, host:true, bots:0, level:UI.level, win:UI.win, sea:UI.sea });
+      return openRoom({ code:newCode(), nick:nk, host:true, bots:0, level:UI.level, win:UI.win, sea:UI.sea, cities:UI.cities });
     }
     case 'quit':
       if(MODE==='solo'){ clearTimeout(botT); G = null; MODE = 'menu'; UI.ov = null; UI.hold = 0; UI.mode = null; resetSel(); return render(); }
@@ -1207,6 +1294,8 @@ document.addEventListener('change', e => {
   if(e.target.id==='lwin' && NET && (NET.host || NET.lead)){ NET.win = +e.target.value; save(); pushPresence(); }
   if(e.target.id==='sea'){ UI.sea = e.target.checked; ls('vapeur.sea', UI.sea ? '1' : '0'); }
   if(e.target.id==='lsea' && NET && (NET.host || NET.lead)){ NET.sea = e.target.checked; save(); pushPresence(); }
+  if(e.target.id==='cities'){ UI.cities = e.target.checked; ls('vapeur.cities', UI.cities ? '1' : '0'); }
+  if(e.target.id==='lcities' && NET && (NET.host || NET.lead)){ NET.cities = e.target.checked; save(); pushPresence(); }
 });
 
 // Victoires en solo, comptées une fois par partie.
@@ -1224,7 +1313,7 @@ setInterval(() => {
   try{
     const qp = new URLSearchParams(location.search), inv = (qp.get('join') || qp.get('create') || '').toUpperCase();
     if(/^[A-Z0-9]{4}$/.test(inv)){
-      if(!rec || rec.code!==inv) rec = { code:inv, nick:nick() || 'Joueur', host:qp.has('create'), bots:0, level:UI.level, win:UI.win, sea:UI.sea };
+      if(!rec || rec.code!==inv) rec = { code:inv, nick:nick() || 'Joueur', host:qp.has('create'), bots:0, level:UI.level, win:UI.win, sea:UI.sea, cities:UI.cities };
       history.replaceState(null, '', location.pathname);
     }
   }catch(e){}

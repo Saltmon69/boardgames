@@ -42,9 +42,16 @@ Option `sea:true` de `newGame` (case à cocher en solo et dans le salon, `opts.s
 - La mise en place se fait sur l'île principale ; les ports sont sur ses côtes. La Concession pose 2 rails ou navires.
 - Pas de déplacement de navire dans cette version. Les bots tracent rails et navires vers le meilleur coin libre (bonus pour une île sans comptoir) ; ils ne déplacent que le Saboteur.
 
-## Extensions envisagées
+## Extension Cités et Luddites
 
-Ensuite : une extension plus lourde de cités et d'attaques (nouvelles ressources, barbares), par une nouvelle option et quelques règles en plus dans le moteur.
+Option `cities:true` de `newGame` (case à cocher en solo et dans le salon, `opts.cities` côté serveur). Elle se combine avec Outre-mer et avec le plateau 5-6 joueurs.
+
+- **Marchandises** (`players[i].com` : `p` papier, `t` étoffe, `a` acier) : une usine sur forêt, pâturage ou houillère produit 1 ressource + 1 marchandise. Pas de banque de marchandises ; elles ne comptent pas pour la défausse du 7 et ne s'échangent pas.
+- **Améliorations** (`imp`, niveaux 0 à 5) : `{t:'imp', k}`, le niveau n coûte n marchandises du type, avec au moins une usine. Niveau 3 : Bourse (`t`) 3 contre 1 partout, Chambre (`a`) gardes armés comptés double, Académie (`p`) une ressource quand un lancer ne rapporte rien. **Métropole** (`metro[k]`, 2 points) : première au niveau 4, reprise par la première au niveau 5.
+- **Luddites** (`lud`) : dé des événements (`evd`) à chaque lancer, 1 à 3 = une case ; à 7, attaque (`attack`) : force = usines en jeu, défense = gardes armés (`ga`). Repoussés : le meilleur défenseur gagne 1 point (`hero`), à égalité chacun reçoit une ressource. Perdu : les plus faibles défenseurs parmi ceux qui ont une usine en perdent une (la moins productive). Puis tous les gardes sont désarmés.
+- **Gardes** : `{t:'guard'}` (laine + fer, 6 au plus), `{t:'arm'}` (blé).
+- Pas de cartes de progrès propres à l'extension ni de chevaliers sur le plateau : les cartes de progrès du jeu de base restent.
+- Bots : ils montent leurs améliorations dès qu'ils peuvent et engagent ou arment des gardes quand l'attaque approche.
 
 ## Vérifier le moteur
 

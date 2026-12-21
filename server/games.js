@@ -242,13 +242,13 @@ const vapeur = (() => {
   return {
     engine:E, max:E.MAXP,
     bots:['Lady Ashcombe','M. Fontvieille','Mme Graveline','Sir Rowan Hale','Miss Penhallow','Don Ezequiel Vara'],
-    opts:o => ({ level:lvl(o), win:pick(o && o.win, E.WINS, 10), sea:!!(o && o.sea===true) }),
-    newGame:(seats, o) => { const g = E.newGame(seats, { win:o.win, sea:o.sea }); g.level = o.level; return g; },
+    opts:o => ({ level:lvl(o), win:pick(o && o.win, E.WINS, 10), sea:!!(o && o.sea===true), cities:!!(o && o.cities===true) }),
+    newGame:(seats, o) => { const g = E.newGame(seats, { win:o.win, sea:o.sea, cities:o.cities }); g.level = o.level; return g; },
     // Défausses après un 7 et réponses aux offres : des bots peuvent agir hors de leur tour.
     botDue:G => E.botDue(G),
     // Même attente que la page du jeu : le temps que les animations se jouent chez les joueurs.
     botDelay:G => { const l = G.last || {}; return l.t==='prod' ? 900 + Math.min(10, (l.flows || []).length) * 90
-      : ({ pirate:1000, isle:1200, special:700, roll:1300, build:850, robber:1000, steal:1100, discard:450, turn:900, reply:600, offer:900, title:1500, dev:1200, buy:900, bank:800, trade:1000, start:900 })[l.t] || 800; },
+      : ({ lud:700, attack:2600, imp:900, metro:1500, guard:700, arm:600, pirate:1000, isle:1200, special:700, roll:1300, build:850, robber:1000, steal:1100, discard:450, turn:900, reply:600, offer:900, title:1500, dev:1200, buy:900, bank:800, trade:1000, start:900 })[l.t] || 800; },
     botPlay:(G, i) => play(E, G, i, E.botAction(G, i, { level:G.level ?? 1 }), () => E.fallback(G, i)),
     // Plusieurs joueurs peuvent défausser ou répondre à une offre en même temps.
     skipVersion:a => a.t==='discard' || a.t==='reply'
