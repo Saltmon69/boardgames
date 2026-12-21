@@ -23,6 +23,13 @@
      Sinon elle est « dedans » : la défense marque 162 (plus sa belote), le preneur ne garde que
      sa belote. Égalité (litige) : la défense marque ses points, ceux du preneur sont mis de côté
      et vont à l'équipe qui gagne la donne suivante. Capot (les 8 plis) : 252 au lieu de 162.
+   - Annonces (option, activée par défaut) : tierce (3 cartes qui se suivent dans une couleur,
+     dans l'ordre 7 8 9 10 V D R A) 20, cinquante (4) 50, cent (5 ou plus) 100 ; carré de valets
+     200, de 9 150, d'as, de 10, de rois ou de dames 100. Elles se déclarent au premier pli (ici
+     automatiquement, en jouant sa première carte). Seule l'équipe qui a la meilleure annonce
+     marque toutes les siennes : la plus forte en points, un carré avant une suite de même valeur,
+     puis la plus haute carte, puis une suite à l'atout, puis le premier à avoir parlé. Elles
+     comptent dans le contrat ; si le preneur est dedans, la défense les marque en plus de 162.
    - La partie se joue jusqu'à l'objectif (1000 points par défaut).
 
    Cartes : identifiants 0..31. Couleur = id >> 3 (0 pique, 1 cœur, 2 carreau, 3 trèfle),
@@ -32,6 +39,9 @@
 
   const N = 4, HAND = 8, TARGETS = [500, 1000, 1500];
   const BELOTE = 20, DER = 10, CAPOT = 252, ALL = 162;
+  // Annonces : points et ordre des carrés (valets, 9, puis as, 10, roi, dame).
+  const ANN = { tierce: 20, cinquante: 50, cent: 100 };
+  const CARRE = [[4, 200], [2, 150], [7, 100], [3, 100], [6, 100], [5, 100]];
   const SUITS = ['pique', 'coeur', 'carreau', 'trefle'];
   const SYM = ['♠', '♥', '♦', '♣'];
   const RANKS = ['7', '8', '9', '10', 'V', 'D', 'R', 'A'];
@@ -42,6 +52,8 @@
   const NAMES = {
     game: 'Atout',
     suits: ['Pique', 'Cœur', 'Carreau', 'Trèfle'],
+    ann: { tierce: 'Tierce', cinquante: 'Cinquante', cent: 'Cent', carre: 'Carré' },
+    carre: { 4: 'de valets', 2: 'de 9', 7: 'd\'as', 3: 'de 10', 6: 'de rois', 5: 'de dames' },
     ranks: ['7', '8', '9', '10', 'Valet', 'Dame', 'Roi', 'As'],
     bots: ['Marcel', 'Josette', 'Raymond', 'Gisèle']
   };
@@ -106,6 +118,54 @@
     return 'Il faut couper (atout ' + NAMES.suits[T].toLowerCase() + ').';
   }
 
+  /* ===== Annonces ===== */
+  // Annonces d'une main de 8 cartes : [{ k, pts, top, suit, cards }].
+  // top : hauteur de la plus haute carte (ordre naturel 7..A, ou rang du carré dans CARRE, inversé).
+  function annoncesOf(hand) {
+    const out = [];
+    for (let s = 0; s < 4; s++) {
+      let r = 0;
+      while (r < 8) {
+        if (!hand.includes(s * 8 + r)) { r++; continue; }
+        let e = r;
+        while (e + 1 < 8 && hand.includes(s * 8 + e + 1)) e++;
+        const L = e - r + 1;
+        const run = (a, b, k) => out.push({ k, pts: ANN[k], top: b, suit: s, cards: [...Array(b - a + 1).keys()].map(x => s * 8 + a + x) });
+        if (L >= 5) { run(L === 8 ? e - 4 : r, e, 'cent'); if (L === 8) run(r, r + 2, 'tierce');   // 8 de suite : cent + tierce }
+        else if (L === 4) run(r, e, 'cinquante');
+        else if (L === 3) run(r, e, 'tierce');
+        r = e + 1;
+      }
+    }
+    CARRE.forEach(([rk, pts], k) => {
+      const cards = [0, 1, 2, 3].map(s => s * 8 + rk);
+      if (cards.every(c => hand.includes(c))) out.push({ k: 'carre', pts, top: 10 - k, rank: rk, suit: null, cards });
+    });
+    return out;
+  }
+  const annName = a => NAMES.ann[a.k] + (a.k === 'carre' ? ' ' + NAMES.carre[a.rank] : ' à ' + NAMES.suits[a.suit].toLowerCase());
+  // Comparaison de deux annonces (> 0 si a est meilleure que b).
+  function annCmp(a, b, T) {
+    return (a.pts - b.pts) || ((a.k === 'carre') - (b.k === 'carre')) || (a.top - b.top)
+      || ((a.suit === T) - (b.suit === T));
+  }
+  // Après le premier pli : l'équipe qui a la meilleure annonce marque toutes les siennes.
+  function resolveAnn(st) {
+    const first = (st.dealer + 1) % N;
+    let best = null, bw = null;
+    for (let d = 0; d < N; d++) {
+      const k = (first + d) % N;
+      for (const a of st.ann[k]) if (!best || annCmp(a, best, st.trump) > 0) { best = a; bw = k; }
+    }
+    if (!best) { st.annRes = { team: null, pts: 0, list: [] }; return; }
+    const t = team(bw);
+    const list = [];
+    [t, t + 2].forEach(k => st.ann[k].forEach(a => list.push({ who: k, k: a.k, pts: a.pts, name: annName(a), cards: a.cards.slice() })));
+    st.annRes = { team: t, pts: list.reduce((x, a) => x + a.pts, 0), list };
+    emit(st, { t: 'ann', team: t, pts: st.annRes.pts, list });
+    log(st, st.players[t].name + ' et ' + st.players[t + 2].name + ' marquent leurs annonces : ' + list.map(a => a.name).join(', ') + ' (' + st.annRes.pts + ').');
+  }
+
   // Événements récents (numérotés) : l'interface les rejoue en animations.
   function emit(st, e) {
     st.seq = (st.seq || 0) + 1; e.n = st.seq;
@@ -128,12 +188,13 @@
     const pair = [1, 2, 3].includes(opts.pair) ? opts.pair : 2;
     if (pair !== 2) { const rest = [1, 2, 3].filter(k => k !== pair); ps = [ps[0], ps[rest[0]], ps[pair], ps[rest[1]]]; }
     const st = {
-      ver: 0, phase: 'bid', deal: 0, target: TARGETS.includes(opts.target) ? opts.target : 1000,
+      ver: 0, phase: 'bid', deal: 0, target: TARGETS.includes(opts.target) ? opts.target : 1000, annOn: opts.ann !== false,
       dealer: Math.floor(R() * N),
       players: ps.map(p => Object.assign(p, { sub: false, hand: [] })),
       totals: [0, 0], pot: 0, potFrom: null, deck: [], turned: null, bid: null, trump: null, taker: null,
       turn: 0, trick: [], lastTrick: null, tricks: [0, 0], cardPts: [0, 0], played: [], won: [[], []],
-      beloteBy: null, belote: 0, res: null, winner: null, places: null, history: [],
+      beloteBy: null, belote: 0, ann: [[], [], [], []], annSaid: [false, false, false, false], annRes: null,
+      res: null, winner: null, places: null, history: [],
       last: { t: 'start' }, ev: [], seq: 0, log: []
     };
     st.dealer = (st.dealer + N - 1) % N;   // newDeal passe au donneur suivant
@@ -152,6 +213,7 @@
     st.bid = { round: 1, turn: (st.dealer + 1) % N, passes: 0, said: [null, null, null, null] };
     st.trump = null; st.taker = null; st.trick = []; st.lastTrick = null; st.tricks = [0, 0]; st.cardPts = [0, 0];
     st.played = []; st.won = [[], []]; st.beloteBy = null; st.belote = 0; st.res = null;
+    st.ann = [[], [], [], []]; st.annSaid = [false, false, false, false]; st.annRes = null;
     st.phase = 'bid';
     emit(st, { t: 'deal', dealer: st.dealer, turned: st.turned, deal: st.deal });
     log(st, 'Donne ' + st.deal + ' : ' + st.players[st.dealer].name + ' distribue et retourne le ' + cardName(st.turned) + '.');
@@ -167,6 +229,7 @@
     const K = T * 8 + 6, Q = T * 8 + 5;
     st.beloteBy = st.players.findIndex(p => p.hand.includes(K) && p.hand.includes(Q));
     if (st.beloteBy < 0) st.beloteBy = null;
+    if (st.annOn) st.ann = st.players.map(p => annoncesOf(p.hand));
     st.phase = 'play';
     st.turn = (st.dealer + 1) % N;
     emit(st, { t: 'take', who: i, trump: T, turned: st.turned });
@@ -178,13 +241,15 @@
     const bt = st.beloteBy != null ? team(st.beloteBy) : null;
     const capot = st.tricks[0] === 8 ? 0 : st.tricks[1] === 8 ? 1 : null;
     const raw = [0, 1].map(t => capot === t ? CAPOT : capot != null ? 0 : st.cardPts[t]);
-    const withB = [0, 1].map(t => raw[t] + (bt === t ? BELOTE : 0));
+    const AR = st.annRes || { team: null, pts: 0 };
+    const annPts = [0, 1].map(t => AR.team === t ? AR.pts : 0);
+    const withB = [0, 1].map(t => raw[t] + (bt === t ? BELOTE : 0) + annPts[t]);
     const sc = [0, 0];
     let result;
     if (withB[att] > withB[def]) { result = 'made'; sc[att] = withB[att]; sc[def] = withB[def]; }
     else if (withB[att] < withB[def]) {
       result = 'down';
-      sc[def] = (capot === def ? CAPOT : ALL) + (bt === def ? BELOTE : 0);
+      sc[def] = (capot === def ? CAPOT : ALL) + (bt === def ? BELOTE : 0) + annPts[0] + annPts[1];
       sc[att] = bt === att ? BELOTE : 0;
     } else { result = 'tie'; sc[def] = withB[def]; sc[att] = 0; }
     // Points mis de côté par un litige : à l'équipe qui gagne cette donne.
@@ -193,7 +258,7 @@
     if (st.pot && result !== 'tie') { potWon = st.pot; sc[gain] += st.pot; st.pot = 0; }
     if (result === 'tie') st.pot += withB[att];
     st.totals[0] += sc[0]; st.totals[1] += sc[1];
-    st.res = { taker: st.taker, trump: st.trump, result, capot, belote: bt, cardPts: st.cardPts.slice(), raw, score: sc, potWon, pot: st.pot, tricks: st.tricks.slice(), totals: st.totals.slice() };
+    st.res = { taker: st.taker, trump: st.trump, result, capot, belote: bt, ann: AR.team, annPts, cardPts: st.cardPts.slice(), raw, score: sc, potWon, pot: st.pot, tricks: st.tricks.slice(), totals: st.totals.slice() };
     st.history.push({ deal: st.deal, taker: st.taker, trump: st.trump, result, score: sc.slice() });
     if (st.history.length > 40) st.history.shift();
     const tk = st.players[st.taker].name;
@@ -275,7 +340,16 @@
       bel = st.belote === 1 ? 'belote' : 'rebelote';
       log(st, p.name + ' : « ' + (bel === 'belote' ? 'Belote' : 'Rebelote') + ' ! »');
     }
-    emit(st, { t: 'card', who: i, card: c, bel });
+    // Premier pli : chacun déclare ses annonces en jouant sa première carte.
+    let ann = null;
+    if (st.annOn && !st.annSaid[i] && st.tricks[0] + st.tricks[1] === 0) {
+      st.annSaid[i] = true;
+      if (st.ann[i].length) {
+        ann = st.ann[i].map(a => ({ k: a.k, pts: a.pts, name: annName(a) }));
+        log(st, p.name + ' annonce : ' + ann.map(a => NAMES.ann[a.k].toLowerCase()).join(', ') + '.');
+      }
+    }
+    emit(st, { t: 'card', who: i, card: c, bel, ann: ann ? ann.map(a => ({ k: a.k, pts: a.pts })) : null });
     if (st.trick.length < N) { st.turn = (i + 1) % N; st.ver++; return null; }
     // Pli complet.
     const w = st.trick[bestIdx(st.trick, st.trump)].who;
@@ -288,6 +362,7 @@
     st.trick = [];
     emit(st, { t: 'trick', winner: w, pts: tp, der: last, cards: st.lastTrick.cards });
     log(st, st.players[w].name + ' remporte le pli (' + tp + ' points' + (last ? ', dix de der' : '') + ').');
+    if (st.annOn && !st.annRes) resolveAnn(st);
     if (last) endDeal(st);
     else st.turn = w;
     st.ver++;
@@ -306,7 +381,10 @@
       lastTrick: st.lastTrick ? JSON.parse(JSON.stringify(st.lastTrick)) : null,
       tricks: st.tricks.slice(), played: st.played.slice(), totals: st.totals.slice(), pot: st.pot,
       // Les points des plis se voient en fin de donne seulement (comme à table, on ne compte pas en jouant).
-      belote: bel, beloteN: st.belote,
+      belote: bel, beloteN: st.belote, annOn: !!st.annOn,
+      // Annonces : ce que chacun a déclaré (le genre seulement) ; après le premier pli, celles qui comptent, cartes montrées.
+      annDecl: st.players.map((_, k) => st.annSaid && st.annSaid[k] ? st.ann[k].map(a => ({ k: a.k, pts: a.pts })) : null),
+      annRes: st.annRes ? JSON.parse(JSON.stringify(st.annRes)) : null,
       res: st.res ? JSON.parse(JSON.stringify(st.res)) : null, history: st.history.slice(-12),
       winner: st.winner, places: st.places ? st.places.slice() : null,
       players: st.players.map((p, k) => ({ name: p.name, bot: p.bot, pid: p.pid, sub: p.sub,
@@ -431,7 +509,7 @@
   // Joueur qui doit agir maintenant.
   const actor = st => st.phase === 'bid' ? st.bid.turn : st.phase === 'play' ? st.turn : -1;
 
-  const api = { N, HAND, TARGETS, BELOTE, DER, CAPOT, ALL, SUITS, SYM, RANKS, PT_TRUMP, PT_PLAIN, NAMES,
+  const api = { N, HAND, TARGETS, BELOTE, DER, CAPOT, ALL, ANN, CARRE, annoncesOf, annCmp, annName, SUITS, SYM, RANKS, PT_TRUMP, PT_PLAIN, NAMES,
     suit, rank, team, pts, ord, power, bestIdx, legal, whyNot, cardName, short, sortHand, handValue,
     newGame, apply, view, botAction, fallback, actor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
