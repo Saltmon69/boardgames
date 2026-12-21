@@ -262,11 +262,11 @@ const atout = (() => {
     engine:E, max:E.N,
     bots:E.NAMES.bots,
     // pair : place (dans l'ordre du salon) du partenaire du premier joueur ; les places libres sont prises par des bots.
-    opts:o => ({ level:lvl(o), target:pick(o && o.target, E.TARGETS, 1000), pair:pick(o && o.pair, [1, 2, 3], 2) }),
-    newGame:(seats, o) => { const g = E.newGame(seats, { target:o.target, pair:o.pair }); g.level = o.level; return g; },
+    opts:o => ({ level:lvl(o), target:pick(o && o.target, E.TARGETS, 1000), pair:pick(o && o.pair, [1, 2, 3], 2), ann:!(o && o.ann===false) }),
+    newGame:(seats, o) => { const g = E.newGame(seats, { target:o.target, pair:o.pair, ann:o.ann }); g.level = o.level; return g; },
     botDue:G => { const j = E.actor(G); return j >= 0 && G.players[j].bot ? j : -1; },
     // Même attente que la page du jeu : la carte glisse sur le tapis, le pli reste visible puis est ramassé.
-    botDelay:G => { const l = G.last || {}; return l.t==='card' ? (l.bel ? 1300 : 750) : ({ trick:2300, deal:1800, bid:1000, take:2100, round2:1300 })[l.t] || 900; },
+    botDelay:G => { const l = G.last || {}; return l.t==='card' ? (l.bel ? 1300 : 750) : ({ trick:2300, ann:3200, deal:1800, bid:1000, take:2100, round2:1300 })[l.t] || 900; },
     botPlay:(G, i) => play(E, G, i, E.botAction(G, i, { level:G.level ?? 1 }), () => E.fallback(G, i)),
     leadOnly:a => a.t==='next'
   };

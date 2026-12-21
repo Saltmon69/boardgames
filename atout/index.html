@@ -46,6 +46,8 @@ header .sp{flex:1}
 .msg{padding:8px 12px;border-radius:10px;background:#0006;margin:8px 0}
 .msg.err{color:var(--bad);border:1px solid #ff8a7a55}
 label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+label.chk{display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer}
+label.chk input{width:auto;accent-color:#d1a54a}
 input,select{width:100%;font:600 16px 'Nunito Sans',sans-serif;color:var(--ink);background:#120b06;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .row>*{flex:1}
@@ -289,7 +291,7 @@ let V = null;                // vue reçue de l'hôte (invité)
 let NET = null;              // salon en ligne
 let botT = null;
 const UI = { flash:'', ov:null, hold:0, menuMsg:'', seen:0, sel:null, trickHold:0, holdT:null,
-  level:+(ls('atout.level') ?? 1), target:+(ls('atout.target') ?? 1000) };
+  level:+(ls('atout.level') ?? 1), target:+(ls('atout.target') ?? 1000), ann:ls('atout.ann')!=='off' };
 if(!LEVELS[UI.level]) UI.level = 1;
 if(!E.TARGETS.includes(UI.target)) UI.target = 1000;
 
@@ -326,7 +328,7 @@ function changed(){
 function botDelay(g){
   const l = g.last || {};
   if(l.t==='card') return l.bel ? 1300 : 750;
-  return ({ trick:2300, deal:1800, bid:1000, take:2100, round2:1300 })[l.t] || 900;
+  return ({ trick:2300, ann:3200, deal:1800, bid:1000, take:2100, round2:1300 })[l.t] || 900;
 }
 function scheduleBot(){
   clearTimeout(botT);
@@ -359,7 +361,7 @@ function save(){
 function startSolo(){
   ls('atout.level', String(UI.level)); ls('atout.target', String(UI.target));
   const players = [{ name:nick() || 'Vous' }, { name:BOTS[0], bot:true }, { name:BOTS[1], bot:true }, { name:BOTS[2], bot:true }];
-  G = E.newGame(players, { target:UI.target }); G.gid = rid(); G.level = LEVELS[UI.level].level;
+  G = E.newGame(players, { target:UI.target, ann:UI.ann }); G.gid = rid(); G.level = LEVELS[UI.level].level;
   MODE = 'solo'; UI.ov = null; UI.hold = 0; resetSel(); UI.seen = 0; UI.trickHold = 0;
   changed();
 }
@@ -375,8 +377,8 @@ const NK = window.TableeNet.create({
   get:() => ({ G, V, NET, MODE }),
   set:o => { if('G' in o) G = o.G; if('V' in o) V = o.V; if('NET' in o) NET = o.NET; if('MODE' in o) MODE = o.MODE; },
   extras:{ level:rec => LEVELS[rec.level] ? rec.level : 1, target:rec => E.TARGETS.includes(rec.target) ? rec.target : 1000,
-    pair:rec => [1, 2, 3].includes(rec.pair) ? rec.pair : 2 },
-  newGame:seats => { const g = E.newGame(seats, { target:NET.target, pair:NET.pair }); g.level = LEVELS[NET.level].level; return g; },
+    pair:rec => [1, 2, 3].includes(rec.pair) ? rec.pair : 2, ann:rec => rec.ann!==false },
+  newGame:seats => { const g = E.newGame(seats, { target:NET.target, pair:NET.pair, ann:NET.ann }); g.level = LEVELS[NET.level].level; return g; },
   resetUI:() => { UI.ov = null; UI.hold = 0; resetSel(); UI.seen = 0; UI.trickHold = 0; },
   onLeave:() => { clearTimeout(botT); ss('atout.multi', null); UI.ov = null; UI.hold = 0; resetSel(); },
   onView:err => { if(err){ UI.flash = err; if(SFX) SFX.play('err'); } render(); },
@@ -457,7 +459,7 @@ function renderMenu(){
     <div>
       <h2>La belote du <em>Café de l'Atout</em></h2>
       <div class="rule" style="margin-bottom:12px"></div>
-      <p>Au comptoir d'un café des années 50, quatre joueurs, deux équipes, 32 cartes. On <b>prend</b> ou on <b>passe</b>, le <b>valet</b> et le <b>9 d'atout</b> font la loi, on <b>coupe</b>, on <b>surcoupe</b>, et celui qui tient le roi et la dame d'atout annonce <b>belote… et rebelote !</b> L'équipe du preneur doit faire plus de points que l'autre, sinon elle est <b>dedans</b>.</p>
+      <p>Au comptoir d'un café des années 50, quatre joueurs, deux équipes, 32 cartes. On <b>prend</b> ou on <b>passe</b>, le <b>valet</b> et le <b>9 d'atout</b> font la loi, on <b>coupe</b>, on <b>surcoupe</b>, on <b>annonce</b> tierces et carrés, et celui qui tient le roi et la dame d'atout annonce <b>belote… et rebelote !</b> L'équipe du preneur doit faire plus de points que l'autre, sinon elle est <b>dedans</b>.</p>
       <button class="btn small" data-act="rules">Lire les règles</button>
       ${wins ? `<p class="small" style="margin-top:10px">Parties gagnées en solo : <b style="color:var(--brass)">${wins}</b>.</p>` : ''}
     </div>
@@ -475,6 +477,7 @@ function renderMenu(){
         <div><label for="target">Durée</label>
         <select id="target">${E.TARGETS.map(t => `<option value="${t}"${t===UI.target?' selected':''}>${TARGET_NAMES[t]}</option>`).join('')}</select></div>
       </div>
+      <label class="chk"><input type="checkbox" id="ann"${UI.ann ? ' checked' : ''}> Annonces (tierce, cinquante, cent, carrés)</label>
       <button class="btn primary full" data-act="solo">Nouvelle partie</button>
       ${resume ? `<button class="btn full" data-act="resume">Reprendre la partie en cours</button>` : ''}
     </div>
@@ -519,6 +522,7 @@ function renderLobby(){
         <div><label for="ltarget">Durée</label>
         <select id="ltarget">${E.TARGETS.map(t => `<option value="${t}"${t===NET.target?' selected':''}>${TARGET_NAMES[t]}</option>`).join('')}</select></div>
       </div>
+      <label class="chk"><input type="checkbox" id="lann"${NET.ann ? ' checked' : ''}> Annonces (tierce, cinquante, cent, carrés)</label>
       <button class="btn primary full" data-act="start" ${seats.length<2||NET.status!=='ok'?'disabled':''}>Distribuer</button>
       ${seats.length<2 ? '<p class="small">Il faut au moins 2 joueurs à la table (pour jouer seul avec trois bots, prenez le mode solo).</p>' : ''}`;
   } else {
@@ -570,6 +574,7 @@ function seatHTML(v, k){
     else if(Number.isInteger(s)) bub = `<span class="bubble">Prend ${suitIconDark(s)}</span>`;
   }
   if(v.phase==='play' && v.belote===k && v.beloteN) bub = `<span class="bubble">${v.beloteN >= 2 ? 'Rebelote !' : 'Belote !'}</span>`;
+  else if(v.phase==='play' && !v.annRes && v.annDecl && v.annDecl[k] && v.annDecl[k].length) bub = `<span class="bubble">${v.annDecl[k].map(a => esc(ANN_NAMES[a.k])).join(', ')}</span>`;
   const backs = me ? '' : `<div class="backs">${Array.from({ length:Math.min(8, p.handN) }, () => cardHTML(null)).join('')}</div>`;
   const plate = `<div class="plate${ours(v, k) ? ' us' : ''}" data-r="seat:${k}"><b>${esc(p.name)}${me ? ' (vous)' : ''}</b>${tags}</div>`;
   return `<div class="seat r${r}${active ? ' cur' : ''}">${r===0 ? bub + plate : plate + backs + bub}</div>`;
@@ -588,6 +593,12 @@ function centerHTML(v){
   return [0, 1, 2, 3].map(k => `<div class="slot r${rel(v, k)}${win===k ? ' win' : ''}" data-r="slot:${k}">${by[k]!=null ? cardHTML(by[k], { plain:true }) : ''}</div>`).join('');
 }
 
+// Les annonces sur l'ardoise : en attente pendant le premier pli, puis celles qui comptent.
+function annText(v){
+  if(!v.annRes) return v.annDecl.some(d => d && d.length) ? 'au premier pli…' : '…';
+  if(v.annRes.team==null) return 'aucune';
+  return (E.team(v.me)===v.annRes.team ? 'nous' : 'eux') + ' +' + v.annRes.pts + '<br><small style="font-size:17px">' + v.annRes.list.map(a => esc(a.name)).join(', ') + '</small>';
+}
 function slateHTML(v){
   const us = E.team(v.me), them = 1 - us;
   const tk = v.taker!=null && v.phase!=='bid' ? v.players[v.taker] : null;
@@ -598,6 +609,7 @@ function slateHTML(v){
     ${tk ? `<div class="ln"><span>Contrat</span><span>${esc(tk.name)} ${suitIcon(v.trump)} ${ours(v, v.taker) ? '(nous)' : '(eux)'}</span></div>` : `<div class="ln"><span>Donne ${v.deal}</span><span>donneur : ${esc(v.players[v.dealer].name)}</span></div>`}
     ${v.phase!=='bid' ? `<div class="ln"><span>Plis</span><span>nous ${v.tricks[us]} · eux ${v.tricks[them]}</span></div>` : ''}
     ${v.belote!=null && v.beloteN ? `<div class="ln"><span>${v.beloteN >= 2 ? 'Belote, rebelote' : 'Belote'}</span><span>${esc(v.players[v.belote].name)} (+${E.BELOTE})</span></div>` : ''}
+    ${v.annOn && v.phase!=='bid' ? `<div class="ln"><span>Annonces</span><span>${annText(v)}</span></div>` : ''}
     ${v.pot ? `<div class="ln"><span>Litige en attente</span><span>${v.pot} pts</span></div>` : ''}
     ${lt ? `<div class="ln"><span>Dernier pli</span><span class="mini-trick">${lt.cards.map(e => cardHTML(e.card, { plain:true, cls:'mini' })).join('')}</span></div>` : ''}
   </div>`;
@@ -650,6 +662,7 @@ function renderGame(v){
     </section>`;
 }
 
+const ANN_NAMES = E.NAMES.ann;
 const VERDICT = { made:['Contrat réussi', 'ok'], down:['Dedans !', 'ko'], tie:['Litige', 'eq'] };
 function renderOverlay(v){
   const o = $('ov');
@@ -665,15 +678,15 @@ function renderOverlay(v){
     const tk = v.players[r.taker];
     const [vt, vc] = r.capot!=null && r.result==='made' ? ['Capot !', 'ok'] : VERDICT[r.result];
     const name = t => t===us ? 'Nous' : 'Eux';
-    const row = t => `<tr class="${t===us ? 'us' : ''}"><td>${name(t)} (${esc(v.players[t].name)} et ${esc(v.players[t + 2].name)})</td><td class="num">${r.tricks[t]}</td><td class="num">${r.cardPts[t]}</td><td class="num">${r.belote===t ? '+' + E.BELOTE : ''}</td><td class="num"><b>+${r.score[t]}</b></td><td class="num">${r.totals[t]}</td></tr>`;
+    const row = t => `<tr class="${t===us ? 'us' : ''}"><td>${name(t)} (${esc(v.players[t].name)} et ${esc(v.players[t + 2].name)})</td><td class="num">${r.tricks[t]}</td><td class="num">${r.cardPts[t]}</td><td class="num">${r.belote===t ? '+' + E.BELOTE : ''}</td><td class="num">${r.annPts && r.annPts[t] ? '+' + r.annPts[t] : ''}</td><td class="num"><b>+${r.score[t]}</b></td><td class="num">${r.totals[t]}</td></tr>`;
     const title = over ? (v.places[v.me]===1 ? 'Victoire au comptoir !' : 'Partie perdue') : 'Fin de la donne ' + v.deal;
     const expl = r.result==='made' ? (r.capot!=null ? 'Tous les plis : ' + E.CAPOT + ' points.' : 'L\'équipe du preneur a fait plus de points que la défense.')
-      : r.result==='down' ? 'L\'équipe du preneur n\'a pas fait plus de points : la défense marque ' + (r.capot!=null ? E.CAPOT : E.ALL) + '.'
+      : r.result==='down' ? 'L\'équipe du preneur n\'a pas fait plus de points : la défense marque ' + (r.capot!=null ? E.CAPOT : E.ALL) + (r.ann!=null ? ', plus les annonces' : '') + '.'
       : 'Égalité : la défense marque ses points, ceux du preneur attendent la donne suivante (' + r.pot + ' points en jeu).';
     html = `<div class="box"><h2>${title}</h2><div class="rule" style="margin-bottom:10px"></div>
       <p class="small">${esc(tk.name)} a pris à ${suitIcon(r.trump)} ${esc(SN[r.trump].toLowerCase())} (${E.team(r.taker)===us ? 'nous' : 'eux'}).</p>
       <div class="verdict ${vc}">${vt}</div><p class="small" style="margin-top:0">${expl}${r.potWon ? ' Le litige précédent rapporte ' + r.potWon + ' points.' : ''}</p>
-      <table class="res"><thead><tr><th>Équipe</th><th class="num">Plis</th><th class="num">Cartes</th><th class="num">Belote</th><th class="num">Donne</th><th class="num">Total</th></tr></thead>
+      <table class="res"><thead><tr><th>Équipe</th><th class="num">Plis</th><th class="num">Cartes</th><th class="num">Belote</th><th class="num">Annonces</th><th class="num">Donne</th><th class="num">Total</th></tr></thead>
       <tbody>${row(us)}${row(them)}</tbody></table>
       ${over ? '' : `<p class="small">Objectif : ${v.target} points.</p>`}
       <div class="row">${btns}</div></div>`;
@@ -701,14 +714,22 @@ function rulesHTML(){
   <li>Sans la couleur demandée : si votre partenaire est maître du pli, vous jouez ce que vous voulez. Sinon vous devez <b>couper</b> (jouer atout), <b>surcouper</b> si un adversaire a déjà coupé, et si vous ne pouvez pas surcouper, jouer quand même un atout plus petit. Sans atout, vous vous défaussez.</li>
   <li>Le dernier pli rapporte 10 points de plus (le « dix de der ») : 162 points en tout.</li></ul>
   <h3>Belote et rebelote</h3><p>Le roi et la dame d'atout dans la même main valent ${E.BELOTE} points à leur équipe. L'annonce se fait toute seule : « belote » au premier joué, « rebelote » au second.</p>
+  <h3>Les annonces (si l'option est choisie)</h3>
+  <p>Au premier pli, chacun annonce ce qu'il a dans sa main (ici, c'est automatique quand il joue sa première carte) :</p>
+  <table><tr><td>Tierce : 3 cartes qui se suivent dans une couleur</td><td>${E.ANN.tierce}</td></tr>
+  <tr><td>Cinquante : 4 cartes qui se suivent</td><td>${E.ANN.cinquante}</td></tr>
+  <tr><td>Cent : 5 cartes qui se suivent (ou plus)</td><td>${E.ANN.cent}</td></tr>
+  <tr><td>Carré de valets</td><td>200</td></tr><tr><td>Carré de 9</td><td>150</td></tr>
+  <tr><td>Carré d'as, de 10, de rois ou de dames</td><td>100</td></tr></table>
+  <p>Pour les suites, l'ordre est 7, 8, 9, 10, valet, dame, roi, as, dans toutes les couleurs. Après le premier pli, seule l'équipe qui a la <b>meilleure annonce</b> marque toutes les siennes : la plus forte en points, un carré avant une suite de même valeur, puis la plus haute carte, puis une suite à l'atout, puis le premier à avoir parlé. Ses cartes sont montrées sur l'ardoise.</p>
   <h3>Le contrat</h3><ul>
-  <li>L'équipe du preneur doit faire <b>plus de points</b> que la défense (belote comprise). Chaque équipe marque alors ses points.</li>
-  <li>Sinon elle est <b>dedans</b> : la défense marque ${E.ALL} points (plus sa belote), le preneur ne garde que sa belote.</li>
+  <li>L'équipe du preneur doit faire <b>plus de points</b> que la défense (belote et annonces comprises). Chaque équipe marque alors ses points.</li>
+  <li>Sinon elle est <b>dedans</b> : la défense marque ${E.ALL} points (plus sa belote et les annonces), le preneur ne garde que sa belote.</li>
   <li><b>Litige</b> (égalité) : la défense marque ses points, ceux du preneur sont mis de côté et vont à l'équipe qui gagne la donne suivante.</li>
   <li><b>Capot</b> : une équipe qui fait les 8 plis marque ${E.CAPOT} points au lieu de ${E.ALL}.</li></ul>
   <p>La première équipe qui atteint l'objectif (${E.TARGETS.join(', ')} points selon la durée choisie) gagne.</p>
   <h3>Jouer à l'écran</h3><p>Touchez une carte pour la choisir : les cartes permises sont entourées de vert. Touchez-la une deuxième fois (ou « Jouer ») pour la poser. Aux enchères, les boutons apparaissent au-dessus de votre main.</p>
-  <p class="small">La belote est un jeu de cartes traditionnel français ; nom, thème et dessins des cartes propres à Tablée. Les annonces de séquences et de carrés ne sont pas jouées.</p>
+  <p class="small">La belote est un jeu de cartes traditionnel français ; nom, thème et dessins des cartes propres à Tablée.</p>
   <button class="btn primary full" data-act="closerules">Compris</button></div>`;
 }
 
@@ -759,6 +780,10 @@ function vfx(v, prev, old){
       const tk = v.trick.some(x => x.card===e.card) ? v.trick : UI.holdTrick && UI.holdTrick.cards.some(x => x.card===e.card) ? UI.holdTrick.cards : null;
       const led = tk ? E.suit(tk[0].card) : null;
       S0(led!=null && led!==v.trump && E.suit(e.card)===v.trump ? 'cut' : 'card', e.who===v.me ? 1 : 0.85, d / 1000);
+      if(e.ann && e.ann.length){
+        at(() => FX.float(rectOf('seat:' + e.who), e.ann.map(a => ANN_NAMES[a.k]).join(', ') + ' !', '#ece8df'), d + 250);
+        S0('turn', 1, d / 1000 + 0.25);
+      }
       if(e.bel){
         at(() => FX.float(rectOf('seat:' + e.who), e.bel==='belote' ? 'Belote !' : 'Rebelote !', '#f0cf7a'), d + 300);
         S0('belote', 1, d / 1000 + 0.3, e.bel==='rebelote');
@@ -767,6 +792,10 @@ function vfx(v, prev, old){
     } else if(e.t==='trick'){
       S0(e.der ? 'der' : 'trick', 1, d / 1000 + 0.55);
       at(() => { const w = q(`[data-r="slot:${e.winner}"]`); if(w) FX.glow(w, '#d1a54a'); }, d + 500);
+      t += 200;
+    } else if(e.t==='ann'){
+      at(() => FX.banner('Annonces : ' + (E.team(v.me)===e.team ? 'nous' : 'eux') + ' +' + e.pts, '#ece8df', { top:30, dur:1800 }), d + 2000);
+      at(() => S0('belote', 1), d + 2000);
       t += 200;
     } else if(e.t==='dealEnd' || e.t==='over'){
       at(() => FX.banner(e.result==='made' ? 'Contrat réussi' : e.result==='down' ? 'Dedans !' : 'Litige', e.result==='down' ? '#ff8a7a' : '#f0cf7a', { top:30, dur:1900 }), d + 1600);
@@ -830,6 +859,7 @@ document.addEventListener('click', e => {
       const n = $('nick'); if(n) ls(NICK, n.value.trim().slice(0,20));
       const lv = $('level'); if(lv) UI.level = +lv.value;
       const tg2 = $('target'); if(tg2) UI.target = +tg2.value;
+      const an = $('ann'); if(an) UI.ann = an.checked;
       if(NET) leaveRoom();
       UI.counted = null;
       return startSolo();
@@ -841,7 +871,7 @@ document.addEventListener('click', e => {
     }
     case 'create': {
       const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur'; ls(NICK, nk);
-      return openRoom({ code:newCode(), nick:nk, host:true, bots:0, level:UI.level, target:UI.target, pair:2 });
+      return openRoom({ code:newCode(), nick:nk, host:true, bots:0, level:UI.level, target:UI.target, pair:2, ann:UI.ann });
     }
     case 'quit':
       if(MODE==='solo'){ clearTimeout(botT); G = null; MODE = 'menu'; UI.ov = null; UI.hold = 0; resetSel(); return render(); }
@@ -872,6 +902,8 @@ document.addEventListener('change', e => {
   if(e.target.id==='llevel' && NET && (NET.host || NET.lead)){ NET.level = +e.target.value; save(); pushPresence(); }
   if(e.target.id==='ltarget' && NET && (NET.host || NET.lead)){ NET.target = +e.target.value; save(); pushPresence(); }
   if(e.target.id==='lpair' && NET && (NET.host || NET.lead)){ NET.pair = +e.target.value; save(); pushPresence(); }
+  if(e.target.id==='ann'){ UI.ann = e.target.checked; ls('atout.ann', UI.ann ? 'on' : 'off'); }
+  if(e.target.id==='lann' && NET && (NET.host || NET.lead)){ NET.ann = e.target.checked; save(); pushPresence(); }
 });
 
 // Victoires en solo, comptées une fois par partie.
@@ -889,7 +921,7 @@ setInterval(() => {
   try{
     const qp = new URLSearchParams(location.search), inv = (qp.get('join') || qp.get('create') || '').toUpperCase();
     if(/^[A-Z0-9]{4}$/.test(inv)){
-      if(!rec || rec.code!==inv) rec = { code:inv, nick:nick() || 'Joueur', host:qp.has('create'), bots:0, level:UI.level, target:UI.target, pair:2 };
+      if(!rec || rec.code!==inv) rec = { code:inv, nick:nick() || 'Joueur', host:qp.has('create'), bots:0, level:UI.level, target:UI.target, pair:2, ann:UI.ann };
       history.replaceState(null, '', location.pathname);
     }
   }catch(e){}
