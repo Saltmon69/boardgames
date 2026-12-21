@@ -251,7 +251,13 @@ class Room {
   }
 
   changed(){
-    if(this.G && this.G.phase==='over' && !this.G.logged){ this.G.logged = true; console.log('[partie]', this.id, 'terminée'); }
+    if(this.G && this.G.phase==='over' && !this.G.logged){
+      this.G.logged = true;
+      console.log('[partie]', this.id, 'terminée');
+      // Profils : résultat de chaque joueur connecté à son compte (server/stats.js).
+      if(this.hub.results) try{ this.hub.results.record(this.game, this.G, pid => { const m = this.members.get(pid); return m && m.uid; }); }
+      catch(e){ console.error('[stats]', this.id, e.message); }
+    }
     this.save();
     this.broadcastViews();
     this.broadcastRoom();

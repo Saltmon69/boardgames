@@ -180,6 +180,8 @@ function create(A, fallback){
     NET.lost = false; NET.full = false;
     A.set({ V, MODE:'multi' });
     A.onView(m.err || null);
+    // Partie finie : le serveur l'a comptée dans les profils, on affiche les succès débloqués.
+    if(V.phase==='over' && window.TableeStats) window.TableeStats.online(m.gid);
   }
 
   function leave(){

@@ -23,6 +23,9 @@ Environment=NODE_ENV=production
 Environment=HOST=127.0.0.1
 Environment=PORT=8787
 Environment=TRUST_PROXY=1
+# Secrets (clé Supabase des statistiques) : fichier lisible par root seulement, facultatif.
+# Voir INSTALL.md, section 14.
+EnvironmentFile=-/etc/tablee/secrets.env
 # Sauvegardes des salons : /var/lib/tablee (créé par systemd grâce à StateDirectory).
 Environment=DATA_DIR=/var/lib/tablee
 StateDirectory=tablee

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profil · Tablée</title>
+<meta name="description" content="Tablée : parties jouées, victoires par jeu et succès d'un joueur.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏅</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Même décor que l'accueil : feutre sombre, lumière de lampe chaude. */
+:root{color-scheme:dark;--bg:#14111f;--felt:#1d1930;--wood:#2a2340;--line:#3a3158;--ink:#f3eee6;--mute:#b3abc6;--acc:#ffb454;--ok:#7be0a8;--bad:#ff8a8a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(900px 520px at 50% -160px,#3b2c4a 0,transparent 70%),var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;min-height:100vh}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;margin:0;line-height:1.1}
+a{color:var(--acc)}
+.wrap{max-width:1280px;margin:0 auto;padding:0 max(4vw,16px) 40px}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 0 14px}
+.back{font-weight:800;text-decoration:none}
+.back:hover{text-decoration:underline}
+.panel{background:var(--felt);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:18px}
+.panel h2{font-size:22px;margin-bottom:12px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.panel h2 small{font:700 14px Nunito,system-ui,sans-serif;color:var(--mute)}
+.small{font-size:14px;color:var(--mute)}
+.msg{color:var(--mute)}
+/* Carte d'identité */
+.id{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.av{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font:800 34px Fraunces,Georgia,serif;color:#1a1208;flex:0 0 auto;box-shadow:0 0 0 4px #ffffff14}
+.id h1{font-size:clamp(30px,4vw,42px);font-weight:800}
+.id p{margin:2px 0 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:18px}
+.tile{background:var(--bg);border-radius:14px;padding:12px 14px}
+.tile b{display:block;font:800 30px/1.1 Fraunces,Georgia,serif;color:var(--acc)}
+.tile span{font-size:14px;font-weight:700;color:var(--mute)}
+/* Succès */
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.badge{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.badge .ic{font-size:28px;line-height:1;flex:0 0 auto;width:36px;text-align:center}
+.badge h3{font:800 15px/1.25 Nunito,system-ui,sans-serif}
+.badge p{margin:2px 0 0;font-size:13px;line-height:1.35;color:var(--mute)}
+.badge.got{border-color:#ffb45488;background:linear-gradient(160deg,#ffb4541c,transparent 70%),var(--bg)}
+.badge:not(.got) .ic{filter:grayscale(1);opacity:.45}
+.badge:not(.got) h3{color:var(--mute)}
+.bar{height:6px;border-radius:99px;background:var(--wood);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:99px}
+.bar + small{font-size:12px;color:var(--mute);font-weight:700}
+/* Tableau par jeu */
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{font:800 12px Nunito,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
+.tbl td{padding:8px;text-align:right;border-bottom:1px solid #3a315866;font-variant-numeric:tabular-nums}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl td:first-child a{color:var(--ink);font-weight:800;text-decoration:none}
+.tbl td:first-child a:hover{color:var(--acc)}
+.tbl tr.none td{color:#6f6889}
+.tbl tr.none td:first-child a{color:#8a83a3}
+@media (max-width:560px){.tbl .opt{display:none}}
+/* Dernières parties */
+ul.recent{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.recent li{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:10px;padding:8px 12px}
+ul.recent .g{font-weight:800;flex:0 0 9em}
+ul.recent .d{flex:1;color:var(--mute);font-size:14px}
+ul.recent .r{font-weight:800}
+ul.recent .r.win{color:var(--ok)}
+ul.recent time{color:var(--mute);font-size:13px;white-space:nowrap}
+@media (max-width:560px){ul.recent li{flex-wrap:wrap;gap:2px 10px}ul.recent .g{flex:1 1 auto}ul.recent .d{flex:1 1 100%;order:3}}
+.cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:start}
+.cols .panel{margin-bottom:0}
+@media (max-width:900px){.cols{grid-template-columns:1fr}}
+.note{font-size:13px;color:var(--mute);margin:12px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="../">← Tablée</a>
+  </header>
+  <main id="main"><p class="msg">Chargement du profil…</p></main>
+</div>
+
+<script src="../shared/util.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/vendor/supabase.js"></script>
+<script src="../shared/achievements.js"></script>
+<script>
+(function(){
+'use strict';
+const { esc } = window.TableeUtil;
+const A = window.TableeAchievements;
+const $main = document.getElementById('main');
+const cfg = window.TABLEE_CONFIG;
+// Même stockage de session que l'accueil : on reprend la session ouverte là-bas.
+const sb = cfg && cfg.supabaseUrl && cfg.supabaseKey && window.supabase
+  ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth:{ detectSessionInUrl:false } }) : null;
+const wanted = (new URLSearchParams(location.search).get('u') || '').trim();
+
+function hue(name){ let h = 0; for(const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; }
+const plural = (n, one, many) => n + ' ' + (n > 1 ? many : one);
+const fmtDate = d => new Date(d).toLocaleDateString('fr-FR', { day:'numeric', month:'long', year:'numeric' });
+function ago(d){
+  const s = (Date.now() - new Date(d)) / 1000;
+  if(s < 60) return 'à l\'instant';
+  if(s < 3600) return 'il y a ' + Math.floor(s / 60) + ' min';
+  if(s < 86400) return 'il y a ' + Math.floor(s / 3600) + ' h';
+  if(s < 7 * 86400) return 'il y a ' + plural(Math.floor(s / 86400), 'jour', 'jours');
+  return new Date(d).toLocaleDateString('fr-FR', { day:'numeric', month:'short' });
+}
+function resultTxt(m){
+  if(m.won) return '<span class="r win">Victoire</span>';
+  if(m.players < 2) return '<span class="r">Partie terminée</span>';
+  if(m.rank) return `<span class="r">${m.rank}<sup>e</sup> sur ${m.players}</span>`;
+  return '<span class="r">Défaite</span>';
+}
+function modeTxt(m){
+  const bots = m.players - m.humans;
+  if(m.mode==='solo') return 'Solo' + (bots > 0 ? ' · ' + plural(bots, 'bot', 'bots') : '') + (m.level!=null ? ' · ' + A.LEVELS[m.level] : '');
+  return 'En ligne · ' + plural(m.humans, 'joueur', 'joueurs') + (bots > 0 ? ' + ' + plural(bots, 'bot', 'bots') : '');
+}
+
+function badgeHTML(b){
+  const pct = Math.round(100 * b.cur / b.goal);
+  return `<div class="badge${b.got ? ' got' : ''}" title="${esc(b.desc)}"><span class="ic" aria-hidden="true">${b.icon}</span><div>
+    <h3>${esc(b.name)}</h3><p>${esc(b.desc)}</p>
+    ${b.got ? '' : b.goal > 1 ? `<div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div><small>${b.cur} / ${b.goal}</small>` : ''}
+  </div></div>`;
+}
+
+function render(p, matches, mine){
+  const S = A.summary(matches), list = A.compute(matches);
+  const general = list.filter(b => !b.game), masters = list.filter(b => b.game);
+  const gotN = list.filter(b => b.got).length;
+  const sortB = l => l.slice().sort((a, b) => (b.got - a.got) || (b.cur / b.goal - a.cur / a.goal));
+  const fav = S.fav ? A.gameOf(S.fav) : null;
+  const rows = A.GAMES.map(g => ({ g, s:S.games.find(x => x.game===g.id) }))
+    .sort((a, b) => ((b.s ? b.s.played : 0) - (a.s ? a.s.played : 0)) || a.g.name.localeCompare(b.g.name));
+  const name = p.username;
+  document.title = name + ' · Tablée';
+  $main.innerHTML = `
+  <section class="panel" aria-label="Profil de ${esc(name)}">
+    <div class="id">
+      <span class="av" style="background:hsl(${hue(name)} 75% 68%)" aria-hidden="true">${esc(name[0].toUpperCase())}</span>
+      <div><h1>${esc(name)}</h1><p class="small">Membre depuis le ${esc(fmtDate(p.created_at))}${fav ? ` · jeu préféré : ${fav.icon} ${esc(fav.name)}` : ''}</p></div>
+    </div>
+    <div class="tiles">
+      <div class="tile"><b>${S.played}</b><span>${S.played > 1 ? 'parties terminées' : 'partie terminée'}</span></div>
+      <div class="tile"><b>${S.wins}</b><span>${S.wins > 1 ? 'victoires' : 'victoire'}</span></div>
+      <div class="tile"><b>${S.rate==null ? '—' : S.rate + ' %'}</b><span>de victoires</span></div>
+      <div class="tile"><b>${S.online}</b><span>en ligne</span></div>
+      <div class="tile"><b>${gotN}</b><span>succès sur ${list.length}</span></div>
+    </div>
+    ${!S.played ? `<p class="note">${mine ? 'Aucune partie comptée pour l\'instant. Terminez une partie (solo ou en ligne) en étant connecté : elle apparaîtra ici.' : 'Aucune partie comptée pour l\'instant.'}</p>` : ''}
+  </section>
+
+  <section class="panel"><h2>Succès <small>${general.filter(b => b.got).length} / ${general.length}</small></h2>
+    <div class="badges">${sortB(general).map(badgeHTML).join('')}</div>
+  </section>
+
+  <div class="cols">
+    <section class="panel"><h2>Par jeu</h2>
+      <table class="tbl"><thead><tr><th scope="col">Jeu</th><th scope="col">Parties</th><th scope="col">Victoires</th><th scope="col">Taux</th><th scope="col" class="opt">En ligne</th></tr></thead>
+      <tbody>${rows.map(({ g, s }) => s
+        ? `<tr><td><a href="../${esc(g.id)}/">${g.icon} ${esc(g.name)}</a></td><td>${s.played}</td><td>${s.wins}</td><td>${s.multi ? Math.round(100 * s.wins / s.multi) + ' %' : '—'}</td><td class="opt">${s.online}</td></tr>`
+        : `<tr class="none"><td><a href="../${esc(g.id)}/">${g.icon} ${esc(g.name)}</a></td><td>—</td><td>—</td><td>—</td><td class="opt">—</td></tr>`).join('')}</tbody></table>
+      <p class="note">Le taux compte les parties à plusieurs (avec des bots ou d'autres joueurs). Écho stellaire n'est pas encore compté.</p>
+    </section>
+    <section class="panel"><h2>Dernières parties</h2>
+      ${matches.length ? `<ul class="recent">${matches.slice(0, 12).map(m => { const g = A.gameOf(m.game); return `<li><span class="g">${g.icon} ${esc(g.name)}</span>${resultTxt(m)}<span class="d">${esc(modeTxt(m))}</span><time datetime="${esc(m.played_at)}">${esc(ago(m.played_at))}</time></li>`; }).join('')}</ul>` : '<p class="small">Pas encore de partie.</p>'}
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top:18px"><h2>Maîtrises <small>${masters.filter(b => b.got).length} / ${masters.length} · 10 victoires dans un jeu</small></h2>
+    <div class="badges">${sortB(masters).map(badgeHTML).join('')}</div>
+  </section>`;
+}
+
+async function load(session){
+  if(!sb){ $main.innerHTML = '<p class="msg">Les comptes ne sont pas configurés (voir shared/config.js).</p>'; return; }
+  if(!session){ $main.innerHTML = '<section class="panel"><h2>Profils</h2><p class="small">Connectez-vous sur <a href="../">l\'accueil</a> pour voir votre profil et ceux de vos amis.</p></section>'; return; }
+  let q = sb.from('profiles').select('id,username,created_at');
+  // Pseudo cherché sans tenir compte des majuscules ; « _ » est un joker pour ilike, on l'échappe.
+  q = wanted ? q.ilike('username', wanted.replace(/[\\%_]/g, c => '\\' + c)) : q.eq('id', session.user.id);
+  const { data:p, error } = await q.maybeSingle();
+  if(error || !p){
+    $main.innerHTML = `<section class="panel"><h2>Profil introuvable</h2><p class="small">${wanted ? `Aucun joueur ne s'appelle « ${esc(wanted)} ».` : 'Choisissez d\'abord votre pseudo sur <a href="../">l\'accueil</a>.'}</p></section>`;
+    return;
+  }
+  const r = await sb.from('matches').select('game,mode,won,rank,players,humans,level,played_at')
+    .eq('user_id', p.id).order('played_at', { ascending:false }).limit(2000);
+  if(r.error){
+    $main.innerHTML = `<section class="panel"><h2>${esc(p.username)}</h2><p class="small">Statistiques indisponibles pour l'instant${/matches/.test(r.error.message) ? ' (le script supabase/schema.sql n\'a pas encore été relancé)' : ''}.</p></section>`;
+    return;
+  }
+  render(p, r.data || [], p.id===session.user.id);
+}
+
+if(sb){
+  let last = undefined;
+  sb.auth.onAuthStateChange((event, session) => {
+    const id = session ? session.user.id : null;
+    if(id===last) return;
+    last = id;
+    setTimeout(() => load(session), 0);
+  });
+} else load(null);
+})();
+</script>
+</body>
+</html>

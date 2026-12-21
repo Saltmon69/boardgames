@@ -30,9 +30,13 @@ Des jeux de société à jouer dans le navigateur, seul ou entre amis. La page d
 - `shared/net-server.js` : la même chose en passant par le serveur de jeu (`server/`), quand `gameServer` est rempli dans `shared/config.js`. Le serveur garde la partie, fait jouer les bots et envoie à chacun sa vue ; s'il ne répond pas, `shared/net.js` revient au mode navigateur.
 - `shared/lobby.js` : salons publics et partie rapide (par le serveur de jeu). Remplit les emplacements `data-tablee-public` (bouton « Partie rapide » et liste des parties ouvertes, dans le menu de chaque jeu et sur l'accueil) et `data-tablee-pubflag` (case « Salon public » du chef de salle dans le salon d'attente). Sans serveur de jeu, rien ne s'affiche et les codes de partie marchent comme avant.
 - `server/` : le serveur de jeu Node.js (voir [`server/README.md`](server/README.md)).
+- `profil/` : la page de profil (parties jouées, victoires par jeu, dernières parties, succès). `profil/?u=Pseudo` montre celui d'un autre joueur.
+- `shared/results.js` : qui a gagné une partie finie, quel que soit le jeu (utilisé par le serveur et les pages).
+- `shared/achievements.js` : les succès et les chiffres d'un profil, calculés à partir des parties enregistrées. Ajouter un succès = ajouter une ligne à `DEFS`. Ajouter un jeu = l'ajouter à `GAMES`.
+- `shared/stats.js` : compte les parties solo finies (fonction `record_solo`) et annonce les succès débloqués. Les parties en ligne sont comptées par le serveur de jeu (`server/stats.js`, clé secrète sur la VM : voir `server/deploy/INSTALL.md`, section 14).
 - `shared/audio.js` : moteur de son commun (contexte audio, volume, réverbération, réglages son et musique, ordonnanceur de musique). Chaque jeu garde ses sons et sa musique dans son `sound.js`.
 - `shared/vendor/supabase.js` : supabase-js 2.119.1 (licence MIT), utilisé par le hub et les jeux.
-- `supabase/schema.sql` : tables et règles de sécurité des comptes (profils, amitiés, invitations) et sauvegarde des parties en ligne (`rooms`, fonctions `room_save` / `room_load`).
+- `supabase/schema.sql` : tables et règles de sécurité des comptes (profils, amitiés, invitations) sauvegarde des parties en ligne (`rooms`, fonctions `room_save` / `room_load`) et statistiques des profils (`matches`, fonctions `record_solo` / `record_online`).
 - `tools/check-scripts.js` : vérifie la syntaxe de tous les scripts (à lancer en local : `node tools/check-scripts.js`). Les parties simulées de chaque jeu sont dans `<jeu>/test/sim.js`.
 - Un dossier par jeu, avec son propre README.
 
