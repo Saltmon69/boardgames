@@ -39,7 +39,7 @@ class Room {
     this.quickAt = 0;           // salon ouvert par la partie rapide (heure de la réservation)
     this.pub = false;           // salon public : visible dans « Parties ouvertes », la partie rapide peut y placer des joueurs
     this.touched = Date.now(); this.created = Date.now();
-    this.botT = null; this.leadT = null; this.awayT = new Map();
+    this.botT = null; this.leadT = null; this.clockT = null; this.awayT = new Map();
     this.chatLog = []; this.chatSeq = 0;
     if(data) this.restore(data);
   }
@@ -224,6 +224,7 @@ class Room {
 
   scheduleBot(){
     clearTimeout(this.botT); this.botT = null;
+    this.scheduleClock();
     const G = this.G;
     if(!G) return;
     // Fin de manche alors que le chef de salle n'est pas là pour lancer la suivante : le serveur s'en charge.
@@ -248,6 +249,24 @@ class Room {
       catch(e){ console.error('[bot]', this.id, e); }
       this.changed();
     }, this.def.botDelay(G) * BOT_SPEED);
+  }
+
+  // Jeux à étapes minutées (def.clock / def.tick, ex. Mascarade) : quand le temps de l'étape est
+  // écoulé, le serveur fait avancer la partie lui-même, comme un meneur.
+  scheduleClock(){
+    clearTimeout(this.clockT); this.clockT = null;
+    const G = this.G;
+    if(!G || !this.def.clock) return;
+    const ms = this.def.clock(G);
+    if(!(ms >= 0)) return;
+    this.clockT = setTimeout(() => {
+      this.clockT = null;
+      if(this.G!==G) return;
+      let moved = false;
+      try{ moved = this.def.tick(G); }
+      catch(e){ console.error('[horloge]', this.id, e); }
+      if(moved) this.changed(); else this.scheduleClock();
+    }, Math.min(ms + 40, 2147483000));
   }
 
   changed(){
@@ -312,7 +331,7 @@ class Room {
   }
 
   dispose(){
-    clearTimeout(this.botT); clearTimeout(this.leadT);
+    clearTimeout(this.botT); clearTimeout(this.leadT); clearTimeout(this.clockT);
     for(const t of this.awayT.values()) clearTimeout(t);
   }
 }

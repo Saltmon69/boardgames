@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mascarade · Tablée</title>
+<meta name="description" content="Mascarade : un bal masqué à Venise, des Assassins cachés parmi les invités. Rôles secrets, nuits d'intrigue, débats et votes pour les démasquer. Seul contre des bots ou entre amis.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎭</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Lora:ital,wght@0,400;0,600;0,700;1,500&display=swap" rel="stylesheet">
+<style>
+/* Mascarade : un bal masqué dans un palais vénitien, à la lueur des chandelles.
+   COULEURS nuit #100a14, velours #6e1630, or #e0b85a, chandelle #ffcf7a, lagune #3fb6a8
+   TYPE Cinzel (titres) + Lora (texte) */
+:root{color-scheme:dark;--bg:#100a14;--panel:#1b1222;--panel2:#26182f;--line:#4a3152;--ink:#f6ecdf;--mute:#c2adc4;
+  --gold:#e0b85a;--candle:#ffcf7a;--wine:#8e1e3c;--teal:#3fb6a8;--ok:#8fe3a6;--bad:#ff8080}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:
+  radial-gradient(900px 420px at 50% -160px,#e0b85a2e 0,transparent 70%),
+  radial-gradient(700px 500px at 100% 110%,#8e1e3c33 0,transparent 70%),
+  repeating-linear-gradient(45deg,#ffffff03 0 2px,transparent 2px 14px),var(--bg);
+  color:var(--ink);font:17px/1.5 Lora,Georgia,serif;min-height:100vh;overflow-x:hidden;transition:background-color 1.2s}
+body.night{background-color:#07060f}
+body.night::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(1200px 700px at 50% 20%,transparent 0,#05040cbb 80%);z-index:0;animation:fadeIn 1.2s}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:800;margin:0;line-height:1.1;letter-spacing:.03em}
+a{color:var(--candle)}
+.wrap{max-width:1400px;margin:0 auto;padding:0 14px 90px;position:relative;z-index:1}
+header.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0}
+header.top h1{display:flex;align-items:center;gap:10px;font-size:30px;color:var(--gold);text-shadow:0 0 18px #e0b85a55}
+header .sp{flex:1}
+.back{color:var(--mute);text-decoration:none;font-size:15px}
+.btn{font:700 15px Lora,Georgia,serif;color:var(--ink);background:linear-gradient(180deg,#3a2640,#24172b);border:1px solid #6e4a78;border-radius:10px;padding:8px 14px;cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s;touch-action:manipulation}
+.btn:hover:not(:disabled){border-color:var(--gold);transform:translateY(-1px)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:linear-gradient(180deg,#f3d27a,#c8952e);color:#2a1606;border-color:#ffe9a8;box-shadow:0 4px 16px #e0b85a44}
+.btn.red{background:linear-gradient(180deg,#c43356,#7a1430);color:#fff;border-color:#ff9fb6}
+.btn.teal{background:linear-gradient(180deg,#4fcfc0,#1f7d74);color:#03211e;border-color:#a8f0e6}
+.btn.small{padding:5px 10px;font-size:14px}
+.btn.full{width:100%;margin-top:8px}
+.btn.on{border-color:var(--gold);box-shadow:0 0 0 2px #e0b85a66 inset}
+.hidden{display:none!important}
+.small{font-size:15px;color:var(--mute)}
+.msg{padding:8px 12px;border-radius:10px;background:#0006;margin:8px 0}
+.msg.err{color:var(--bad);border:1px solid #ff808055}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+label.chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:15px}
+label.chk input{width:auto}
+input,select{width:100%;font:600 16px Lora,Georgia,serif;color:var(--ink);background:#0c0710;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.row>*{flex:1 1 140px}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 10px 30px #0008}
+.panel h2{font-size:24px;color:var(--gold);margin-bottom:6px}
+.badge{display:inline-block;font:700 12px Lora,serif;padding:1px 8px;border-radius:99px;background:#0007;border:1px solid #ffffff22;color:var(--mute)}
+.badge.off{color:var(--bad)}
+.filet{height:10px;max-width:280px;margin:6px 0 12px;background:
+  radial-gradient(circle at 50% 50%,var(--gold) 0 3px,transparent 3.5px) center/18px 10px repeat-x,
+  linear-gradient(var(--gold),var(--gold)) center/100% 1px no-repeat;opacity:.7}
+
+/* Menu */
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:22px;align-items:center;margin:10px 0 18px}
+.hero .masks{display:flex;justify-content:center;align-items:center;gap:6px}
+.hero .masks svg{width:120px;filter:drop-shadow(0 10px 18px #000c)}
+.hero .masks svg:nth-child(1){transform:rotate(-14deg) translateY(14px)}
+.hero .masks svg:nth-child(2){width:150px}
+.hero .masks svg:nth-child(3){transform:rotate(14deg) translateY(14px)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.hero,.modes{grid-template-columns:1fr}.hero .masks svg{width:84px}.hero .masks svg:nth-child(2){width:104px}}
+.lobby{max-width:660px;margin:10px auto}
+.code{font:900 50px Cinzel,serif;letter-spacing:.16em;color:var(--gold);text-shadow:0 0 20px #e0b85a66}
+ul.seats{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.seats li{display:flex;align-items:center;gap:10px;background:#0c0710;border-radius:10px;padding:8px 12px}
+ul.seats li span:first-child{flex:1;font-weight:700}
+
+/* Partie */
+.banner{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(90deg,#2a1734,#1a1022);border:1px solid var(--line);border-radius:16px;padding:10px 16px;margin-bottom:12px;position:relative;overflow:hidden}
+.banner h2{font-size:clamp(20px,3vw,28px);color:var(--gold)}
+.banner .hint{flex:1 1 260px;color:var(--ink);font-size:16px}
+.banner .clk{flex:0 0 auto;font:800 22px Cinzel,serif;color:var(--candle);min-width:70px;text-align:right}
+.banner .clk.hot{color:#ff9b8a;animation:pulse 1s infinite}
+.banner .bar{position:absolute;left:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--gold),var(--candle));transition:width .25s linear}
+body.night .banner{background:linear-gradient(90deg,#141a33,#0d0f1f);border-color:#2d3560}
+body.night .banner h2{color:#b9c4ff}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.stage{grid-template-columns:1fr}}
+.hall{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.tile{position:relative;background:linear-gradient(180deg,#2a1b32,#1a1020);border:1px solid var(--line);border-radius:14px;padding:10px 8px 8px;text-align:center;color:var(--ink);font:inherit;cursor:default;transition:transform .15s,border-color .15s,box-shadow .15s,opacity .4s,filter .4s}
+.tile.can{cursor:pointer}
+.tile.can:hover{border-color:var(--gold);transform:translateY(-2px)}
+.tile.sel{border-color:var(--candle);box-shadow:0 0 0 2px var(--candle),0 0 24px #ffcf7a55}
+.tile.me{background:linear-gradient(180deg,#3a2240,#221428)}
+.tile.mate{border-color:#b33b4f}
+.tile.dead{opacity:.5;filter:grayscale(.85)}
+.tile.dead .mask{transform:rotate(-8deg) translateY(4px)}
+.tile.myvote{box-shadow:0 0 0 2px #ff8080,0 0 18px #ff808055}
+.tile .mask{width:78px;height:50px;margin:0 auto 2px;display:block;transition:transform .4s}
+.tile.speaking .mask{animation:bob .6s 2}
+.tile .nm{display:block;font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .tags{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:4px;min-height:20px}
+.tile .rl{font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;background:#0008;border:1px solid #ffffff2a}
+.tile .rl.wolf{color:#ff9fb6;border-color:#ff9fb655}
+.tile .rl.good{color:var(--ok);border-color:#8fe3a655}
+.tile .vc{position:absolute;top:6px;right:6px;min-width:26px;height:26px;border-radius:13px;background:#c43356;color:#fff;font:800 14px/26px Cinzel,serif;padding:0 6px;box-shadow:0 2px 8px #0009;animation:pop .25s}
+.tile .pk{position:absolute;top:6px;left:6px;font-size:13px;background:#000a;border:1px solid #ff9fb655;border-radius:99px;padding:1px 6px;color:#ff9fb6}
+.tile .rd{position:absolute;top:6px;left:6px;font-size:12px;color:var(--ok)}
+.tile .bub{display:block;margin-top:5px;font-size:12.5px;line-height:1.25;color:var(--candle);font-style:italic}
+.tile .botify{margin-top:4px}
+.side{display:flex;flex-direction:column;gap:12px}
+.gazette{max-height:min(62vh,560px);overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px;overscroll-behavior:contain}
+.gazette .ev{background:#0c0710aa;border:1px solid #ffffff12;border-radius:10px;padding:6px 10px;font-size:15px;animation:fadeIn .4s}
+.gazette .ev.sys{background:none;border:0;text-align:center;font:700 13px Cinzel,serif;color:var(--gold);letter-spacing:.06em;padding:8px 0 2px}
+.gazette .ev.death{border-color:#c4335666;background:#3a0f1e88}
+.gazette .ev.say b{color:var(--candle)}
+.gazette .ev .q{font-style:italic}
+.gazette .ev .det{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.whisper .list{max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.whisper .list div{font-size:14px;background:#2a0f1a;border-radius:8px;padding:4px 8px;overflow-wrap:anywhere}
+.whisper form{display:flex;gap:6px}
+.whisper form input{flex:1}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:50;background:linear-gradient(180deg,#1b1222ee,#100a14fa);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px #000a}
+.dock .in{max-width:1400px;margin:0 auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-right:56px}
+.dock .me{display:flex;align-items:center;gap:8px;background:#0c0710;border:1px solid var(--line);border-radius:12px;padding:4px 10px 4px 4px;cursor:pointer;color:var(--ink);font:inherit}
+.dock .me svg{width:46px;height:30px}
+.dock .me b{font-family:Cinzel,serif;color:var(--gold);font-size:15px}
+.dock .say{flex:1 1 300px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.dock .info{flex:1 1 220px;color:var(--mute);font-size:15px}
+.flash{color:var(--bad);font-size:14px}
+
+/* Fenêtres */
+.ov{position:fixed;inset:0;z-index:100;background:#05030acc;display:flex;align-items:center;justify-content:center;padding:16px;animation:fadeIn .25s}
+.box{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--gold);border-radius:18px;padding:20px;max-width:560px;width:100%;max-height:calc(100vh - 32px);overflow-y:auto;box-shadow:0 20px 60px #000d;animation:rise .35s}
+.box h2{color:var(--gold);font-size:26px;margin-bottom:6px}
+.box h3{color:var(--candle);font-size:17px;margin:14px 0 4px}
+.box p{margin:6px 0}
+.box .row{margin-top:14px}
+.rolecard{text-align:center}
+.rolecard svg{width:180px;height:116px;filter:drop-shadow(0 12px 22px #000c);animation:flip .8s}
+.rolecard .team{display:inline-block;margin:4px 0 8px;font:700 14px Cinzel,serif;letter-spacing:.06em;padding:2px 10px;border-radius:99px}
+.rolecard .team.wolf{color:#ff9fb6;border:1px solid #ff9fb666}
+.rolecard .team.good{color:var(--ok);border:1px solid #8fe3a666}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:8px 0}
+.picks .btn.on{background:linear-gradient(180deg,#c43356,#7a1430);color:#fff}
+.roles{list-style:none;padding:0;margin:8px 0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.roles li{background:#0c0710;border-radius:10px;padding:6px 10px;font-size:15px}
+.roles li.w{border:1px solid var(--gold)}
+.roles li.dd{opacity:.65}
+.rules ul{margin:4px 0;padding-left:20px}
+.confetti{position:fixed;top:-20px;z-index:120;pointer-events:none;font-size:22px;animation:fall linear forwards}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes pop{from{transform:scale(.4)}to{transform:scale(1)}}
+@keyframes pulse{50%{opacity:.55}}
+@keyframes bob{50%{transform:translateY(-5px) rotate(3deg)}}
+@keyframes flip{from{transform:rotateY(90deg) scale(.8);opacity:0}to{transform:none;opacity:1}}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@media (max-width:600px){
+  body{font-size:16px}
+  header.top h1{font-size:24px}
+  .hall{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:7px}
+  .tile{padding:8px 4px 6px}
+  .tile .mask{width:60px;height:38px}
+  .tile .nm{font-size:14px}
+  .dock .in{padding-right:52px}
+  .wrap{padding-bottom:170px}
+  .roles{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="../">← Tablée</a>
+    <h1><svg width="46" height="30" viewBox="0 0 64 40" aria-hidden="true"><path d="M3 15C9 4 22 4 32 11C42 4 55 4 61 15C59 28 45 33 32 24C19 33 5 28 3 15Z" fill="#e0b85a"/><path d="M12 16c3-4 9-4 12 0c-3 4-9 4-12 0zM40 16c3-4 9-4 12 0c-3 4-9 4-12 0z" fill="#100a14"/></svg>Mascarade</h1>
+    <span class="sp"></span>
+    <span data-tablee-bar></span>
+    <button class="btn small" id="mus" data-act="music"></button>
+    <button class="btn small" id="snd" data-act="sound"></button>
+    <button class="btn small" data-act="rules">Règles</button>
+    <button class="btn small hidden" id="quit" data-act="quit">Quitter</button>
+  </header>
+  <main id="app"></main>
+</div>
+<div id="dock"></div>
+<div id="ov"></div>
+
+<!-- Scripts en fin de page : l'en-tête s'affiche sans attendre leur téléchargement. -->
+<script src="../shared/util.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/vendor/supabase.js"></script>
+<script src="../shared/presence.js"></script>
+<script src="../shared/tablee.js"></script>
+<script src="../shared/results.js"></script>
+<script src="../shared/achievements.js"></script>
+<script src="../shared/stats.js"></script>
+<script src="../shared/room.js"></script>
+<script src="../shared/net-server.js"></script>
+<script src="../shared/net.js"></script>
+<script src="../shared/lobby.js"></script>
+<script src="../shared/chat.js"></script>
+<script src="engine.js"></script>
+<script src="../shared/audio.js"></script>
+<script src="sound.js"></script>
+<script>
+(function(){
+'use strict';
+const E = window.MascaradeEngine;
+const SFX = window.MascaradeSound;
+const $ = id => document.getElementById(id);
+const { esc, ls, ss, rid, newCode } = window.TableeUtil;   // shared/util.js
+const BOTS = ['Comtesse Ombrine','Signor Brunetti','Dame Opaline','Le Chevalier Noir','Marquise Velours','Don Alvise',
+  'Baronne Améthyste','Maestro Tadeo','Lady Corvina','Il Conte Rubino','Donna Serena'];   // mêmes noms que server/games.js
+const MAXP = E.MAXP, MINP = E.MINP;
+const NICK = 'mascarade.nick';
+const nick = () => (ls(NICK) || '').trim().slice(0, 20);
+const LEVELS = [ { name:'Invités naïfs' }, { name:'Habitués du bal' }, { name:'Fins intrigants' } ];
+const DAY_NAMES = { 60:'Court (1 min)', 120:'Normal (2 min)', 180:'Long (3 min)' };
+const COLORS = ['#8e1e3c','#2e6db0','#d9a93a','#3f8f4f','#7a4bb0','#c25a2a','#1f8a8a','#b8336a','#5a6a2a','#9a7a52','#3a4a9a','#a33a2a'];
+
+/* ===== Les rôles (noms et dessins originaux) ===== */
+const ROLE = {
+  wolf:{ name:'Assassin masqué', short:'Assassin', plural:'Assassins', icon:'🗡️', col:'#17151c', gold:'#c43356', verb:'Éliminer',
+    desc:'Chaque nuit, avec vos complices, choisissez un invité à éliminer. Le jour, fondez-vous dans la foule et détournez les soupçons. Les Assassins gagnent dès qu\'ils sont aussi nombreux que les autres.' },
+  seer:{ name:'Espion', short:'Espion', plural:'Espions', icon:'🔍', col:'#2e6db0', gold:'#cfe0ff', verb:'Espionner',
+    desc:'Chaque nuit, découvrez le camp d\'un joueur : Assassin ou innocent. Révélez vos découvertes au bon moment… sans devenir la prochaine cible.' },
+  doctor:{ name:'Médecin de la peste', short:'Médecin', plural:'Médecins', icon:'⚕️', col:'#e8e0cc', gold:'#2a2a2a', verb:'Protéger',
+    desc:'Chaque nuit, protégez un joueur (vous compris) : s\'il est visé par les Assassins, il survit. Jamais le même deux nuits de suite.' },
+  witch:{ name:'Empoisonneuse', short:'Empoisonneuse', plural:'Empoisonneuses', icon:'🧪', col:'#3f8f4f', gold:'#d8ffb0',
+    desc:'Une fois par partie, un antidote pour sauver la victime de la nuit. Une fois par partie, un poison pour éliminer qui vous voulez. Vous agissez juste après les Assassins.' },
+  hunter:{ name:'Duelliste', short:'Duelliste', plural:'Duellistes', icon:'⚔️', col:'#b33b2a', gold:'#ffd0a0',
+    desc:'Si vous quittez le bal, de nuit comme de jour, vous portez un dernier coup d\'épée : le joueur de votre choix tombe avec vous.' },
+  doge:{ name:'Doge', short:'Doge', plural:'Doges', icon:'👑', col:'#d9a93a', gold:'#fff3c0',
+    desc:'Votre voix compte double à chaque vote. Personne ne le sait… jusqu\'au premier dépouillement.' },
+  villager:{ name:'Invité', short:'Invité', plural:'Invités', icon:'🎭', col:'#8e1e3c', gold:'#e0b85a',
+    desc:'Aucun pouvoir, mais votre voix compte : écoutez, accusez, défendez et votez pour démasquer les Assassins.' }
+};
+const teamName = t => t==='wolf' ? 'Camp des Assassins' : 'Camp des Invités';
+
+// Un masque vénitien (dessin original). o.role : décor du rôle ; o.dead : fêlé.
+function maskSVG(col, o){
+  o = o || {};
+  const R = o.role ? ROLE[o.role] : null;
+  const fill = R ? R.col : col, deco = R ? R.gold : '#e0b85a';
+  let extra = '';
+  if(o.role==='doctor') extra = '<path d="M26 20 Q32 40 34 46 Q36 40 38 20Z" fill="#e8e0cc" stroke="#1a0f1c" stroke-width="1.6"/>';
+  else if(o.role==='wolf') extra = '<path d="M30 30 L34 30 L33 44 L31 44Z" fill="#c9ccd6" stroke="#1a0f1c" stroke-width="1"/><rect x="27" y="28" width="10" height="3" rx="1" fill="#c43356"/>';
+  else if(o.role==='doge') extra = '<path d="M22 6 L24 0 L28 4 L32 -1 L36 4 L40 0 L42 6Z" fill="#f3d27a" stroke="#6a4a10" stroke-width="1"/>';
+  else if(o.role==='witch') extra = '<circle cx="54" cy="31" r="5" fill="#7fe08a" stroke="#1a0f1c" stroke-width="1.2"/><rect x="52.5" y="23" width="3" height="4" fill="#cfa"/>';
+  else if(o.role==='seer') extra = '<circle cx="18" cy="16" r="7.5" fill="none" stroke="#cfe0ff" stroke-width="2"/><path d="M12 22 L6 30" stroke="#cfe0ff" stroke-width="2.4"/>';
+  else if(o.role==='hunter') extra = '<path d="M8 36 L56 2" stroke="#d8dde6" stroke-width="2"/><path d="M14 32 l-4 -4" stroke="#ffd0a0" stroke-width="3"/>';
+  else extra = '<path d="M58 10 C64 2 66 -2 70 -4 C66 4 64 8 60 13Z" fill="' + deco + '" opacity=".9"/>';
+  return `<svg class="mask" viewBox="0 -6 70 54" aria-hidden="true">${o.role==='doctor' ? extra : ''}<path d="M3 15C9 4 22 4 32 11C42 4 55 4 61 15C59 28 45 33 32 24C19 33 5 28 3 15Z" fill="${fill}" stroke="#1a0f1c" stroke-width="2"/>`
+    + `<path d="M6 15C11 7 21 7 30 13M58 15C53 7 43 7 34 13" stroke="${deco}" stroke-width="1.4" fill="none" opacity=".8"/>`
+    + `<path d="M12 16c3-4 9-4 12 0c-3 4-9 4-12 0zM40 16c3-4 9-4 12 0c-3 4-9 4-12 0z" fill="#0b070d"/>`
+    + `<g fill="${deco}"><circle cx="8" cy="18" r="1.3"/><circle cx="56" cy="18" r="1.3"/><circle cx="32" cy="22" r="1.6"/></g>`
+    + (o.role!=='doctor' ? extra : '')
+    + (o.dead ? '<path d="M24 4 L30 13 L26 19 L33 30" stroke="#0b070d" stroke-width="2.4" fill="none"/>' : '') + '</svg>';
+}
+
+/* ===== État de la page ===== */
+let MODE = 'menu';           // menu | solo | lobby | multi
+let G = null;                // état complet (solo et hôte)
+let V = null;                // vue reçue de l'hôte ou du serveur (invité)
+let NET = null;              // salon en ligne
+let botT = null, clockT = null;
+const UI = { ov:null, sel:null, flash:'', menuMsg:'', seen:0, roleShown:null, clockKey:'', deadline:0, wHeal:false, wKill:-1,
+  soloN:+(ls('mascarade.n') ?? 7), level:+(ls('mascarade.level') ?? 1), day:+(ls('mascarade.day') ?? 120), reveal:ls('mascarade.reveal')!=='off' };
+if(!(UI.soloN >= MINP && UI.soloN <= MAXP)) UI.soloN = 7;
+if(!LEVELS[UI.level]) UI.level = 1;
+if(!E.DAYS.includes(UI.day)) UI.day = 120;
+
+const isLocal = () => MODE==='solo' || (NET && NET.host);
+function view(){
+  if(isLocal()) return G ? Object.assign(E.view(G, NK.seat()), { gid:G.gid }) : null;
+  return V;
+}
+
+/* ===== Actions ===== */
+function act(a){
+  UI.flash = '';
+  const v = view();
+  if(!v) return;
+  if(a.t!=='whisper') a.n = v.stepN;
+  if(isLocal()){
+    const err = E.apply(G, NK.seat(), a);
+    if(err){ UI.flash = err; if(SFX) SFX.play('err'); render(); return; }
+    UI.sel = null;
+    changed();
+  } else if(NET && V){
+    NET.pending = { a, ver:V.ver, at:Date.now() };
+    UI.sel = null;
+    sendAct(); render();
+  }
+}
+function changed(){
+  save();
+  if(NET && NET.host) broadcastViews();
+  render();
+  scheduleBot();
+}
+// Hôte (solo ou mode navigateur) : les bots jouent, et le temps de chaque étape est compté ici.
+// Avec le serveur de jeu, c'est lui qui fait tout ça (server/games.js).
+function scheduleBot(){
+  clearTimeout(botT); clearTimeout(clockT);
+  if(!isLocal() || !G || G.phase!=='play') return;
+  const g = G;
+  clockT = setTimeout(() => { if(G!==g) return; if(E.tick(G)) changed(); else scheduleBot(); }, E.clock(G) + 40);
+  if(E.botDue(G) < 0) return;
+  botT = setTimeout(() => {
+    if(G!==g || G.phase!=='play') return;
+    const k = E.botDue(G);
+    if(k < 0) return;
+    let a = E.botAction(G, k, { level:G.level ?? 1 });
+    let err = a ? E.apply(G, k, a) : 'aucune action';
+    if(err){ // filet de sécurité : ne jamais bloquer la partie
+      console.warn('bot', err, a);
+      const b = E.fallback(G, k);
+      err = b ? E.apply(G, k, b) : 'aucun coup de secours';
+      if(err) console.warn('bot (secours)', err);
+    }
+    changed();
+  }, E.botDelay(G));
+}
+
+function save(){
+  if(MODE==='solo' && G) ls('mascarade.solo', JSON.stringify(G));
+  if(MODE==='solo' && G && window.TableeStats) TableeStats.solo(G);   // profil : partie finie comptée une fois
+  if(NET) ss('mascarade.multi', JSON.stringify(NK.record()));
+}
+
+/* ===== Solo ===== */
+function startSolo(){
+  const n = Math.max(MINP, Math.min(MAXP, UI.soloN));
+  ls('mascarade.n', String(n)); ls('mascarade.level', String(UI.level)); ls('mascarade.day', String(UI.day)); ls('mascarade.reveal', UI.reveal ? 'on' : 'off');
+  const players = [{ name:nick() || 'Invité' }].concat(BOTS.slice(0, n - 1).map(b => ({ name:b, bot:true })));
+  G = E.newGame(players, { day:UI.day, reveal:UI.reveal }); G.gid = rid(); G.level = UI.level;
+  MODE = 'solo'; resetUI();
+  changed();
+}
+function resetUI(){ UI.ov = null; UI.sel = null; UI.seen = 0; UI.roleShown = null; UI.clockKey = ''; UI.wHeal = false; UI.wKill = -1; }
+
+/* ===== En ligne : salon, présence et reprise de partie dans shared/net.js =====
+   L'hôte (ou le serveur de jeu) garde l'état complet, fait le meneur et fait jouer les bots ;
+   chaque joueur ne reçoit que sa vue (son rôle, et ce que son rôle lui apprend). */
+const CFG = window.TABLEE_CONFIG;
+const ONLINE = !!(CFG && CFG.supabaseUrl && CFG.supabaseKey && window.supabase && window.TableeNet);
+const NK = window.TableeNet.create({
+  game:'mascarade', maxPlayers:MAXP, bots:BOTS, engine:E,
+  get:() => ({ G, V, NET, MODE }),
+  set:o => { if('G' in o) G = o.G; if('V' in o) V = o.V; if('NET' in o) NET = o.NET; if('MODE' in o) MODE = o.MODE; },
+  extras:{ level:rec => LEVELS[rec.level] ? rec.level : 1, day:rec => E.DAYS.includes(rec.day) ? rec.day : 120, reveal:rec => rec.reveal!==false },
+  // Moins de 4 joueurs : la table est complétée par des bots.
+  newGame:seats => { const g = E.newGame(E.pad(seats, BOTS), { day:NET.day, reveal:NET.reveal }); g.level = NET.level; return g; },
+  // Nuit, débat et vote : tout le monde agit en même temps (le moteur vérifie le numéro d'étape).
+  skipVersion:() => true,
+  resetUI:() => resetUI(),
+  onLeave:() => { clearTimeout(botT); clearTimeout(clockT); ss('mascarade.multi', null); resetUI(); },
+  onView:err => { if(err){ UI.flash = err; if(SFX) SFX.play('err'); } render(); },
+  render:() => render(), changed:() => changed(), scheduleBot:() => scheduleBot(), save:() => save()
+});
+const { open:openRoom, leave:leaveRoom, sendAct, pushPresence, present, hostPeer, lobbySeats, startOnline, broadcastViews, botify } = NK;
+
+/* ===== Ce que je peux faire maintenant ===== */
+const meOf = v => v.players[v.me];
+const pending = () => !!(NET && NET.pending);
+const nameOf = (v, k) => k!=null && k >= 0 && v.players[k] ? v.players[k].name : '?';
+// Ce que la tuile du joueur k permet maintenant (null : rien).
+function tileAction(v, k){
+  const me = meOf(v), p = v.players[k], s = v.step;
+  if(v.phase!=='play' || !me.alive || !p.alive || pending()) return null;
+  if(s==='night'){
+    if(me.role==='wolf') return p.role==='wolf' ? null : 'night';
+    if(me.role==='seer') return v.mine==null && k!==v.me ? 'night' : null;
+    if(me.role==='doctor') return v.mine==null && k!==v.lastGuard ? 'night' : null;
+    return null;
+  }
+  if(s==='day') return 'day';
+  if(s==='vote') return k!==v.me ? 'vote' : null;
+  return null;
+}
+// Temps restant, avec l'horloge de ce navigateur.
+function syncClock(v){
+  if(isLocal() && G){ UI.deadline = G.endsAt; return; }
+  const key = v.gid + ':' + v.ver;
+  if(UI.clockKey!==key){ UI.clockKey = key; UI.deadline = Date.now() + (v.left || 0); }
+}
+
+/* ===== Textes de la gazette ===== */
+const LINES = {
+  accuse:['« {t} me glace le sang. C\'est un Assassin ! »','« Regardez {t} : ce masque cache quelque chose. »','« Je vote {t}, et je ne changerai pas d\'avis. »','« {t} était bien trop près de la victime hier soir… »'],
+  defend:['« Je réponds de {t}, sur mon honneur. »','« Laissez {t} tranquille, vous faites fausse route. »','« {t} ? Impossible. Cherchez ailleurs. »'],
+  self:['« Je suis innocent, je le jure sur la lagune ! »','« Moi ? Vous perdez la tête. »','« Accusez-moi et vous le regretterez au matin. »'],
+  claimW:['« Je suis l\'Espion. J\'ai suivi {t} : c\'est un Assassin ! »','« Je l\'ai vu de mes yeux : {t} cache une dague. Je suis l\'Espion. »'],
+  claimG:['« Je suis l\'Espion : {t} est innocent. »','« Croyez-moi, j\'ai enquêté : {t} est des nôtres. »']
+};
+const line = (kind, n, t) => { const l = LINES[kind]; return l[n % l.length].replace('{t}', t); };
+function deathText(v, d, how){
+  const r = d.role ? ` <span class="det">C'était ${esc(article(d.role))}.</span>` : '';
+  return `<b>${esc(nameOf(v, d.who))}</b> ${how}.${r}`;
+}
+const article = r => ({ wolf:'un Assassin masqué', seer:'l\'Espion', doctor:'le Médecin de la peste', witch:'l\'Empoisonneuse', hunter:'le Duelliste', doge:'le Doge', villager:'un simple Invité' })[r] || r;
+function feedHTML(v, e){
+  switch(e.t){
+    case 'start': {
+      const c = e.comp || {};
+      const list = Object.keys(c).filter(r => r!=='villager').map(r => `${c[r]} ${c[r] > 1 ? ROLE[r].plural : ROLE[r].short}`).join(', ');
+      return `<div class="ev sys">Le bal commence</div><div class="ev">${v.players.length} invités, dont ${c.wolf || 0} Assassin${(c.wolf || 0) > 1 ? 's' : ''} masqué${(c.wolf || 0) > 1 ? 's' : ''}. <span class="det">Rôles en jeu : ${esc(list)}${c.villager ? `, ${c.villager} Invité${c.villager > 1 ? 's' : ''}` : ''}.</span></div>`;
+    }
+    case 'night': return `<div class="ev sys">🌙 Nuit ${e.c}</div>`;
+    case 'day': return `<div class="ev sys">☀️ Jour ${e.c} : le débat</div>`;
+    case 'dawn': return e.dead.length ? e.dead.map(d => `<div class="ev death">${deathText(v, d, 'est retrouvé sans vie au petit matin')}</div>`).join('')
+      : '<div class="ev">L\'aube se lève sur le palais : <b>personne n\'est mort</b> cette nuit.</div>';
+    case 'say': {
+      const t = esc(nameOf(v, e.target));
+      const q = e.kind==='claim' ? line(e.as==='wolf' ? 'claimW' : 'claimG', e.n, t) : e.kind==='defend' ? (e.target===e.who ? line('self', e.n, t) : line('defend', e.n, t)) : line('accuse', e.n, t);
+      const tag = e.kind==='claim' ? ` <span class="det">se dit Espion : ${t} serait ${e.as==='wolf' ? 'un Assassin' : 'innocent'}</span>` : '';
+      return `<div class="ev say"><b>${esc(nameOf(v, e.who))}</b> : <span class="q">${q}</span>${tag}</div>`;
+    }
+    case 'vote': return '<div class="ev sys">⚖️ Aux voix !</div>';
+    case 'verdict': {
+      const det = Object.keys(e.votes).filter(k => e.votes[k] >= 0).map(k => `${esc(nameOf(v, +k))} → ${esc(nameOf(v, e.votes[k]))}`).join(' · ');
+      const head = e.out >= 0 ? `<div class="ev death">${deathText(v, { who:e.out, role:e.role }, `est démasqué par ${e.tally[e.out]} voix et quitte le bal`)}</div>` : '<div class="ev">Les voix se partagent : <b>personne n\'est démasqué</b>.</div>';
+      return head + (det ? `<div class="ev"><span class="det">Votes : ${det}</span></div>` : '');
+    }
+    case 'hunter': return `<div class="ev"><b>${esc(nameOf(v, e.who))}</b>, le Duelliste, dégaine une dernière fois…</div>`;
+    case 'shot': return e.target >= 0 ? `<div class="ev death">${deathText(v, { who:e.target, role:e.role }, `tombe sous l'épée de ${esc(nameOf(v, e.who))}`)}</div>`
+      : `<div class="ev"><b>${esc(nameOf(v, e.who))}</b> rengaine son épée.</div>`;
+    case 'end': return `<div class="ev sys">${e.side==='good' ? '🎉 Les Invités ont démasqué tous les Assassins !' : '🗡️ Les Assassins règnent sur le bal.'}</div>`;
+  }
+  return '';
+}
+
+/* ===== Affichage ===== */
+let PV = null;
+function render(){
+  $('quit').classList.toggle('hidden', MODE==='menu');
+  $('quit').textContent = MODE==='solo' ? 'Menu' : 'Quitter';
+  const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  if(SFX){
+    $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted));
+    $('mus').textContent = SFX.music ? '🎵 Musique' : '🎵 Musique : non'; $('mus').setAttribute('aria-pressed', String(SFX.music));
+  } else { $('snd').classList.add('hidden'); $('mus').classList.add('hidden'); }
+  const prev = PV && v && PV.gid===v.gid ? PV : null;
+  if(v && !prev) UI.seen = v.feed.length ? v.feed[v.feed.length - 1].n : 0;
+  if(v && UI.sel!=null && (!v.players[UI.sel] || !tileAction(v, UI.sel))) UI.sel = null;
+  if(v && prev && prev.stepN!==v.stepN){ UI.sel = null; UI.wHeal = false; UI.wKill = -1; }
+  document.body.classList.toggle('night', !!v && v.phase==='play' && ['night', 'witch'].includes(v.step));
+  if(MODE==='menu') renderMenu();
+  else if(MODE==='lobby') renderLobby();
+  else if(v){ syncClock(v); renderGame(v); }
+  else $('app').innerHTML = '<p class="small">Chargement du bal…</p>';
+  renderDock(v);
+  renderOverlay(v);
+  if(v){
+    try{ sounds(v, prev); }catch(e){ console.warn(e); }
+    if(v.feed.length) UI.seen = Math.max(UI.seen, v.feed[v.feed.length - 1].n);
+    PV = JSON.parse(JSON.stringify(v));
+  } else PV = null;
+  updateClock();
+}
+
+function renderMenu(){
+  let saved = null;
+  try{ saved = JSON.parse(ls('mascarade.solo') || 'null'); }catch(e){}
+  const resume = saved && saved.phase==='play' && saved.players;
+  const wins = +(ls('mascarade.wins') || 0);
+  const opt = (list, cur) => list.map(([val, txt]) => `<option value="${val}"${val===cur ? ' selected' : ''}>${esc(txt)}</option>`).join('');
+  $('app').innerHTML = `
+  <section class="hero">
+    <div>
+      <h2 style="font-size:clamp(30px,5vw,50px);margin-bottom:6px;color:var(--gold);text-shadow:0 0 24px #e0b85a55">Le bal des masques</h2>
+      <div class="filet"></div>
+      <p>Venise, une nuit de carnaval. Derrière les masques du palais se cachent des <b>Assassins</b>. Chaque nuit, une chandelle s'éteint. Chaque jour, les invités débattent et votent pour <b>démasquer</b> un suspect. L'<b>Espion</b>, le <b>Médecin de la peste</b>, l'<b>Empoisonneuse</b>, le <b>Duelliste</b> et le <b>Doge</b> aident les invités… s'ils survivent.</p>
+      <button class="btn small" data-act="rules">Lire les règles</button>
+      ${wins ? `<p class="small" style="margin-top:10px">Bals gagnés en solo : <b style="color:var(--gold)">${wins}</b>.</p>` : ''}
+    </div>
+    <div class="masks" aria-hidden="true">${maskSVG('', { role:'seer' })}${maskSVG('', { role:'wolf' })}${maskSVG('', { role:'doctor' })}</div>
+  </section>
+  <div class="modes">
+    <div class="panel">
+      <h2>Solo</h2>
+      <p class="small">Vous et ${MINP - 1} à ${MAXP - 1} invités bots. Les bots enquêtent, accusent, mentent et votent ; vous débattez avec les déclarations rapides.</p>
+      <label for="nick">Votre nom</label>
+      <input id="nick" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <div class="row">
+        <div><label for="nplay">Joueurs à la table</label>
+        <select id="nplay">${opt(Array.from({ length:MAXP - MINP + 1 }, (_, k) => [MINP + k, `${MINP + k} joueurs`]), UI.soloN)}</select></div>
+        <div><label for="level">Niveau des bots</label>
+        <select id="level">${opt(LEVELS.map((l, i) => [i, l.name]), UI.level)}</select></div>
+      </div>
+      <div class="row">
+        <div><label for="day">Débat</label>
+        <select id="day">${opt(E.DAYS.map(d => [d, DAY_NAMES[d]]), UI.day)}</select></div>
+        <div><label class="chk"><input type="checkbox" id="reveal" ${UI.reveal ? 'checked' : ''}> Révéler le rôle des morts</label></div>
+      </div>
+      <button class="btn primary full" data-act="solo">Entrer dans le bal</button>
+      ${resume ? `<button class="btn full" data-act="resume">Reprendre le bal en cours</button>` : ''}
+    </div>
+    <div class="panel">
+      <h2>Entre amis</h2>
+      ${ONLINE ? `<p class="small">De 4 à ${MAXP} joueurs (des bots complètent la table s'il en manque). Le meneur est automatique : chacun ne voit que son rôle. Le chat 💬 est au cœur du débat.</p>
+      <label for="nick2">Votre nom</label>
+      <input id="nick2" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <button class="btn primary full" data-act="create">Créer une partie privée</button>
+      <form id="joinform"><label for="joinin">Ou rejoindre avec un code</label>
+      <div class="row"><input id="joinin" maxlength="4" placeholder="ABCD" style="text-transform:uppercase" autocomplete="off"><button class="btn" type="submit" style="flex:0 0 auto">Rejoindre</button></div></form>
+      ${UI.menuMsg ? `<p class="msg err">${esc(UI.menuMsg)}</p>` : ''}
+      <div data-tablee-public="mascarade"></div>`
+      : '<p class="small">Le jeu en ligne n\'est pas configuré (voir shared/config.js). Le solo reste disponible.</p>'}
+    </div>
+  </div>`;
+}
+
+function renderLobby(){
+  const host = NET.host || NET.lead;   // chef de salle sur le serveur de jeu
+  const link = location.origin + location.pathname + '?join=' + NET.code;
+  let body;
+  if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
+  else if(host){
+    const seats = lobbySeats(), humans = seats.filter(s => !s.bot).length;
+    const opt = (list, cur) => list.map(([val, txt]) => `<option value="${val}"${val===cur ? ' selected' : ''}>${esc(txt)}</option>`).join('');
+    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p><div data-tablee-pubflag></div>
+      <h3 class="small" style="margin-top:14px;font-family:inherit">Invités (${seats.length}/${MAXP})</h3>
+      <ul class="seats">${seats.map(s => `<li><span>${esc(s.name)}${s.pid===NET.pid ? ' (vous)' : ''}</span><span class="badge">${s.bot ? 'bot' : 'joueur'}</span></li>`).join('')}</ul>
+      <div class="row" style="justify-content:flex-start;gap:10px"><span class="small" style="flex:0 0 auto">Bots</span>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots-" ${NET.bots<=0 ? 'disabled' : ''} aria-label="Un bot de moins">−</button>
+        <b style="flex:0 0 auto">${Math.min(NET.bots, MAXP - humans)}</b>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots+" ${seats.length>=MAXP ? 'disabled' : ''} aria-label="Un bot de plus">+</button></div>
+      <div class="row">
+        <div><label for="llevel">Niveau des bots</label><select id="llevel">${opt(LEVELS.map((l, i) => [i, l.name]), NET.level)}</select></div>
+        <div><label for="lday">Débat</label><select id="lday">${opt(E.DAYS.map(d => [d, DAY_NAMES[d]]), NET.day)}</select></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="lreveal" ${NET.reveal!==false ? 'checked' : ''}> Révéler le rôle des morts</label>
+      <button class="btn primary full" data-act="start" ${seats.length<2 || NET.status!=='ok' ? 'disabled' : ''}>Ouvrir le bal</button>
+      ${seats.length<2 ? '<p class="small">Il faut au moins 2 places : attendez un ami ou ajoutez un bot.</p>' : seats.length<MINP ? `<p class="small">Des bots compléteront la table jusqu'à ${MINP} joueurs.</p>` : ''}`;
+  } else {
+    const h = hostPeer();
+    body = h ? `<p>Partie de <b>${esc(h.nick)}</b>.</p><ul class="seats">${(h.lobby || []).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'Les invités enfilent leurs masques…' : 'En attente de l\'ouverture du bal.'}</p>`
+      : '<p class="small">En attente de l\'hôte de la partie…</p>';
+  }
+  $('app').innerHTML = `<div class="panel lobby">
+    <p class="small" style="margin:0">Code de la partie</p>
+    <div class="code">${esc(NET.code)}</div>
+    ${NET.status==='erreur' ? '<p class="msg err">Connexion au salon impossible pour l\'instant. Réessayez dans un moment.</p>' : NET.status!=='ok' ? '<p class="small">Connexion…</p>' : ''}
+    ${body}
+  </div>`;
+}
+
+function stepInfo(v){
+  const me = meOf(v), R = me.role, s = v.step;
+  if(v.phase==='over') return { title:'Fin du bal', hint:v.side==='good' ? 'Les Invités ont démasqué tous les Assassins.' : 'Les Assassins ont pris le contrôle du bal.' };
+  if(s==='intro') return { title:'Le bal va commencer', hint:'Découvrez votre rôle en secret. La première nuit tombe dans un instant.' };
+  if(s==='night'){
+    const t = 'Nuit ' + v.cycle;
+    if(!me.alive) return { title:t, hint:'Vous observez le bal depuis l\'au-delà… en silence.' };
+    if(R==='wolf') return { title:t, hint:v.mine==null ? 'Touchez la victime de cette nuit. Vos complices voient votre choix.' : `Votre cible : ${nameOf(v, v.mine)}. Vous pouvez changer tant que la nuit dure.` };
+    if(R==='seer') return { title:t, hint:v.mine==null ? 'Touchez un joueur pour découvrir son camp.' : `Enquête faite sur ${nameOf(v, v.mine)}.` };
+    if(R==='doctor') return { title:t, hint:v.mine==null ? 'Touchez le joueur à protéger cette nuit.' : `Vous veillez sur ${nameOf(v, v.mine)}.` };
+    return { title:t, hint:'Les chandelles s\'éteignent. Fermez les yeux… et priez pour voir l\'aube.' };
+  }
+  if(s==='witch') return { title:'Nuit ' + v.cycle, hint:R==='witch' && me.alive ? 'À vous : antidote, poison, ou rien.' : 'Quelqu\'un prépare ses fioles dans l\'ombre…' };
+  if(s==='dawn') return { title:'L\'aube', hint:'On découvre ce qui s\'est passé cette nuit.' };
+  if(s==='day') return { title:`Jour ${v.cycle} : le débat`, hint:me.alive ? 'Discutez dans le chat 💬, accusez ou défendez en touchant un joueur. Prêt ? Passez au vote.' : 'Vous ne pouvez plus parler, mais vous pouvez écouter.' };
+  if(s==='vote') return { title:'Aux voix !', hint:me.alive ? 'Touchez le suspect à démasquer (vous pouvez changer d\'avis), ou votez blanc.' : 'Les vivants votent.' };
+  if(s==='verdict') return { title:'Le verdict', hint:'Le masque tombe…' };
+  if(s==='hunter') return { title:'Le dernier duel', hint:v.hunter===v.me ? 'Choisissez qui vous entraînez avec vous.' : `${nameOf(v, v.hunter)} choisit sa cible…` };
+  return { title:'', hint:'' };
+}
+
+function tileHTML(v, k){
+  const p = v.players[k], me = meOf(v), isMe = k===v.me, s = v.step;
+  const can = tileAction(v, k);
+  const off = NET && p.pid && !p.bot && !present(p.pid);
+  const roleKnown = !!p.role;   // la vue ne donne que les rôles que ce joueur a le droit de voir
+  const tags = [];
+  if(roleKnown) tags.push(`<span class="rl ${E.team(p.role)}">${ROLE[p.role].icon} ${esc(ROLE[p.role].short)}</span>`);
+  if(p.know && !roleKnown) tags.push(`<span class="rl ${p.know}">🔍 ${p.know==='wolf' ? 'Assassin' : 'Innocent'}</span>`);
+  if(p.bot) tags.push(`<span class="badge">${p.sub ? 'bot remplaçant' : 'bot'}</span>`);
+  else if(off) tags.push('<span class="badge off">absent</span>');
+  if(!p.alive) tags.push(`<span class="badge">${p.died && p.died.cause==='vote' ? 'démasqué' : 'mort'}</span>`);
+  let corner = '';
+  if(s==='vote'){
+    const n = Object.keys(v.votes).filter(x => v.votes[x]===k).length;
+    if(n) corner = `<span class="vc" title="${esc(Object.keys(v.votes).filter(x => v.votes[x]===k).map(x => nameOf(v, +x)).join(', '))}">${n}</span>`;
+  }
+  let left = '';
+  if(v.pack){
+    const n = Object.keys(v.pack).filter(x => v.pack[x]===k).length;
+    if(n) left = `<span class="pk" title="Choisi par ${esc(Object.keys(v.pack).filter(x => v.pack[x]===k).map(x => nameOf(v, +x)).join(', '))}">🗡 ${n}</span>`;
+  } else if((s==='day' || s==='intro' || s==='dawn' || s==='verdict') && v.ready[k]) left = '<span class="rd" title="Prêt">✔</span>';
+  // Dernière déclaration de ce joueur aujourd'hui.
+  const said = s==='day' || s==='vote' ? v.feed.filter(e => e.t==='say' && e.who===k && e.c===v.cycle).pop() : null;
+  const bub = said ? `<span class="bub">${said.kind==='claim' ? `🔍 ${esc(nameOf(v, said.target))} : ${said.as==='wolf' ? 'Assassin' : 'innocent'}` : said.kind==='defend' ? (said.target===k ? 'Se dit innocent' : `Défend ${esc(nameOf(v, said.target))}`) : `Accuse ${esc(nameOf(v, said.target))}`}</span>` : '';
+  const fresh = said && said.n > UI.seen ? ' speaking' : '';
+  const cls = `tile${can ? ' can' : ''}${UI.sel===k ? ' sel' : ''}${isMe ? ' me' : ''}${!p.alive ? ' dead' : ''}${me.role==='wolf' && p.role==='wolf' && !isMe ? ' mate' : ''}${(s==='vote' && v.votes[v.me]===k) || (s==='night' && v.mine===k) ? ' myvote' : ''}${fresh}`;
+  const lead = NET && (NET.host || NET.lead);
+  return `<div class="${cls}"${can ? ` data-tile="${k}" role="button" tabindex="0" aria-label="${esc(p.name)}"` : ''}>
+    ${corner}${left}${maskSVG(COLORS[k % COLORS.length], { role:roleKnown ? p.role : null, dead:!p.alive })}
+    <span class="nm">${esc(p.name)}${isMe ? ' (vous)' : ''}</span>
+    <span class="tags">${tags.join('')}</span>${bub}
+    ${off && lead && v.phase==='play' ? `<button class="btn small botify" data-act="botify" data-i="${k}">Faire jouer un bot</button>` : ''}
+  </div>`;
+}
+
+function renderGame(v){
+  const me = meOf(v), st = stepInfo(v);
+  const hostGone = NET && !NET.host && !hostPeer();
+  const feed = v.feed.map(e => feedHTML(v, e)).join('');
+  let wh = '';
+  if(me.role==='wolf' && v.wolfLog){
+    const canW = me.alive && (v.step==='night' || v.step==='witch') && v.phase==='play';
+    const mates = v.players.map((p, k) => k).filter(k => k!==v.me && v.players[k].role==='wolf').map(k => esc(nameOf(v, k)));
+    wh = `<div class="panel whisper"><h2 style="font-size:18px">Entre complices</h2>
+      <p class="small" style="margin:0">${mates.length ? 'Vos complices : ' + mates.join(', ') + '.' : 'Vous êtes seul Assassin.'} Personne d'autre ne lit ces messages.</p>
+      <div class="list">${v.wolfLog.map(m => `<div><b>${esc(nameOf(v, m.who))}</b> : ${esc(m.text)}</div>`).join('') || '<div class="small">Aucun message.</div>'}</div>
+      ${canW ? '<form id="whform"><input id="whin" maxlength="160" placeholder="Chuchoter à vos complices…" autocomplete="off"><button class="btn small" type="submit">Envoyer</button></form>' : '<p class="small" style="margin:0">On ne chuchote que la nuit.</p>'}
+    </div>`;
+  }
+  const keepScroll = document.querySelector('.gazette');
+  const atBottom = !keepScroll || keepScroll.scrollTop + keepScroll.clientHeight >= keepScroll.scrollHeight - 30;
+  const focusW = document.activeElement && document.activeElement.id==='whin' ? document.activeElement.value : null;
+  $('app').innerHTML = `
+    ${hostGone ? `<p class="msg err">${NET.lost ? 'L\'hôte est parti et la partie n\'a pas pu être reprise.' : 'L\'hôte s\'est déconnecté. Si personne ne revient, un joueur reprend la partie dans quelques secondes…'}</p>` : ''}
+    <section class="banner" aria-live="polite"><h2>${esc(st.title)}</h2><span class="hint">${esc(st.hint)}</span>${v.phase==='play' ? '<span class="clk" id="clk"></span><span class="bar" id="clkbar"></span>' : ''}</section>
+    <div class="stage">
+      <section class="hall" aria-label="Les invités du bal">${v.players.map((p, k) => tileHTML(v, k)).join('')}</section>
+      <aside class="side">
+        <div class="panel"><h2 style="font-size:18px">La gazette du bal</h2><div class="gazette" id="gaz">${feed}</div></div>
+        ${wh}
+      </aside>
+    </div>`;
+  const g = $('gaz');
+  if(g && atBottom) g.scrollTop = g.scrollHeight;
+  if(focusW!=null && $('whin')){ $('whin').value = focusW; $('whin').focus(); }
+}
+
+// La barre du bas : mon rôle, et ce que je peux faire maintenant.
+function renderDock(v){
+  const d = $('dock');
+  if(!v || MODE==='menu' || MODE==='lobby'){ d.innerHTML = ''; d.className = ''; return; }
+  const me = meOf(v), s = v.step, R = ROLE[me.role];
+  const sel = UI.sel, selName = sel!=null ? esc(nameOf(v, sel)) : '';
+  let mid = '';
+  if(v.phase==='over') mid = `<span class="info">${v.winners && v.winners.includes(v.me) ? 'Victoire de votre camp !' : 'Votre camp a perdu.'}</span><button class="btn primary" data-act="endov">Voir le résultat</button>`;
+  else if(pending()) mid = '<span class="info">…</span>';
+  else if(s==='intro' || s==='dawn' || s==='verdict'){
+    const humans = v.players.filter(p => !p.bot).length, rd = v.players.filter((p, k) => !p.bot && v.ready[k]).length;
+    mid = v.ready[v.me] ? `<span class="info">En attente des autres (${rd}/${humans})…</span>` : `<span class="info"></span><button class="btn primary" data-act="ready">${s==='intro' ? 'Je suis prêt' : 'Continuer'}</button>`;
+  } else if(!me.alive) mid = '<span class="info">Vous avez quitté le bal. Regardez la suite… sans souffler la réponse 🤫</span>';
+  else if(s==='night'){
+    if(['wolf', 'seer', 'doctor'].includes(me.role)){
+      const locked = me.role!=='wolf' && v.mine!=null;
+      mid = locked ? `<span class="info">${me.role==='seer' ? 'Enquête faite.' : 'Protection posée.'} Attendez l'aube.</span>`
+        : sel!=null ? `<span class="info">${R.verb} <b>${selName}</b> ?</span><button class="btn ${me.role==='wolf' ? 'red' : 'teal'}" data-act="night">${R.verb}</button><button class="btn small" data-act="unsel">Annuler</button>`
+        : `<span class="info">Touchez un joueur pour ${me.role==='wolf' ? 'le désigner' : me.role==='seer' ? 'l\'espionner' : 'le protéger'}.</span>`;
+    } else mid = '<span class="info">La nuit, votre rôle dort. Patience…</span>';
+  } else if(s==='witch') mid = `<span class="info">${me.role==='witch' ? 'Choisissez dans la fenêtre des fioles.' : 'Un bruit de verre dans le noir…'}</span>${me.role==='witch' ? '<button class="btn teal" data-act="witchov">Mes fioles</button>' : ''}`;
+  else if(s==='hunter') mid = `<span class="info">${v.hunter===v.me ? 'Votre dernier coup d\'épée.' : 'Le Duelliste choisit sa cible…'}</span>`;
+  else if(s==='day'){
+    const left = v.sayMax - v.said;
+    const btns = sel!=null && left > 0 ? (sel===v.me ? `<button class="btn" data-act="say-self">Clamer mon innocence</button>`
+      : `<button class="btn red" data-act="say-accuse">Accuser ${selName}</button><button class="btn" data-act="say-defend">Défendre</button><button class="btn small" data-act="say-claimW">🔍 « C'est un Assassin »</button><button class="btn small" data-act="say-claimG">🔍 « Il est innocent »</button>`) : '';
+    mid = `<span class="say">${sel==null ? `<span class="info">Touchez un joueur pour l'accuser, le défendre ou annoncer une enquête (vraie… ou fausse). Déclarations : ${left}.</span>` : btns || '<span class="info">Plus de déclaration pour aujourd\'hui : utilisez le chat.</span>'}</span>`
+      + (v.ready[v.me] ? '<span class="info" style="flex:0 0 auto">Prêt à voter ✔</span>' : '<button class="btn primary" data-act="ready">Prêt à voter</button>');
+  } else if(s==='vote'){
+    const mv = v.votes[v.me];
+    mid = `<span class="info">${mv==null ? 'Votre vote : pas encore.' : mv < 0 ? 'Vous votez blanc.' : `Vous votez contre <b>${esc(nameOf(v, mv))}</b>.`}</span>`
+      + (sel!=null ? `<button class="btn red" data-act="vote">Démasquer ${selName}</button>` : '') + `<button class="btn" data-act="vote-blank">Voter blanc</button>`;
+  }
+  d.className = 'dock';
+  d.innerHTML = `<div class="in">
+    <button class="me" data-act="roleov" title="Mon rôle">${maskSVG(COLORS[v.me % COLORS.length], { role:me.role, dead:!me.alive })}<span><b>${esc(R.name)}</b><br><span class="small">${esc(teamName(E.team(me.role)))}</span></span></button>
+    ${mid}${UI.flash ? `<span class="flash">${esc(UI.flash)}</span>` : ''}
+  </div>`;
+}
+
+function roleHTML(v){
+  const me = meOf(v), R = ROLE[me.role], tm = E.team(me.role);
+  const mates = me.role==='wolf' ? v.players.map((p, k) => k).filter(k => k!==v.me && v.players[k].role==='wolf') : [];
+  const intro = v.step==='intro' && v.phase==='play' && !v.ready[v.me];
+  return `<div class="box rolecard"><p class="small" style="margin:0">Votre rôle secret</p>
+    ${maskSVG('', { role:me.role })}
+    <h2>${esc(R.name)}</h2><span class="team ${tm}">${esc(teamName(tm))}</span>
+    <p>${esc(R.desc)}</p>
+    ${mates.length ? `<p>Vos complices : <b>${mates.map(k => esc(nameOf(v, k))).join(', ')}</b>.</p>` : me.role==='wolf' ? '<p>Vous êtes le seul Assassin. Bonne chance…</p>' : ''}
+    ${me.role==='witch' && v.potions ? `<p class="small">Antidote : ${v.potions.heal ? 'disponible' : 'utilisé'} · Poison : ${v.potions.kill ? 'disponible' : 'utilisé'}</p>` : ''}
+    <div class="row" style="justify-content:center">${intro ? '<button class="btn primary" data-act="ready">Je suis prêt</button>' : ''}<button class="btn" data-act="closeov">Fermer</button></div></div>`;
+}
+function witchHTML(v){
+  const vic = v.victim;
+  const others = v.players.map((p, k) => k).filter(k => k!==v.me && v.players[k].alive);
+  return `<div class="box"><h2>🧪 Vos fioles</h2>
+    <p>${vic >= 0 ? `Cette nuit, les Assassins ont frappé <b>${esc(nameOf(v, vic))}</b>${vic===v.me ? ' (vous !)' : ''}.` : 'Les Assassins n\'ont frappé personne.'}</p>
+    ${v.potions.heal && vic >= 0 ? `<button class="btn ${UI.wHeal ? 'teal on' : ''}" data-act="w-heal">${UI.wHeal ? '✔ ' : ''}Verser l'antidote</button>` : `<p class="small">Antidote ${v.potions.heal ? 'inutile cette nuit' : 'déjà utilisé'}.</p>`}
+    <h3>Poison</h3>
+    ${v.potions.kill ? `<div class="picks">${others.map(k => `<button class="btn small ${UI.wKill===k ? 'on' : ''}" data-act="w-kill" data-i="${k}">${esc(nameOf(v, k))}</button>`).join('')}</div>` : '<p class="small">Poison déjà utilisé.</p>'}
+    <div class="row"><button class="btn primary" data-act="w-go">${UI.wHeal || UI.wKill >= 0 ? 'Valider' : 'Ne rien faire'}</button><button class="btn" data-act="closeov">Plus tard</button></div></div>`;
+}
+function hunterHTML(v){
+  const others = v.players.map((p, k) => k).filter(k => k!==v.me && v.players[k].alive);
+  return `<div class="box"><h2>⚔️ Le dernier duel</h2><p>Vous quittez le bal, mais pas sans un dernier coup d'épée. Qui tombe avec vous ?</p>
+    <div class="picks">${others.map(k => `<button class="btn small red" data-act="shoot" data-i="${k}">${esc(nameOf(v, k))}</button>`).join('')}</div>
+    <div class="row"><button class="btn" data-act="noshoot">Rengainer (ne pas tirer)</button></div></div>`;
+}
+function endHTML(v){
+  const win = v.winners && v.winners.includes(v.me);
+  const rows = v.players.map((p, k) => `<li class="${v.winners.includes(k) ? 'w' : ''}${p.alive ? '' : ' dd'}">${ROLE[p.role].icon} <b>${esc(p.name)}</b>${k===v.me ? ' (vous)' : ''}<br><span class="small">${esc(ROLE[p.role].name)}${p.alive ? '' : ' · ' + (p.died && p.died.cause==='vote' ? 'démasqué' : 'mort') + ' au tour ' + (p.died ? p.died.c : '?')}</span></li>`).join('');
+  const lead = isLocal() || !!(NET && NET.lead);
+  const btns = MODE==='solo' ? '<button class="btn primary" data-act="solo">Nouveau bal</button><button class="btn" data-act="closeov">Voir la salle</button><button class="btn" data-act="quit">Menu</button>'
+    : (lead ? '<button class="btn primary" data-act="relobby">Nouvelle partie</button>' : '') + '<button class="btn" data-act="closeov">Voir la salle</button>';
+  return `<div class="box"><h2>${win ? 'Victoire !' : 'Défaite…'}</h2><div class="filet"></div>
+    <p>${v.side==='good' ? 'Les Invités ont démasqué tous les Assassins.' : 'Les Assassins sont aussi nombreux que les invités : le bal est à eux.'}</p>
+    <h3>Les masques tombent</h3><ul class="roles">${rows}</ul>
+    <div class="row">${btns}</div></div>`;
+}
+function rulesHTML(){
+  return `<div class="box rules"><h2>Règles de Mascarade</h2>
+  <h3>But</h3><p>Deux camps s'affrontent en secret. Les <b>Invités</b> gagnent quand tous les <b>Assassins masqués</b> sont démasqués. Les Assassins gagnent dès qu'ils sont <b>aussi nombreux</b> que les autres joueurs vivants.</p>
+  <h3>La nuit</h3><ul>
+    <li>Les <b>Assassins</b> (ils se connaissent) choisissent ensemble une victime ; ils peuvent chuchoter entre eux.</li>
+    <li>L'<b>Espion</b> découvre le camp d'un joueur.</li>
+    <li>Le <b>Médecin de la peste</b> protège un joueur (pas le même deux nuits de suite).</li>
+    <li>L'<b>Empoisonneuse</b> (8 joueurs et plus) apprend qui est visé : un antidote pour le sauver, un poison pour éliminer quelqu'un, chacun une fois par partie.</li></ul>
+  <h3>Le jour</h3><p>On découvre les morts de la nuit (et leur rôle, si l'option est choisie). Puis vient le <b>débat</b> : le chat 💬 et les déclarations rapides (accuser, défendre, annoncer une enquête… vraie ou fausse). Quand tout le monde est prêt, ou à la fin du temps, on <b>vote</b> : le joueur qui a le plus de voix est démasqué et quitte le bal. Égalité : personne ne sort.</p>
+  <h3>Les autres rôles</h3><ul>
+    <li><b>Doge</b> (6 joueurs et plus) : sa voix compte double.</li>
+    <li><b>Duelliste</b> (7 joueurs et plus) : s'il meurt, il emporte un joueur de son choix.</li>
+    <li><b>Invité</b> : aucun pouvoir, sauf sa voix.</li></ul>
+  <h3>Combien d'Assassins ?</h3><p>1 jusqu'à 5 joueurs, 2 de 6 à 8, 3 de 9 à 12. Une étape sans action finit à la fin du temps ; elle finit plus tôt quand tout le monde a agi.</p>
+  <p class="small">Jeu de rôles cachés inspiré des grands classiques du genre, avec un nom, un thème et des visuels propres à Tablée.</p>
+  <div class="row"><button class="btn primary" data-act="closeov">Fermer</button></div></div>`;
+}
+
+function renderOverlay(v){
+  const o = $('ov');
+  let html = '', key = '';
+  const me = v && meOf(v);
+  if(UI.ov==='rules'){ html = rulesHTML(); key = 'rules'; }
+  else if(v && v.phase==='over' && UI.ov!=='closed'){ html = endHTML(v); key = 'end:' + v.gid; }
+  else if(v && v.phase==='play' && v.step==='hunter' && v.hunter===v.me && !pending()){ html = hunterHTML(v); key = 'hunt:' + v.stepN; }
+  else if(v && v.phase==='play' && v.step==='witch' && me.role==='witch' && me.alive && UI.ov!=='closed:' + v.stepN && !pending()){ html = witchHTML(v); key = 'witch:' + v.stepN + ':' + UI.wHeal + ':' + UI.wKill; }
+  else if(v && (UI.ov==='role' || (v.step==='intro' && v.phase==='play' && UI.roleShown!==v.gid))){ html = roleHTML(v); key = 'role:' + v.gid + ':' + !!v.ready[v.me]; }
+  if(key && key===o.dataset.key) return;
+  o.dataset.key = key;
+  o.innerHTML = html ? `<div class="ov" role="dialog" aria-modal="true">${html}</div>` : '';
+  if(key.startsWith('end:')) endFx(v);
+}
+
+/* ===== Sons et effets ===== */
+function sounds(v, prev){
+  if(!SFX || !prev) return;
+  const fresh = v.feed.filter(e => e.n > UI.seen);
+  let d = 0;
+  fresh.forEach(e => {
+    const s = e.t==='night' ? 'night' : e.t==='day' ? 'day' : e.t==='vote' ? 'voteCall' : e.t==='say' ? (e.kind==='accuse' || (e.kind==='claim' && e.as==='wolf') ? 'accuse' : 'say')
+      : e.t==='dawn' ? (e.dead.length ? 'death' : 'safe') : e.t==='verdict' ? (e.out >= 0 ? 'unmask' : 'safe') : e.t==='shot' ? (e.target >= 0 ? 'shot' : null) : null;
+    if(s){ SFX.play(s, 1, d); d += 0.25; }
+  });
+  if(v.step==='vote' && prev.step==='vote' && Object.keys(v.votes).length > Object.keys(prev.votes).length) SFX.play('vote');
+  if(v.wolfLog && prev.wolfLog && v.wolfLog.length && (!prev.wolfLog.length || v.wolfLog[v.wolfLog.length - 1].n!==prev.wolfLog[prev.wolfLog.length - 1].n)) SFX.play('whisper');
+}
+function endFx(v){
+  const win = v.winners && v.winners.includes(v.me);
+  if(SFX) SFX.play(win ? 'win' : 'lose', 1, 0.3);
+  if(!win || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const glyphs = ['🎭', '✨', '🎉', '🕯️', '🪶'];
+  for(let k = 0; k < 28; k++){
+    const el = document.createElement('span');
+    el.className = 'confetti'; el.textContent = glyphs[k % glyphs.length];
+    el.style.left = (Math.random() * 100) + 'vw'; el.style.animationDuration = (2.6 + Math.random() * 2.4) + 's'; el.style.animationDelay = (Math.random() * 0.8) + 's';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 6000);
+  }
+}
+// Compte à rebours, mis à jour 4 fois par seconde sans tout redessiner.
+let lastSec = -1;
+function updateClock(){
+  const el = $('clk'), bar = $('clkbar');
+  if(!el) return;
+  const v = PV;
+  const left = Math.max(0, UI.deadline - Date.now());
+  const sec = Math.ceil(left / 1000);
+  el.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+  el.classList.toggle('hot', sec <= 10);
+  if(bar && v && v.dur) bar.style.width = Math.max(0, Math.min(100, 100 * left / v.dur)) + '%';
+  if(SFX && v && sec!==lastSec && sec <= 5 && sec > 0 && (v.step==='vote' || v.step==='night') && meOf(v).alive) SFX.play('tick');
+  lastSec = sec;
+}
+setInterval(updateClock, 250);
+
+/* ===== Clics ===== */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tile]');
+  if(t){
+    const v = view(), k = +t.dataset.tile;
+    if(!v || !tileAction(v, k)) return;
+    UI.sel = UI.sel===k ? null : k;
+    if(SFX) SFX.play('pick');
+    return render();
+  }
+  const b = e.target.closest('[data-act]');
+  if(!b || b.disabled) return;
+  const v = view();
+  switch(b.dataset.act){
+    case 'rules': UI.ov = 'rules'; return render();
+    case 'closeov':
+      if(v && v.step==='intro') UI.roleShown = v.gid;
+      if(v && v.step==='witch'){ UI.ov = 'closed:' + v.stepN; return render(); }
+      UI.ov = v && v.phase==='over' ? 'closed' : null; return render();
+    case 'roleov': UI.ov = 'role'; return render();
+    case 'endov': UI.ov = null; return render();
+    case 'witchov': UI.ov = null; return render();
+    case 'sound': if(SFX){ SFX.toggle(); render(); } return;
+    case 'music': if(SFX){ SFX.toggleMusic(); render(); } return;
+    case 'unsel': UI.sel = null; return render();
+    case 'ready': if(v){ UI.roleShown = v.gid; if(UI.ov==='role') UI.ov = null; } return act({ t:'ready' });
+    case 'night': if(UI.sel!=null) act({ t:'night', target:UI.sel }); return;
+    case 'say-accuse': return act({ t:'say', kind:'accuse', target:UI.sel });
+    case 'say-defend': return act({ t:'say', kind:'defend', target:UI.sel });
+    case 'say-self': return act({ t:'say', kind:'defend', target:v.me });
+    case 'say-claimW': return act({ t:'say', kind:'claim', target:UI.sel, as:'wolf' });
+    case 'say-claimG': return act({ t:'say', kind:'claim', target:UI.sel, as:'good' });
+    case 'vote': if(UI.sel!=null) act({ t:'vote', target:UI.sel }); return;
+    case 'vote-blank': return act({ t:'vote', target:-1 });
+    case 'w-heal': UI.wHeal = !UI.wHeal; return render();
+    case 'w-kill': { const k = +b.dataset.i; UI.wKill = UI.wKill===k ? -1 : k; return render(); }
+    case 'w-go': { const a = { t:'witch', heal:UI.wHeal, kill:UI.wKill }; UI.wHeal = false; UI.wKill = -1; return act(a); }
+    case 'shoot': return act({ t:'shoot', target:+b.dataset.i });
+    case 'noshoot': return act({ t:'shoot', target:-1 });
+    case 'solo': {
+      const n = $('nick'); if(n) ls(NICK, n.value.trim().slice(0, 20));
+      const np = $('nplay'); if(np) UI.soloN = +np.value;
+      const lv = $('level'); if(lv) UI.level = +lv.value;
+      const dy = $('day'); if(dy) UI.day = +dy.value;
+      const rv = $('reveal'); if(rv) UI.reveal = rv.checked;
+      if(NET) leaveRoom();
+      UI.counted = null;
+      return startSolo();
+    }
+    case 'resume': {
+      try{ G = JSON.parse(ls('mascarade.solo')); }catch(err){ G = null; }
+      if(!G) return;
+      MODE = 'solo'; resetUI(); UI.roleShown = G.gid; render(); return scheduleBot();
+    }
+    case 'create': {
+      const nk = ($('nick2').value || '').trim().slice(0, 20) || 'Joueur'; ls(NICK, nk);
+      return openRoom({ code:newCode(), nick:nk, host:true, bots:3, level:UI.level, day:UI.day, reveal:UI.reveal });
+    }
+    case 'quit':
+      if(MODE==='solo'){ clearTimeout(botT); clearTimeout(clockT); G = null; MODE = 'menu'; resetUI(); document.body.classList.remove('night'); return render(); }
+      document.body.classList.remove('night');
+      return leaveRoom();
+    case 'bots-': NET.bots = Math.max(0, Math.min(NET.bots, MAXP - lobbySeats().filter(s => !s.bot).length) - 1); save(); pushPresence(); return render();
+    case 'bots+': NET.bots = Math.min(MAXP - 1, NET.bots + 1); save(); pushPresence(); return render();
+    case 'start': return startOnline();
+    case 'relobby': G = null; MODE = 'lobby'; resetUI(); save(); pushPresence(); return render();
+    case 'botify': return botify(+b.dataset.i);
+  }
+});
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape'){
+    if(UI.ov==='rules' || UI.ov==='role'){ UI.ov = null; return render(); }
+    if(UI.sel!=null){ UI.sel = null; return render(); }
+  }
+  if((e.key==='Enter' || e.key===' ') && e.target.matches && e.target.matches('[data-tile]')){ e.preventDefault(); e.target.click(); }
+});
+document.addEventListener('submit', e => {
+  if(e.target.id==='whform'){
+    e.preventDefault();
+    const text = ($('whin').value || '').trim();
+    $('whin').value = '';
+    if(text) act({ t:'whisper', text });
+    return;
+  }
+  if(e.target.id!=='joinform') return;
+  e.preventDefault();
+  const code = ($('joinin').value || '').trim().toUpperCase();
+  const nk = ($('nick2').value || '').trim().slice(0, 20) || 'Joueur';
+  if(!/^[A-Z0-9]{4}$/.test(code)){ UI.menuMsg = 'Le code fait 4 caractères.'; return render(); }
+  ls(NICK, nk); UI.menuMsg = '';
+  openRoom({ code, nick:nk, host:false });
+});
+document.addEventListener('change', e => {
+  const id = e.target.id;
+  if(id==='nplay') UI.soloN = +e.target.value;
+  if(id==='level'){ UI.level = +e.target.value; ls('mascarade.level', String(UI.level)); }
+  if(id==='day'){ UI.day = +e.target.value; ls('mascarade.day', String(UI.day)); }
+  if(id==='reveal'){ UI.reveal = e.target.checked; ls('mascarade.reveal', UI.reveal ? 'on' : 'off'); }
+  const lead = NET && (NET.host || NET.lead);
+  if(id==='llevel' && lead){ NET.level = +e.target.value; save(); pushPresence(); }
+  if(id==='lday' && lead){ NET.day = +e.target.value; save(); pushPresence(); }
+  if(id==='lreveal' && lead){ NET.reveal = e.target.checked; save(); pushPresence(); }
+});
+
+// Victoires en solo, comptées une fois par partie.
+setInterval(() => {
+  if(MODE!=='solo' || !G || G.phase!=='over' || UI.counted===G.gid) return;
+  UI.counted = G.gid;
+  if(G.winners && G.winners.includes(0)) ls('mascarade.wins', String(+(ls('mascarade.wins') || 0) + 1));
+}, 1000);
+
+/* ===== Démarrage ===== */
+(function boot(){
+  let rec = null;
+  try{ rec = JSON.parse(ss('mascarade.multi') || 'null'); }catch(e){}
+  // Invitation depuis le hub Tablée : ?create=CODE (hôte) ou ?join=CODE (invité)
+  try{
+    const qp = new URLSearchParams(location.search), inv = (qp.get('join') || qp.get('create') || '').toUpperCase();
+    if(/^[A-Z0-9]{4}$/.test(inv)){
+      if(!rec || rec.code!==inv) rec = { code:inv, nick:nick() || 'Joueur', host:qp.has('create'), bots:3, level:UI.level, day:UI.day, reveal:UI.reveal };
+      history.replaceState(null, '', location.pathname);
+    }
+  }catch(e){}
+  if(rec && ONLINE && /^[A-Z0-9]{4}$/.test(rec.code || '')) openRoom(rec);
+  else render();
+})();
+})();
+</script>
+<script>Tablee.init({ game:'mascarade', nickKey:'mascarade.nick' });</script>
+</body>
+</html>

@@ -1,8 +1,8 @@
 // Tablée : qui a gagné une partie finie, quel que soit le jeu.
 //
 // Chaque moteur (engine.js) range la fin de partie à sa façon : un classement complet
-// (G.ranking ou G.rank : places des joueurs, du premier au dernier) ou seulement le
-// vainqueur (G.winner). Ce module en tire la place de chaque joueur.
+// (G.ranking ou G.rank : places des joueurs, du premier au dernier), le camp gagnant
+// (G.winners : places des gagnants) ou seulement le vainqueur (G.winner). Ce module en tire la place de chaque joueur.
 // Utilisé par le serveur de jeu (server/stats.js) et par les pages (shared/stats.js).
 (function(root, make){
   if(typeof module==='object' && module.exports) module.exports = make();
@@ -16,6 +16,8 @@ function ranks(G){
   const r = new Array(n).fill(null);
   const order = Array.isArray(G && G.ranking) ? G.ranking : Array.isArray(G && G.rank) ? G.rank : null;
   if(order && order.length===n) order.forEach((k, pos) => { if(Number.isInteger(k) && k >= 0 && k < n) r[k] = pos + 1; });
+  // Jeu en équipes (Mascarade) : tout le camp gagnant est premier, les autres deuxièmes.
+  else if(G && Array.isArray(G.winners)) G.players.forEach((_, k) => { r[k] = G.winners.includes(k) ? 1 : 2; });
   else if(G && Number.isInteger(G.winner) && G.winner >= 0 && G.winner < n) r[G.winner] = 1;
   return r;
 }
@@ -33,7 +35,8 @@ function of(G, i){
   const r = ranks(G), n = G.players.length;
   const humans = G.players.filter(p => !p.bot || p.sub).length;
   const rank = r[i] || null;
-  return { rank, won:rank===1 && n >= 2, players:n, humans:Math.max(1, humans), level:level(G) };
+  // La table matches compte jusqu'à 8 joueurs : une partie plus grande (Mascarade, jusqu'à 12) est notée 8.
+  return { rank, won:rank===1 && n >= 2, players:Math.min(8, n), humans:Math.min(8, Math.max(1, humans)), level:level(G) };
 }
 
 return { ranks, level, of };
