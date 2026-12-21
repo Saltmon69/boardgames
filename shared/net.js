@@ -119,6 +119,7 @@ function createLocal(A){
     ch.on('presence', { event:'sync' }, () => { if(cur()) onPresence(); });
     ch.on('broadcast', { event:'view' }, ({ payload }) => { if(cur()) onView(payload); });
     ch.on('broadcast', { event:'act' }, ({ payload }) => { if(cur()) onAct(payload); });
+    ch.on('broadcast', { event:'chat' }, ({ payload }) => { if(cur()) onChat(payload); });
     ch.on('broadcast', { event:'hello' }, ({ payload }) => { if(cur() && NET.host && payload) sendView(payload.from); });
     const go = () => ch.subscribe(s => {
       if(!cur()) return;
@@ -509,6 +510,35 @@ function createLocal(A){
     }
   }, 800);
 
+  /* ===== Chat (shared/chat.js) =====
+     Sans serveur, les messages passent par le canal du salon, en clair (comme la présence) :
+     ils ne sont lus que par les joueurs connectés à ce moment (pas d'historique pour qui arrive).
+     Chaque navigateur nettoie le texte et ignore un joueur qui envoie trop de messages. */
+  const chatSeen = new Map();   // pid → heures des derniers messages reçus
+  function chat(text){
+    const { NET } = st();
+    const C = window.TableeChat;
+    if(!NET || NET.status!=='ok' || !C) return;
+    const t = C.clean(text);
+    if(!t) return;
+    const m = { pid:NET.pid, nick:cleanNick(NET.nick), text:t, id:rid() + rid(), at:Date.now() };
+    send('chat', m);
+    C.receive(m);   // le canal ne renvoie pas nos propres messages
+  }
+  function onChat(m){
+    const { NET } = st();
+    const C = window.TableeChat;
+    if(!C || !m || typeof m.pid!=='string' || typeof m.text!=='string' || typeof m.id!=='string' || m.pid===NET.pid) return;
+    // Seulement d'un joueur présent dans le salon, avec le pseudo que sa présence annonce.
+    const p = lastPeer(m.pid);
+    if(!p) return;
+    const now = Date.now(), a = (chatSeen.get(m.pid) || []).filter(x => now - x < 10000);
+    if(a.length >= 6) return;
+    a.push(now); chatSeen.set(m.pid, a);
+    const t = C.clean(m.text);
+    if(t) C.receive({ pid:m.pid, nick:cleanNick(p.nick), text:t, id:m.id.slice(0, 40), at:now });
+  }
+
   function botify(i){
     const { G } = st();
     if(!G || !G.players[i] || G.players[i].bot) return;
@@ -525,7 +555,7 @@ function createLocal(A){
   }
 
   return { open, leave, record, send, sendAct, pushPresence, present, hostPeer, lobbySeats, startOnline,
-           sendView, broadcastViews, botify, seat };
+           sendView, broadcastViews, botify, seat, chat };
 }
 
 /* ===== Choix du mode : serveur de jeu ou navigateur =====
@@ -533,7 +563,7 @@ function createLocal(A){
    chargé, les parties passent par le serveur. Sinon, ou si le serveur ne répond pas, ou si le salon
    rejoint a été créé en mode navigateur, on joue comme avant (hôte dans le navigateur). */
 const API = ['open', 'leave', 'record', 'send', 'sendAct', 'pushPresence', 'present', 'hostPeer', 'lobbySeats',
-             'startOnline', 'sendView', 'broadcastViews', 'botify', 'seat'];
+             'startOnline', 'sendView', 'broadcastViews', 'botify', 'seat', 'chat'];
 function create(A){
   const local = createLocal(A);
   const S = window.TableeServerNet;
@@ -547,6 +577,8 @@ function create(A){
   };
   api.record = () => Object.assign(cur.record(), cur===local ? { srv:false } : {});
   api.server = () => cur===remote;
+  // Chat du salon : la bulle (shared/chat.js) suit le salon ouvert dans cette page.
+  if(window.TableeChat) window.TableeChat.attach({ game:A.game, get:() => A.get(), send:t => api.chat(t) });
   return api;
 }
 

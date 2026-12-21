@@ -61,6 +61,7 @@ Tout se règle par variables d'environnement (voir le haut de `index.js`) : `POR
 2. Ajoutez une entrée dans `games.js` en recopiant ce que fait `scheduleBot()` dans la page du jeu.
 3. Dans la page du jeu, incluez `../shared/net-server.js` avant `../shared/net.js`, et utilisez `NET.host || NET.lead` là où le salon d'attente teste `NET.host`.
 4. Pour les salons publics et la partie rapide : incluez `../shared/lobby.js` après `../shared/net.js`, ajoutez `<div data-tablee-public="mon-jeu"></div>` dans le menu « Entre amis » et `<div data-tablee-pubflag></div>` dans le salon d'attente du chef de salle, puis ajoutez le jeu à la liste `NAMES` de `shared/lobby.js`.
+5. Pour le chat : incluez `../shared/chat.js` (voir « Chat du salon »).
 
 ## Salons publics et partie rapide
 
@@ -71,3 +72,15 @@ Messages WebSocket (sans être dans un salon, sur la même adresse `/ws`) :
 - `{ t:'rooms', game }` → `{ t:'rooms', game, rooms:[{ game, code, nick, n, max, bots }] }` (game vide : tous les jeux) ;
 - `{ t:'quick', game }` → `{ t:'quick', game, code, create }` : le salon public le plus rempli (create:false), ou un code libre à créer en public (create:true).
 Rien à changer dans Caddy : tout passe par `/ws`.
+
+## Chat du salon
+
+Une bulle 💬 (en bas à droite) ouvre la discussion du salon, dans le salon d'attente comme pendant la partie : messages libres (200 caractères au plus), messages rapides et émojis. Toucher le nom d'un joueur masque ses messages ; la cloche coupe les aperçus.
+Tout le code est dans `shared/chat.js`, branché par `shared/net.js` : pour un nouveau jeu, il suffit d'inclure `../shared/chat.js` avec les autres modules.
+
+Messages WebSocket (dans un salon) :
+- `{ t:'chat', text }` → à tous les joueurs connectés du salon : `{ t:'chat', id, pid, nick, text, at }` ;
+- à l'arrivée (et à chaque reconnexion) : `{ t:'chat-log', list }`, les 40 derniers messages ;
+- trop de messages (plus de 5 en 10 s, ou le même deux fois de suite) : `{ t:'chat-slow' }`, message ignoré.
+Le serveur retire les caractères de contrôle et d'inversion du sens d'écriture et coupe à 200 caractères. Les messages restent en mémoire seulement (rien sur le disque) : ils disparaissent quand le serveur redémarre ou que le salon ferme.
+Sans serveur de jeu (mode navigateur), les messages passent par le canal Supabase du salon, en clair, et seuls les joueurs connectés à ce moment les reçoivent.
