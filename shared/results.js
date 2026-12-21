@@ -35,7 +35,8 @@ function of(G, i){
   const r = ranks(G), n = G.players.length;
   const humans = G.players.filter(p => !p.bot || p.sub).length;
   const rank = r[i] || null;
-  return { rank, won:rank===1 && n >= 2, players:n, humans:Math.max(1, humans), level:level(G) };
+  // La table matches compte jusqu'à 8 joueurs : une partie plus grande (Mascarade, jusqu'à 12) est notée 8.
+  return { rank, won:rank===1 && n >= 2, players:Math.min(8, n), humans:Math.min(8, Math.max(1, humans)), level:level(G) };
 }
 
 return { ranks, level, of };

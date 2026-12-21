@@ -16,6 +16,7 @@
 //   leadOnly(a)     actions réservées au chef de salle (ex. lancer la manche suivante)
 //   skipVersion(a)  actions acceptées même si le joueur n'a pas la toute dernière vue
 //   canReclaim(p)   un joueur revenu peut-il reprendre sa place au bot remplaçant ?
+//   clock(G), tick(G)  jeux minutés : temps restant de l'étape (ms, -1 si rien), et passage à la suite
 'use strict';
 const path = require('path');
 const load = name => require(path.join(__dirname, '..', name, 'engine.js'));
@@ -271,7 +272,28 @@ const atout = (() => {
   };
 })();
 
-const GAMES = { butin, chaudron, couronnes, expedition, neocite, senat, jade, delta, odyssee, safari, 'groupe-b':groupeB, vapeur, atout };
+const mascarade = (() => {
+  const E = load('mascarade');
+  const BOTS = ['Comtesse Ombrine','Signor Brunetti','Dame Opaline','Le Chevalier Noir','Marquise Velours','Don Alvise',
+    'Baronne Améthyste','Maestro Tadeo','Lady Corvina','Il Conte Rubino','Donna Serena'];
+  return {
+    engine:E, max:E.MAXP,
+    bots:BOTS,
+    opts:o => ({ level:lvl(o), day:pick(o && o.day, E.DAYS, 120), reveal:!(o && o.reveal===false) }),
+    // Moins de 4 joueurs : la table est complétée par des bots.
+    newGame:(seats, o) => { const g = E.newGame(E.pad(seats, BOTS), { day:o.day, reveal:o.reveal }); g.level = o.level; return g; },
+    botDue:G => E.botDue(G),
+    botDelay:G => E.botDelay(G),
+    botPlay:(G, i) => play(E, G, i, E.botAction(G, i, { level:G.level ?? 1 }), () => E.fallback(G, i)),
+    // Le meneur : le temps de chaque étape (nuit, débat, vote…) est compté par le serveur.
+    clock:G => E.clock(G),
+    tick:G => E.tick(G),
+    // Nuit, débat et vote : tout le monde agit en même temps. Le moteur vérifie le numéro d'étape.
+    skipVersion:() => true
+  };
+})();
+
+const GAMES = { butin, chaudron, couronnes, expedition, neocite, senat, jade, delta, odyssee, safari, 'groupe-b':groupeB, vapeur, atout, mascarade };
 for(const g of Object.values(GAMES)){
   g.leadOnly = g.leadOnly || (() => false);
   g.skipVersion = g.skipVersion || (() => false);
