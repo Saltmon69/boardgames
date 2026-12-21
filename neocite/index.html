@@ -835,7 +835,7 @@ function renderLobby(){
     const dl = h ? (DURS.find(d => d[0]===h.dur) || [0,''])[1] : '';
     const hm = h && h.mods ? E.MODS.filter(m => h.mods[m.id]).map(m => m.name) : [];
     body = h ? `<p>Partie de <b>${esc(h.nick)}</b>${dl ? ' · ' + esc(dl) : ''}.</p>${hm.length ? `<p class="small">Extensions : ${esc(hm.join(', '))}.</p>` : ''}<ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'La partie démarre…' : 'En attente du lancement par l\'hôte.'}</p>`
-      : '<p class="small">En attente de l\'hôte de la partie…</p>';
+      : '<p class="small" data-tablee-wait>En attente de l\'hôte de la partie…</p>';
   }
   $('app').innerHTML = `<div class="panel lobby">
     <p class="small" style="margin:0">Code de la partie</p>

@@ -452,7 +452,7 @@ function renderLobby(){
   } else {
     const h = hostPeer();
     body = h ? `<p>Partie de <b>${esc(h.nick)}</b>.</p><ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'La partie démarre…' : 'En attente du départ donné par l\'hôte.'}</p>`
-      : '<p class="small">En attente de l\'hôte de la partie…</p>';
+      : '<p class="small" data-tablee-wait>En attente de l\'hôte de la partie…</p>';
   }
   $('app').innerHTML = `<div class="panel lobby">
     <p class="small" style="margin:0">Code de la partie</p>

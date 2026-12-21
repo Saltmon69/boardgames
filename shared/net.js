@@ -92,7 +92,7 @@ function createLocal(A){
   function open(rec){
     const NET = { code:rec.code, pid:rec.pid || rid() + rid(), nick:rec.nick || 'Joueur', host:!!rec.host, bots:rec.bots ?? 0,
                   key:rec.key || null, epoch:rec.epoch || 0, kp:rec.kp || null, K:null, hp:null,
-                  sb:null, ch:null, shared:false, peers:[], seen:[], pending:null, lastPres:'', status:'connexion', lost:false };
+                  sb:null, ch:null, shared:false, peers:[], seen:[], pending:null, lastPres:'', status:'connexion', lost:false, noServer:!!rec.noServer };
     for(const k in extras) NET[k] = extras[k](rec);
     const G = rec.host ? (rec.G || null) : null;
     if(NET.host){
@@ -156,6 +156,18 @@ function createLocal(A){
     A.set({ NET:null, G:null, V:null, MODE:'menu' });
     if(A.onLeave) A.onLeave();
     A.render();
+  }
+
+  // Ferme le canal sans toucher à l'affichage : un invité va réessayer le serveur de jeu.
+  async function pause(){
+    const { NET } = st();
+    clearTimeout(saveT); clearTimeout(takeT); saveT = takeT = null;
+    if(!NET || !NET.ch) return;
+    const { sb, ch, shared } = NET;
+    NET.status = 'connexion';
+    try{ await ch.untrack(); }catch(e){}
+    try{ await sb.removeChannel(ch); }catch(e){}
+    if(!shared){ try{ sb.realtime.disconnect(); }catch(e){} }
   }
 
   // Ce qu'un jeu garde en sessionStorage pour retrouver sa place après un rechargement.
@@ -555,25 +567,49 @@ function createLocal(A){
   }
 
   return { open, leave, record, send, sendAct, pushPresence, present, hostPeer, lobbySeats, startOnline,
-           sendView, broadcastViews, botify, seat, chat };
+           sendView, broadcastViews, botify, seat, chat, pause };
 }
 
 /* ===== Choix du mode : serveur de jeu ou navigateur =====
    Si shared/config.js donne l'adresse d'un serveur de jeu (gameServer) et que shared/net-server.js est
    chargé, les parties passent par le serveur. Sinon, ou si le serveur ne répond pas, ou si le salon
-   rejoint a été créé en mode navigateur, on joue comme avant (hôte dans le navigateur). */
+   rejoint a été créé en mode navigateur, on joue comme avant (hôte dans le navigateur).
+   Un invité passé en mode navigateur et qui n'y trouve pas d'hôte réessaie le serveur de temps en temps :
+   sinon, une connexion lente ou un salon ouvert une seconde trop tard le laissait attendre pour toujours,
+   dans un autre « monde » que son hôte. */
+const RETRY_MS = 4000, RETRY_MAX = 20000;
 const API = ['open', 'leave', 'record', 'send', 'sendAct', 'pushPresence', 'present', 'hostPeer', 'lobbySeats',
              'startOnline', 'sendView', 'broadcastViews', 'botify', 'seat', 'chat'];
 function create(A){
   const local = createLocal(A);
   const S = window.TableeServerNet;
-  const remote = S && S.enabled() ? S.create(A, rec => { cur = local; local.open(Object.assign({}, rec, { srv:false })); }) : null;
-  let cur = local;
+  const remote = S && S.enabled() ? S.create(A, rec => { cur = local; local.open(Object.assign({}, rec, { srv:false })); seek(); }) : null;
+  let cur = local, seekT = null, seeks = 0;
+  // Invité sans hôte en mode navigateur : nouvel essai sur le serveur (4 s, 8 s, 12 s… jusqu'à 20 s d'écart).
+  function seek(){
+    clearTimeout(seekT); seekT = null;
+    const { NET } = A.get();
+    if(!remote || !NET || NET.host) return;
+    const alone = () => { const s = A.get(); return cur===local && s.NET===NET && !NET.host && !NET.full && !s.V && !local.hostPeer(); };
+    seekT = setTimeout(async () => {
+      seekT = null;
+      if(cur!==local || A.get().NET!==NET || NET.host) return;
+      if(!alone()) return seek();   // hôte trouvé : on revérifie plus tard, au cas où il partirait
+      seeks++;
+      const rec = Object.assign(local.record(), { noServer:NET.noServer });
+      delete rec.srv;
+      await local.pause();
+      if(cur!==local || A.get().NET!==NET) return;   // le joueur a quitté entre-temps
+      cur = remote; remote.open(rec);
+    }, Math.min(RETRY_MAX, RETRY_MS * (seeks + 1)));
+  }
   const api = {};
   API.forEach(k => { api[k] = (...x) => cur[k](...x); });
   api.open = rec => {
+    seeks = 0;
     cur = remote && rec.srv!==false ? remote : local;
-    return cur.open(rec);
+    cur.open(rec);
+    if(cur===local) seek();
   };
   api.record = () => Object.assign(cur.record(), cur===local ? { srv:false } : {});
   api.server = () => cur===remote;
