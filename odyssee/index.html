@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odyssée · Tablée</title>
+<meta name="description" content="Odyssée : la vie d'un artiste, des Beaux-Arts à sa rétrospective. Lancez la roue, choisissez votre route, cherchez la renommée et le bonheur. Seul contre des bots ou entre amis.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎨</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* Odyssée : un carnet de croquis. Papier crème, encre, taches d'aquarelle.
+   COULEURS papier #f4ecdd, carte #fbf6ec, encre #2b2530 ; peintures outremer #3557c4, vermillon #e2552f,
+   ocre #e0a42b, viridian #2f8f6f, rose #d9578c, violet #7a4bb0
+   TYPE Fraunces (titres, chiffres) + Nunito (texte) */
+:root{color-scheme:light;--bg:#f4ecdd;--card:#fbf6ec;--card2:#fffdf8;--line:#dccfb8;--ink:#2b2530;--mute:#6c6370;
+  --blue:#3557c4;--red:#e2552f;--ochre:#e0a42b;--green:#2f8f6f;--rose:#d9578c;--violet:#7a4bb0;--ok:#2f8f6f;--bad:#c2412a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:
+  radial-gradient(520px 340px at 8% -60px,#3557c41f 0,transparent 70%),
+  radial-gradient(520px 380px at 104% 20%,#e2552f1a 0,transparent 70%),
+  radial-gradient(600px 400px at 30% 110%,#e0a42b22 0,transparent 70%),var(--bg);
+  color:var(--ink);font:600 16px/1.45 Nunito,system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:800;margin:0;line-height:1.1}
+a{color:var(--blue)}
+.wrap{max-width:1400px;margin:0 auto;padding:0 14px 24px;position:relative;z-index:1}
+header.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0}
+header.top h1{display:flex;align-items:center;gap:10px;font-size:30px}
+header .sp{flex:1}
+.back{color:var(--mute);text-decoration:none;font-size:15px}
+.btn{font:800 15px Nunito,system-ui,sans-serif;color:var(--ink);background:var(--card2);border:1.5px solid #cbbda3;border-radius:12px;padding:8px 14px;cursor:pointer;
+  box-shadow:0 2px 0 #cbbda3;transition:transform .12s,border-color .12s,box-shadow .12s}
+.btn:hover:not(:disabled){border-color:var(--ink);transform:translateY(-1px)}
+.btn:active:not(:disabled){transform:translateY(1px);box-shadow:0 1px 0 #cbbda3}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--blue);color:#fff;border-color:#24409a;box-shadow:0 3px 0 #24409a}
+.btn.warm{background:var(--red);color:#fff;border-color:#a8361b;box-shadow:0 3px 0 #a8361b}
+.btn.small{padding:5px 10px;font-size:14px}
+.btn.full{width:100%;margin-top:8px}
+.hidden{display:none!important}
+.small{font-size:14px;color:var(--mute)}
+.msg{padding:8px 12px;border-radius:10px;background:#fff8;margin:8px 0;border:1px solid var(--line)}
+.msg.err{color:var(--bad);border-color:#c2412a55}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input,select{width:100%;font:700 16px Nunito,sans-serif;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.row>*{flex:1}
+.panel{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 8px 24px #6b55301a}
+.panel h2{font-size:24px;margin-bottom:6px}
+.badge{display:inline-block;font-size:12px;font-weight:800;padding:1px 8px;border-radius:99px;background:#fff;border:1px solid var(--line);color:var(--mute)}
+.badge.off{color:var(--bad)}
+.fame{color:var(--red);font-weight:900}.joy{color:var(--rose);font-weight:900}
+
+/* ----- Menu ----- */
+.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;align-items:center;margin:6px 0 18px}
+.hero svg{width:100%;height:auto;max-height:260px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.hero,.modes{grid-template-columns:1fr}.hero svg{max-height:170px}}
+.lobby{max-width:640px;margin:10px auto}
+.code{font-family:Fraunces,serif;font-weight:800;font-size:48px;letter-spacing:.16em;color:var(--blue)}
+ul.seats{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.seats li{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+ul.seats li span:first-child{flex:1;font-weight:800}
+
+/* ----- Les artistes ----- */
+.opps{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-bottom:10px}
+.pl{position:relative;background:var(--card2);border:1.5px solid var(--line);border-radius:14px;padding:7px 10px 7px 14px;transition:box-shadow .3s,border-color .3s}
+.pl::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:5px;border-radius:0 4px 4px 0;background:var(--pc)}
+.pl.cur{border-color:var(--pc);box-shadow:0 0 0 2px var(--pc),0 6px 18px #0002}
+.pl.done{opacity:.8}
+.pl .nm{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pl .nm b{font:800 16px Fraunces,serif}
+.pl .st{display:flex;gap:10px;flex-wrap:wrap;font-weight:800;font-size:15px;margin-top:2px}
+.pl .st .m{color:var(--ink)}
+.pl .st .ln{color:var(--bad);font-size:13px}
+.pl .job{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl .sc{position:absolute;right:8px;top:6px;font:800 13px Nunito,sans-serif;color:var(--mute)}
+
+/* ----- Le plateau ----- */
+.game{display:grid;grid-template-columns:1fr 330px;gap:14px;align-items:start}
+@media (max-width:1020px){.game{grid-template-columns:1fr}}
+.boardwrap{position:relative;background:var(--card);border:1.5px solid var(--line);border-radius:18px;box-shadow:0 8px 24px #6b55301a;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+#board{display:block;width:100%;height:auto;min-width:760px}
+.road{fill:none;stroke:#e6dac4;stroke-width:18;stroke-linecap:round}
+.road2{fill:none;stroke:#fffdf8;stroke-width:2;stroke-dasharray:6 8;stroke-linecap:round}
+.sp{cursor:pointer}
+.sp circle.b{stroke:#2b2530;stroke-width:2}
+.sp.stop circle.b{stroke-width:3}
+.sp circle.r2{fill:none;stroke:#2b2530;stroke-width:1.5}
+.sp text{font:900 20px Nunito,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.sp text.e{font-size:22px}
+.sp.info circle.b{stroke:var(--blue);stroke-width:4}
+.sp.reach circle.b{stroke:var(--red);stroke-width:4;stroke-dasharray:5 4}
+.blabel{font:900 15px Nunito,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#fbf6ec;stroke-width:5px;stroke-linejoin:round}
+.pawn{transition:transform .22s cubic-bezier(.3,1.5,.5,1)}
+.pawn circle{stroke:#fff;stroke-width:3}
+.pawn text{font:900 12px Nunito,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.pawn.cur circle.halo{animation:halo 1.4s ease-in-out infinite}
+@keyframes halo{50%{r:20;opacity:.15}}
+.info{padding:8px 14px;font-size:15px;border-top:1.5px solid var(--line);min-height:40px;position:sticky;left:0}
+.info b{font-family:Fraunces,serif}
+
+/* Colonne de droite */
+.side{display:flex;flex-direction:column;gap:12px}
+.wheelbox{position:relative;display:flex;align-items:center;gap:14px;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 8px 24px #6b55301a}
+.wheel{position:relative;width:150px;height:150px;flex:0 0 auto}
+.wheel .disc{width:100%;height:100%;display:block;transform:rotate(0deg);filter:drop-shadow(0 4px 6px #0003)}
+.wheel .pointer{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-top:20px solid var(--ink);filter:drop-shadow(0 2px 0 #fff)}
+.wheel.can{cursor:pointer}
+.wheel.can .disc{animation:wob 2.4s ease-in-out infinite}
+@keyframes wob{50%{filter:drop-shadow(0 4px 10px #3557c488)}}
+.wheelbox .wtxt{flex:1;display:flex;flex-direction:column;gap:6px}
+.wheelbox .wtxt .mod{font-size:14px;font-weight:800;color:var(--blue)}
+.status{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:12px 14px;box-shadow:0 8px 24px #6b55301a}
+.status .big{font:800 20px/1.2 Fraunces,serif}
+.status .hint{font-size:14px;color:var(--mute);margin-top:4px}
+.status .flash{color:var(--bad);font-weight:800;margin-top:6px}
+.choices{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.choice{display:block;width:100%;text-align:left;font:700 14px/1.35 Nunito,sans-serif;color:var(--ink);background:var(--card2);border:1.5px solid #cbbda3;border-radius:14px;padding:10px 12px;cursor:pointer;box-shadow:0 2px 0 #cbbda3;transition:transform .12s,border-color .12s}
+.choice:hover:not(:disabled){border-color:var(--blue);transform:translateY(-1px)}
+.choice:disabled{cursor:default;opacity:.8}
+.choice b{display:block;font:800 17px Fraunces,serif;margin-bottom:2px}
+.choice .nums{display:flex;gap:10px;flex-wrap:wrap;font-weight:900;margin-top:4px}
+.evcard{border-radius:14px;padding:10px 12px;background:#fff;border:1.5px solid var(--line);margin-top:10px;box-shadow:inset 0 0 0 4px #c9c0d855}
+.evcard b{font:800 18px Fraunces,serif}
+.hand{display:flex;flex-direction:column;gap:6px}
+.hand h3{font-size:16px}
+.oc{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:7px 10px}
+.oc .ic{flex:0 0 auto;width:34px;height:44px;border-radius:7px;display:grid;place-items:center;font-size:18px;background:#bfe0d4;border:1.5px solid var(--ink)}
+.oc .tx{flex:1;font-size:13px;line-height:1.3}
+.oc .tx b{display:block;font:800 15px Fraunces,serif}
+.oc .bt{display:flex;gap:4px}
+ul.log{list-style:none;margin:0;padding:10px 14px;font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:3px;background:var(--card);border:1.5px solid var(--line);border-radius:18px}
+ul.log li:first-child{color:var(--ink)}
+
+/* Carte qui apparaît au centre (Imprévu, Opportunité) */
+.pop{position:fixed;left:50%;top:42%;z-index:45;pointer-events:none;width:min(300px,82vw);background:#fff;border:2px solid var(--ink);border-radius:18px;padding:16px 18px;
+  box-shadow:0 20px 50px #0004;text-align:center;font-size:15px}
+.pop .k{font:900 12px Nunito,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.pop b{display:block;font:800 22px Fraunces,serif;margin:4px 0}
+.pop .fx{font-weight:900;margin-top:6px;font-size:16px}
+
+/* ----- Fenêtres ----- */
+.ov{position:fixed;inset:0;background:#2b253088;display:flex;align-items:center;justify-content:center;padding:16px;z-index:30;animation:fade .3s ease-out}
+@keyframes fade{from{opacity:0}}
+@keyframes popin{from{transform:scale(.92) rotate(-1deg);opacity:0}}
+.ov .box{background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:20px 22px;max-width:780px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 60px #0005;animation:popin .45s cubic-bezier(.2,.9,.3,1.25)}
+.ov h2{font-size:30px;margin-bottom:10px}
+table.res{width:100%;border-collapse:collapse;margin:10px 0}
+table.res th,table.res td{padding:7px 5px;border-bottom:1px solid var(--line);text-align:left;font-size:15px;vertical-align:top}
+table.res th{color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+table.res .num{text-align:right;white-space:nowrap}
+table.res tr.win td{color:var(--blue);font-weight:900}
+.rules h3{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--red);margin:14px 0 4px;font-family:Nunito,sans-serif;font-weight:900}
+.rules p,.rules li{font-size:15px}
+.rules ul{padding-left:22px;margin:4px 0}
+
+/* Les éléments communs de Tablée (pastille du compte, parties ouvertes) sont pensés pour un fond sombre. */
+[data-tablee-bar]{--ink:#f3eee6}
+.tl-pub li{background:#fff!important;border-color:var(--line)!important}
+.tl-pub .tl-pick select{background:#fff!important;border-color:var(--line)!important}
+
+/* ----- Téléphone ----- */
+@media (max-width:600px){
+  .wrap{padding:0 8px 16px}
+  header.top h1{font-size:24px}
+  .opps{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .pl{padding:5px 8px 5px 11px}
+  .pl .nm b{font-size:14px}
+  .pl .st{font-size:13px;gap:7px}
+  .pl .sc{display:none}
+  #board{min-width:720px}
+  .wheel{width:120px;height:120px}
+  .btn{padding:7px 10px}
+  .ov{padding:8px}
+  .ov .box{padding:14px}
+  table.res th,table.res td{font-size:13px;padding:5px 3px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="../">← Tablée</a>
+    <h1><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c5.5 0 9.5 3.6 9.5 8 0 3-2.3 4.4-4.4 4.4h-1.6c-1.1 0-1.8 1-1.3 2 .6 1.3-.2 2.6-1.8 2.6C6.8 19.5 2.5 15.6 2.5 11S6.6 2.5 12 2.5z" fill="#fbf6ec" stroke="#2b2530" stroke-width="1.5"/><circle cx="7.5" cy="10" r="1.7" fill="#3557c4"/><circle cx="11" cy="6.6" r="1.7" fill="#e2552f"/><circle cx="15.6" cy="7.2" r="1.7" fill="#e0a42b"/><circle cx="17.8" cy="11" r="1.7" fill="#2f8f6f"/></svg>Odyssée</h1>
+    <span class="sp"></span>
+    <span data-tablee-bar></span>
+    <button class="btn small" id="mus" data-act="music"></button>
+    <button class="btn small" id="snd" data-act="sound"></button>
+    <button class="btn small" data-act="rules">Règles</button>
+    <button class="btn small hidden" id="quit" data-act="quit">Quitter</button>
+  </header>
+  <main id="app"></main>
+</div>
+<div id="ov"></div>
+
+<!-- Scripts en fin de page : l'en-tête s'affiche sans attendre leur téléchargement. -->
+<script src="../shared/util.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/vendor/supabase.js"></script>
+<script src="../shared/presence.js"></script>
+<script src="../shared/tablee.js"></script>
+<script src="../shared/room.js"></script>
+<script src="../shared/net-server.js"></script>
+<script src="../shared/net.js"></script>
+<script src="../shared/lobby.js"></script>
+<script src="../shared/chat.js"></script>
+<script src="engine.js"></script>
+<script src="../shared/audio.js"></script>
+<script src="sound.js"></script>
+<script src="fx.js"></script>
+<script>
+(function(){
+'use strict';
+const E = window.OdysseeEngine;
+const SFX = window.OdysseeSound;
+const FX = window.OdysseeFX;
+const $ = id => document.getElementById(id);
+const q = s => document.querySelector(s);
+const { esc, ls, ss, rid, newCode } = window.TableeUtil;   // shared/util.js
+const BOTS = ['Camille Lys','Basile Ocre','Nina Fresque','Oscar Fusain','Léa Pastel'];
+const MAXP = E.MAXP;
+const NICK = 'odyssee.nick';
+const nick = () => (ls(NICK) || '').trim().slice(0, 20);
+const LEVELS = [ { name:'Amateurs', level:0 }, { name:'Confirmés', level:1 }, { name:'Maîtres', level:2 } ];
+const N = E.NAMES, S = E.SPACES;
+const PC = ['#3557c4','#e2552f','#e0a42b','#2f8f6f','#d9578c','#7a4bb0'];   // couleur de chaque artiste
+const pc = k => PC[k % PC.length];
+
+/* ===== Cases : couleur, pictogramme ===== */
+const KIND = {
+  start:{ f:'#fbf6ec', i:'🎨', e:1 }, pay:{ f:'#f6dc9c', i:'€', c:'#8a5a00' }, ev:{ f:'#ddd5ea', i:'?', c:'#4a3a6a' },
+  opp:{ f:'#bfe0d4', i:'✦', c:'#1f6a50' }, expo:{ f:'#f6c8b8', i:'★', c:'#c2412a' }, home:{ f:'#f6cfdc', i:'♥', c:'#c23a72' },
+  love:{ f:'#d9578c', i:'❤', c:'#fff' }, baby:{ f:'#f6cfdc', i:'🍼', e:1 }, atelier:{ f:'#3557c4', i:'🏠', e:1 },
+  fork:{ f:'#fbf6ec', i:'⇆', c:'#2b2530' }, grad:{ f:'#3557c4', i:'🎓', e:1 }, tour:{ f:'#f6c8b8', i:'✈', c:'#c2412a' },
+  risk:{ f:'#dccdf0', i:'🎲', e:1 }, prize:{ f:'#e0a42b', i:'🏆', e:1 }, retro:{ f:'#e0a42b', i:'🖼', e:1 }
+};
+const OPPI = { elan:'🚀', double:'🎡', pas:'👣', cachet:'💼', promo:'🤝', muse:'🌸', presse:'📰', mecene:'🎩' };
+const kname = k => N.kinds[k].n;
+
+/* ===== Le dessin du plateau : 4 rangées de 13 places, en serpentin ===== */
+const VW = 1000, VH = 670, X0 = 95, X1 = 905, Y0 = 100, DY = 160, LANE = 40;
+function pos(sp){
+  const row = Math.floor(sp.u / E.ROW + 1e-9), col = sp.u - row * E.ROW;
+  const step = (X1 - X0) / (E.ROW - 1);
+  return { x: row % 2 ? X1 - col * step : X0 + col * step, y: Y0 + row * DY + sp.lane * LANE, row };
+}
+const P = S.map(pos);
+function edge(a, b){
+  const A = P[a], B = P[b];
+  if(A.row===B.row) return `M${A.x} ${A.y}L${B.x} ${B.y}`;
+  const d = A.x > VW / 2 ? 1 : -1, k = 100;
+  return `M${A.x} ${A.y}C${A.x + d * k} ${A.y} ${B.x + d * k} ${B.y} ${B.x} ${B.y}`;
+}
+function boardSVG(){
+  let roads = '';
+  S.forEach(s => s.next.forEach(b => { roads += edge(s.id, b); }));
+  const spaces = S.map(s => {
+    const K = KIND[s.k], p = P[s.id], stop = E.STOP.has(s.k) || s.k==='start' || s.k==='fork', r = stop ? 27 : 22;
+    return `<g class="sp${stop ? ' stop' : ''}" data-sp="${s.id}" transform="translate(${p.x} ${p.y})" role="button" tabindex="-1" aria-label="${esc(kname(s.k))}">
+      <circle class="b" r="${r}" fill="${K.f}"/>${stop ? `<circle class="r2" r="${r - 5}"/>` : ''}<text class="${K.e ? 'e' : ''}" fill="${K.c || '#2b2530'}" y="1">${K.i}</text></g>`;
+  }).join('');
+  // Noms des routes, au milieu de chacune, du côté extérieur.
+  const labels = [];
+  S.filter(s => s.fork).forEach(s => s.opts.forEach(o => {
+    const ids = S.filter(x => x.br===o.br).map(x => x.id), mid = ids[Math.floor(ids.length / 2)], p = P[mid], lane = S[mid].lane;
+    labels.push(`<text class="blabel" x="${p.x}" y="${p.y + lane * 36 + (lane < 0 ? 0 : 6)}" fill="${o.br==='arts' || o.br==='tournee' || o.br==='oeuvre' ? '#c2412a' : '#2f6a9a'}">${esc(N.forks[s.fork][o.br])}</text>`);
+  }));
+  return `<svg id="board" viewBox="0 0 ${VW} ${VH}" role="img" aria-label="Le plateau : le chemin de la vie de l'artiste">
+    <defs><filter id="wc" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".02" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="18"/></filter></defs>
+    <g filter="url(#wc)" opacity=".35"><circle cx="160" cy="180" r="120" fill="#3557c4" opacity=".25"/><circle cx="820" cy="320" r="150" fill="#e2552f" opacity=".18"/><circle cx="380" cy="520" r="140" fill="#e0a42b" opacity=".25"/><circle cx="650" cy="90" r="90" fill="#2f8f6f" opacity=".2"/></g>
+    <path class="road" d="${roads}"/><path class="road2" d="${roads}"/>
+    ${labels.join('')}${spaces}<g id="pawns"></g></svg>`;
+}
+
+/* ===== La roue ===== */
+function wheelSVG(){
+  const cols = ['#3557c4','#e2552f','#e0a42b','#2f8f6f','#d9578c','#7a4bb0','#3557c4','#e2552f','#e0a42b','#2f8f6f'];
+  const R = 96, seg = Math.PI * 2 / 10;
+  let w = '';
+  for(let k = 0; k < 10; k++){
+    const a0 = -Math.PI / 2 + (k - 0.5) * seg, a1 = a0 + seg;
+    const p = a => `${100 + R * Math.cos(a)} ${100 + R * Math.sin(a)}`;
+    const am = -Math.PI / 2 + k * seg;
+    w += `<path d="M100 100L${p(a0)}A${R} ${R} 0 0 1 ${p(a1)}z" fill="${cols[k]}" stroke="#fbf6ec" stroke-width="2"/>`;
+    w += `<text x="${100 + 70 * Math.cos(am)}" y="${100 + 70 * Math.sin(am)}" transform="rotate(${k * 36} ${100 + 70 * Math.cos(am)} ${100 + 70 * Math.sin(am)})" fill="#fff" font-family="Fraunces,Georgia,serif" font-weight="800" font-size="24" text-anchor="middle" dominant-baseline="central">${k + 1}</text>`;
+  }
+  return `<svg class="disc" id="disc" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="99" fill="#2b2530"/>${w}<circle cx="100" cy="100" r="16" fill="#fbf6ec" stroke="#2b2530" stroke-width="3"/><circle cx="100" cy="100" r="5" fill="#2b2530"/></svg>`;
+}
+
+/* ===== État de la page ===== */
+let MODE = 'menu';           // menu | solo | lobby | multi
+let G = null;                // état complet (solo et hôte)
+let V = null;                // vue reçue de l'hôte (invité)
+let NET = null;              // salon en ligne
+let botT = null;
+const UI = { flash:'', ov:null, hold:0, menuMsg:'', seen:0, info:null, busy:0, shown:null, pawnAt:{}, wa:0,
+  soloBots:+(ls('odyssee.bots') ?? 3), level:+(ls('odyssee.level') ?? 1) };
+if(!(UI.soloBots >= 1 && UI.soloBots < MAXP)) UI.soloBots = 3;
+if(!LEVELS[UI.level]) UI.level = 1;
+
+const isLocal = () => MODE==='solo' || (NET && NET.host);
+function view(){
+  if(isLocal()) return G ? Object.assign(E.view(G, NK.seat()), { gid:G.gid }) : null;
+  return V;
+}
+const busy = () => UI.busy > Date.now();
+
+/* ===== Actions de jeu ===== */
+function act(a){
+  UI.flash = '';
+  if(isLocal()){
+    if(!G) return;
+    const err = E.apply(G, NK.seat(), a);
+    if(err){ UI.flash = err; if(SFX) SFX.play('err'); render(); return; }
+    changed();
+  } else if(NET && V){
+    NET.pending = { a, ver:V.ver, at:Date.now() };
+    sendAct(); render();
+  }
+}
+function changed(){
+  save();
+  if(NET && NET.host) broadcastViews();
+  render();
+  scheduleBot();
+}
+function scheduleBot(){
+  clearTimeout(botT);
+  if(!isLocal() || !G || G.phase!=='play') return;
+  const j = E.actor(G);
+  if(j < 0 || !G.players[j].bot) return;
+  botT = setTimeout(() => {
+    if(!G || G.phase!=='play') return;
+    const k = E.actor(G);
+    if(k < 0 || !G.players[k].bot) return;
+    const a = E.botAction(G, k, { level:G.level ?? 1 });
+    let err = a ? E.apply(G, k, a) : 'aucune action';
+    if(err){ // filet de sécurité : ne jamais bloquer la partie
+      console.warn('bot', err, a);
+      err = E.apply(G, k, E.fallback(G, k));
+      if(err) console.warn('bot (secours)', err);
+    }
+    changed();
+  }, E.pace(G));   // même attente que sur le serveur de jeu : le temps des animations
+}
+
+function save(){
+  if(MODE==='solo' && G) ls('odyssee.solo', JSON.stringify(G));
+  if(NET) ss('odyssee.multi', JSON.stringify(NK.record()));
+}
+
+/* ===== Solo ===== */
+function startSolo(){
+  const n = Math.max(1, Math.min(MAXP - 1, UI.soloBots));
+  ls('odyssee.bots', String(n)); ls('odyssee.level', String(UI.level));
+  const players = [{ name:nick() || 'Artiste' }].concat(BOTS.slice(0, n).map(b => ({ name:b, bot:true })));
+  G = E.newGame(players); G.gid = rid(); G.level = LEVELS[UI.level].level;
+  MODE = 'solo'; resetUI();
+  changed();
+}
+function resetUI(){ UI.ov = null; UI.hold = 0; UI.seen = 0; UI.info = null; UI.busy = 0; UI.shown = null; UI.pawnAt = {}; }
+
+/* ===== En ligne : salon, présence et reprise de partie dans shared/net.js =====
+   L'hôte (ou le serveur de jeu) garde l'état complet, lance la roue et fait jouer les bots ;
+   chaque joueur reçoit sa vue (ses cartes Opportunité ; celles des autres restent cachées). */
+const CFG = window.TABLEE_CONFIG;
+const ONLINE = !!(CFG && CFG.supabaseUrl && CFG.supabaseKey && window.supabase && window.TableeNet);
+const NK = window.TableeNet.create({
+  game:'odyssee', maxPlayers:MAXP, bots:BOTS, engine:E,
+  get:() => ({ G, V, NET, MODE }),
+  set:o => { if('G' in o) G = o.G; if('V' in o) V = o.V; if('NET' in o) NET = o.NET; if('MODE' in o) MODE = o.MODE; },
+  extras:{ level:rec => LEVELS[rec.level] ? rec.level : 1 },
+  newGame:seats => { const g = E.newGame(seats); g.level = LEVELS[NET.level].level; return g; },
+  resetUI:() => resetUI(),
+  onLeave:() => { clearTimeout(botT); ss('odyssee.multi', null); resetUI(); },
+  onView:err => { if(err){ UI.flash = err; if(SFX) SFX.play('err'); } render(); },
+  render:() => render(), changed:() => changed(), scheduleBot:() => scheduleBot(), save:() => save()
+});
+const { open:openRoom, leave:leaveRoom, sendAct, pushPresence, present, hostPeer, lobbySeats, startOnline, broadcastViews, botify } = NK;
+
+const myTurn = v => v && v.phase==='play' && v.turn===v.me && !(NET && NET.pending);
+const meOf = v => v.players[v.me];
+
+/* ===== Affichage ===== */
+let PV = null, renderT = null;
+function render(){
+  $('quit').classList.toggle('hidden', MODE==='menu');
+  $('quit').textContent = MODE==='solo' ? 'Menu' : 'Quitter';
+  const vNow = MODE==='solo' || MODE==='multi' ? view() : null;
+  if(SFX){
+    $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted));
+    $('mus').textContent = SFX.music ? '🎵 Musique' : '🎵 Musique : non'; $('mus').setAttribute('aria-pressed', String(SFX.music));
+  } else { $('snd').classList.add('hidden'); $('mus').classList.add('hidden'); }
+  if(vNow && vNow.phase!=='over' && UI.ov==='closed') UI.ov = null;
+  const prev = PV && vNow && PV.gid===vNow.gid ? PV : null;
+  let evs = [];
+  if(vNow){
+    const lastN = vNow.ev && vNow.ev.length ? vNow.ev[vNow.ev.length - 1].n : 0;
+    if(!prev){ UI.seen = lastN; UI.busy = 0; UI.shown = null; UI.pawnAt = {}; }
+    else if(prev.ver!==vNow.ver){
+      evs = (vNow.ev || []).filter(e => e.n > UI.seen);
+      // Pendant les animations, on montre encore l'état d'avant : les chiffres changent au bon moment.
+      if(evs.length && !busy()) UI.shown = prev;
+      vNow.players.forEach((p, k) => { if(UI.pawnAt[k]==null) UI.pawnAt[k] = prev.players[k].at; });
+    }
+    UI.seen = Math.max(UI.seen, lastN);
+  }
+  if(MODE==='menu') renderMenu();
+  else if(MODE==='lobby') renderLobby();
+  else if(vNow){
+    ensureBoard(vNow);
+    if(evs.length){ try{ vfx(vNow, evs); }catch(e){ console.warn(e); } }
+    const b = busy();
+    if(!b){ UI.shown = null; vNow.players.forEach((p, k) => { UI.pawnAt[k] = p.at; }); }
+    renderGame(b && UI.shown ? UI.shown : vNow, vNow, b);
+    if(vNow.phase==='over' && prev && prev.phase!=='over') UI.hold = Math.max(UI.busy, Date.now()) + 900;
+  } else $('app').innerHTML = '<p class="small">Chargement de la partie…</p>';
+  renderOverlay(vNow);
+  PV = vNow ? JSON.parse(JSON.stringify(vNow)) : null;
+  const wake = Math.max(UI.busy, UI.hold) - Date.now();
+  if(wake > 0){ clearTimeout(renderT); renderT = setTimeout(render, wake + 30); }
+}
+
+function renderMenu(){
+  let saved = null;
+  try{ saved = JSON.parse(ls('odyssee.solo') || 'null'); }catch(e){}
+  const resume = saved && saved.phase==='play' && saved.players;
+  const wins = +(ls('odyssee.wins') || 0);
+  $('app').innerHTML = `
+  <section class="hero">
+    <div>
+      <h2 style="font-size:clamp(30px,4.4vw,48px);margin-bottom:10px">Une vie d'artiste</h2>
+      <p>De l'atelier de jeunesse à la <b>Rétrospective</b>, lancez la roue et tracez votre route : <b>Beaux-Arts</b> ou <b>autodidacte</b>, <b>famille</b> ou <b>tournée</b>, <b>valeur sûre</b> ou <b>chef-d'œuvre</b>. Gardez vos cartes <b>Opportunité</b> pour le bon moment, achetez un atelier, et cherchez à la fois la <span class="fame">★ renommée</span> et le <span class="joy">♥ bonheur</span> : une vie équilibrée rapporte plus.</p>
+      <button class="btn small" data-act="rules">Lire les règles</button>
+      ${wins ? `<p class="small" style="margin-top:10px">Victoires en solo : <b style="color:var(--blue)">${wins}</b>.</p>` : ''}
+    </div>
+    <svg viewBox="0 0 320 200" aria-hidden="true">
+      <circle cx="80" cy="70" r="60" fill="#3557c4" opacity=".14"/><circle cx="250" cy="140" r="70" fill="#e2552f" opacity=".12"/>
+      <path d="M20 170C80 170 70 110 130 110S190 160 240 150 290 70 300 40" fill="none" stroke="#e6dac4" stroke-width="16" stroke-linecap="round"/>
+      <path d="M20 170C80 170 70 110 130 110S190 160 240 150 290 70 300 40" fill="none" stroke="#fffdf8" stroke-width="2" stroke-dasharray="6 8"/>
+      <g stroke="#2b2530" stroke-width="2"><circle cx="40" cy="168" r="11" fill="#f6dc9c"/><circle cx="95" cy="140" r="11" fill="#ddd5ea"/><circle cx="130" cy="110" r="11" fill="#f6c8b8"/><circle cx="185" cy="140" r="11" fill="#bfe0d4"/><circle cx="240" cy="150" r="11" fill="#f6cfdc"/><circle cx="282" cy="98" r="11" fill="#f6dc9c"/><circle cx="300" cy="40" r="15" fill="#e0a42b"/></g>
+      <g transform="translate(130 110)"><circle r="9" fill="#e2552f" stroke="#fff" stroke-width="3" transform="translate(0 -18)"/></g>
+      <g transform="translate(70 60)">${wheelSVG().replace('class="disc" id="disc"', 'width="96" height="96" x="-48" y="-48"')}</g>
+      <path d="M70 6l-8 14h16z" fill="#2b2530"/>
+    </svg>
+  </section>
+  <div class="modes">
+    <div class="panel">
+      <h2>Solo</h2>
+      <p class="small">Contre 1 à ${MAXP-1} bots. Une partie dure de 10 à 20 minutes.</p>
+      <label for="nick">Votre nom</label>
+      <input id="nick" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <div class="row">
+        <div><label for="nbots">Adversaires</label>
+        <select id="nbots">${[1,2,3,4,5].map(n => `<option value="${n}"${n===UI.soloBots?' selected':''}>${n} bot${n>1?'s':''}</option>`).join('')}</select></div>
+        <div><label for="level">Niveau des bots</label>
+        <select id="level">${LEVELS.map((l, i) => `<option value="${i}"${i===UI.level?' selected':''}>${l.name}</option>`).join('')}</select></div>
+      </div>
+      <button class="btn primary full" data-act="solo">Nouvelle partie</button>
+      ${resume ? `<button class="btn full" data-act="resume">Reprendre la partie en cours</button>` : ''}
+    </div>
+    <div class="panel">
+      <h2>Entre amis</h2>
+      ${ONLINE ? `<p class="small">De 2 à ${MAXP} joueurs, bots en renfort si vous voulez. Les comptes Tablée permettent d'inviter un ami depuis l'accueil, mais un code suffit.</p>
+      <label for="nick2">Votre nom</label>
+      <input id="nick2" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <button class="btn primary full" data-act="create">Créer une partie privée</button>
+      <form id="joinform"><label for="joinin">Ou rejoindre avec un code</label>
+      <div class="row"><input id="joinin" maxlength="4" placeholder="ABCD" style="text-transform:uppercase" autocomplete="off"><button class="btn" type="submit" style="flex:0 0 auto">Rejoindre</button></div></form>
+      ${UI.menuMsg ? `<p class="msg err">${esc(UI.menuMsg)}</p>` : ''}
+      <div data-tablee-public="odyssee"></div>`
+      : '<p class="small">Le jeu en ligne n\'est pas configuré (voir shared/config.js). Le solo reste disponible.</p>'}
+    </div>
+  </div>`;
+}
+
+function renderLobby(){
+  const host = NET.host || NET.lead;   // chef de salle sur le serveur de jeu
+  const link = location.origin + location.pathname + '?join=' + NET.code;
+  let body;
+  if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
+  else if(host){
+    const seats = lobbySeats(), humans = seats.filter(s => !s.bot).length;
+    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p><div data-tablee-pubflag></div>
+      <h3 class="small" style="margin-top:14px;font-family:inherit">À la table (${seats.length}/${MAXP})</h3>
+      <ul class="seats">${seats.map(s => `<li><span>${esc(s.name)}${s.pid===NET.pid?' (vous)':''}</span><span class="badge">${s.bot?'bot':'joueur'}</span></li>`).join('')}</ul>
+      <div class="row" style="justify-content:flex-start;gap:10px"><span class="small" style="flex:0 0 auto">Bots en renfort</span>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots-" ${NET.bots<=0?'disabled':''} aria-label="Un bot de moins">−</button>
+        <b style="flex:0 0 auto">${Math.min(NET.bots, MAXP-humans)}</b>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots+" ${seats.length>=MAXP?'disabled':''} aria-label="Un bot de plus">+</button></div>
+      <label for="llevel">Niveau des bots</label>
+      <select id="llevel">${LEVELS.map((l, i) => `<option value="${i}"${i===NET.level?' selected':''}>${l.name}</option>`).join('')}</select>
+      <button class="btn primary full" data-act="start" ${seats.length<2||NET.status!=='ok'?'disabled':''}>Commencer l'odyssée</button>
+      ${seats.length<2 ? '<p class="small">Il faut au moins 2 joueurs : attendez un ami ou ajoutez un bot.</p>' : ''}`;
+  } else {
+    const h = hostPeer();
+    body = h ? `<p>Partie de <b>${esc(h.nick)}</b>.</p><ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'La partie commence…' : 'En attente du départ donné par l\'hôte.'}</p>`
+      : '<p class="small">En attente de l\'hôte de la partie…</p>';
+  }
+  $('app').innerHTML = `<div class="panel lobby">
+    <p class="small" style="margin:0">Code de la partie</p>
+    <div class="code">${esc(NET.code)}</div>
+    ${NET.status==='erreur' ? '<p class="msg err">Connexion au salon impossible pour l\'instant. Réessayez dans un moment.</p>' : NET.status!=='ok' ? '<p class="small">Connexion…</p>' : ''}
+    ${body}
+  </div>`;
+}
+
+// Le squelette de la partie (plateau et roue) n'est construit qu'une fois : les pions et la roue s'y animent.
+function ensureBoard(v){
+  const key = 'g:' + (v.gid || '');
+  if($('board') && $('app').dataset.key===key) return;
+  $('app').dataset.key = key;
+  $('app').innerHTML = `
+    <div id="hostmsg"></div>
+    <div class="opps" id="opps"></div>
+    <div class="game">
+      <section class="boardwrap" id="bw" aria-label="Le plateau">${boardSVG()}<div class="info" id="info"></div></section>
+      <aside class="side">
+        <div class="wheelbox"><div class="wheel" id="wheel" data-act="spin" aria-label="La roue">${wheelSVG()}<span class="pointer"></span></div><div class="wtxt" id="wtxt"></div></div>
+        <div class="status" id="status" aria-live="polite"></div>
+        <div class="hand" id="hand"></div>
+        <ul class="log" id="log"></ul>
+      </aside>
+    </div>`;
+  $('disc').style.transform = `rotate(${UI.wa}deg)`;
+}
+// Ce qu'on gardait sur la page d'avant si l'on revient au menu.
+const appKeyReset = () => { $('app').dataset.key = ''; };
+
+function placePawns(v, at){
+  const g = $('pawns');
+  if(!g) return;
+  if(g.childElementCount!==v.players.length){
+    g.innerHTML = v.players.map((p, k) => `<g class="pawn" data-pawn="${k}"><circle class="halo" r="14" fill="${pc(k)}" opacity=".35"/><circle r="12" fill="${pc(k)}"/><text>${esc((p.name || '?').slice(0, 1).toUpperCase())}</text></g>`).join('');
+  }
+  const groups = {};
+  v.players.forEach((p, k) => { const a = at[k] ?? p.at; (groups[a] = groups[a] || []).push(k); });
+  Object.keys(groups).forEach(a => {
+    const ks = groups[a], n = ks.length, p = P[+a];
+    ks.forEach((k, j) => {
+      const ang = -Math.PI / 2 + j * Math.PI * 2 / n, r = n > 1 ? 13 : 0;
+      const el = g.querySelector(`[data-pawn="${k}"]`);
+      el.style.transform = `translate(${p.x + r * Math.cos(ang)}px,${p.y + r * Math.sin(ang) - (n > 1 ? 0 : 0)}px)`;
+      el.classList.toggle('cur', k===v.turn && v.phase==='play');
+    });
+  });
+  // Le pion de l'artiste dont c'est le tour passe au-dessus des autres.
+  const cur = g.querySelector(`[data-pawn="${v.turn}"]`);
+  if(cur && g.lastElementChild!==cur) g.appendChild(cur);
+}
+function scrollToSpace(id){
+  const bw = $('bw'), el = q(`[data-sp="${id}"]`);
+  if(!bw || !el || bw.scrollWidth <= bw.clientWidth + 4) return;
+  const r = el.getBoundingClientRect(), b = bw.getBoundingClientRect();
+  const x = r.left + r.width / 2 - b.left + bw.scrollLeft - bw.clientWidth / 2;
+  bw.scrollTo({ left:Math.max(0, x), behavior:'smooth' });
+}
+
+const money = m => m + ' k€';
+const careerName = p => p.career!=null ? E.CAREERS[p.career].n : p.school ? 'Aux Beaux-Arts' : 'Pas encore de discipline';
+function playerHTML(v, p, k, b){
+  const off = NET && p.pid && !present(p.pid);
+  const tags = (k===v.me ? ' <span class="badge">vous</span>' : '') + (p.bot ? ` <span class="badge">${p.sub ? 'bot remplaçant' : 'bot'}</span>` : off ? ` <span class="badge off">déconnecté</span>${NET && (NET.host || NET.lead) ? ` <button class="btn small" data-act="botify" data-i="${k}">Faire jouer un bot</button>` : ''}` : '')
+    + (p.retired ? ` <span class="badge">Rétrospective · ${p.rank}<sup>${p.rank===1 ? 'er' : 'e'}</sup></span>` : '');
+  const sc = E.score(p).total;
+  const extra = [p.atelier!=null ? '🏠 ' + esc(E.ATELIERS[p.atelier].n) : '', p.kids ? '🍼 ' + p.kids : '', p.partner ? '❤' : ''].filter(Boolean).join(' · ');
+  return `<div class="pl${k===v.turn && v.phase==='play' ? ' cur' : ''}${p.retired ? ' done' : ''}" style="--pc:${pc(k)}" data-r="seat:${k}">
+    <span class="sc" title="Score si la partie s'arrêtait maintenant">${sc} pts</span>
+    <div class="nm"><b>${esc(p.name)}</b>${tags}</div>
+    <div class="st"><span class="m" title="Argent">💰 ${money(p.money)}</span>${p.loans ? `<span class="ln" title="Prêts : 25 k€ chacun à la fin">${p.loans} prêt${p.loans > 1 ? 's' : ''}</span>` : ''}<span class="fame" title="Renommée">★ ${p.fame}</span><span class="joy" title="Bonheur">♥ ${p.joy}</span><span title="Cartes Opportunité">✦ ${p.handN}</span></div>
+    <div class="job">${esc(careerName(p))}${p.career!=null ? ' · ' + money(E.salary(p)) : ''}${extra ? ' · ' + extra : ''}</div></div>`;
+}
+
+function fxText(o){
+  const parts = [];
+  if(o.m) parts.push((o.m > 0 ? '+' : '−') + Math.abs(o.m) + ' k€');
+  if(o.f) parts.push((o.f > 0 ? '+' : '−') + Math.abs(o.f) + ' ★');
+  if(o.j) parts.push((o.j > 0 ? '+' : '−') + Math.abs(o.j) + ' ♥');
+  if(o.raise) parts.push('cachet +' + o.raise + ' k€');
+  return parts.join(', ');
+}
+
+function choiceHTML(v, P, mine){
+  const p = v.players[P.who], dis = mine ? '' : ' disabled';
+  if(P.kind==='fork'){
+    return P.opts.map((o, k) => `<button class="choice" data-act="choose" data-k="${k}"${dis}><b>${esc(N.forks[P.fork][o.br])}</b>${esc(N.branches[o.br])}</button>`).join('');
+  }
+  if(P.kind==='career'){
+    return P.opts.map((id, k) => { const c = E.CAREERS[id];
+      return `<button class="choice" data-act="choose" data-k="${k}"${dis}><b>${esc(c.n)}</b><div class="nums"><span>Cachet ${money(c.pay)}</span></div>${c.perk ? esc(E.PERKS[c.perk]) : 'Pas de bonus, mais un bon cachet.'}</button>`; }).join('');
+  }
+  if(P.kind==='atelier'){
+    return P.opts.map((id, k) => {
+      if(id < 0) return `<button class="choice" data-act="choose" data-k="${k}"${dis}><b>Rester locataire</b>Pas de dépense, pas de revente.</button>`;
+      const a = E.ATELIERS[id], price = E.atelierPrice(p, id), loans = Math.max(0, Math.ceil((price - p.money) / E.LOAN));
+      return `<button class="choice" data-act="choose" data-k="${k}"${dis}><b>${esc(a.n)}</b><div class="nums"><span>Prix ${money(price)}</span>${a.f ? `<span class="fame">+${a.f} ★</span>` : ''}${a.j ? `<span class="joy">+${a.j} ♥</span>` : ''}</div>Revendu à la fin ${a.lo} ou ${a.hi} k€ (la roue : 6 ou plus pour le haut).${loans ? ` <span style="color:var(--bad)">Il faudra ${loans} prêt${loans > 1 ? 's' : ''}.</span>` : ''}</button>`;
+    }).join('');
+  }
+  if(P.kind==='event'){
+    const c = E.EVENTS[P.card];
+    return `<div class="evcard"><b>${esc(c.n)}</b><div class="small">${esc(c.d)}</div></div>` + P.opts.map((j, k) => `<button class="choice" data-act="choose" data-k="${k}"${dis}>${esc(c.opts[j].l)}</button>`).join('');
+  }
+  return '';
+}
+
+function renderGame(v, vNow, b){
+  const me = meOf(v);
+  const hostGone = NET && !NET.host && !hostPeer();
+  $('hostmsg').innerHTML = hostGone ? `<p class="msg err">${NET.lost ? 'L\'hôte est parti et la partie n\'a pas pu être reprise (sauvegarde introuvable).' : 'L\'hôte s\'est déconnecté. Si personne ne revient, un joueur reprend la partie dans quelques secondes…'}</p>` : '';
+  $('opps').innerHTML = v.players.map((p, k) => playerHTML(v, p, k, b)).join('');
+  placePawns(v, b ? UI.pawnAt : v.players.map(p => p.at));
+
+  // Ce qui se joue maintenant : on lit l'état réel (vNow), mais seulement quand les animations sont finies.
+  const live = !b && myTurn(vNow), cur = vNow.players[vNow.turn], P = vNow.pend;
+  const canSpin = live && vNow.step==='spin' && !P;
+  const meNow = meOf(vNow);
+  $('wheel').classList.toggle('can', canSpin);
+  $('wheel').setAttribute('role', canSpin ? 'button' : 'img');
+  const mod = meNow.mod==='elan' ? 'Élan : +3 à ce lancer.' : meNow.mod==='double' ? 'Deux essais : la roue tourne deux fois.' : meNow.mod==='pas' ? 'Pas mesuré : ' + meNow.modv + ' case' + (meNow.modv > 1 ? 's' : '') + '.' : '';
+  $('wtxt').innerHTML = canSpin
+    ? `<button class="btn warm" data-act="spin">${meNow.mod==='pas' ? 'Avancer de ' + meNow.modv : 'Lancer la roue'}</button>${mod ? `<span class="mod">${esc(mod)}</span>` : ''}<span class="small">${meNow.played ? 'Carte jouée pour ce tour.' : 'Vous pouvez d\'abord jouer une carte Opportunité.'}</span>`
+    : `<span class="small">${b ? 'La roue tourne…' : vNow.phase==='over' ? 'Fin de la partie.' : P && P.who!==vNow.me ? esc(cur.name) + ' fait un choix.' : vNow.turn===vNow.me ? (P ? 'Faites votre choix.' : '…') : 'Au tour de ' + esc(cur.name) + '.'}</span>`;
+
+  let big = '', hint = '', choices = '';
+  if(vNow.phase==='over' && !b) big = esc(vNow.players[vNow.winner].name) + ' l\'emporte !';
+  else if(b) big = 'Tour de ' + esc(v.players[v.turn].name);
+  else if(NET && NET.pending) big = '…';
+  else if(P){
+    const mine = P.who===vNow.me;
+    big = mine ? (P.kind==='fork' ? esc(N.forks[P.fork].n) : P.kind==='career' ? 'Choisissez votre discipline' : P.kind==='atelier' ? 'Un atelier à vous ?' : 'Imprévu : à vous de décider')
+      : esc(cur.name) + (P.kind==='fork' ? ' choisit sa route' : P.kind==='career' ? ' choisit sa discipline' : P.kind==='atelier' ? ' visite des ateliers' : ' réfléchit');
+    choices = `<div class="choices">${choiceHTML(vNow, P, mine && live)}</div>`;
+  } else if(vNow.turn===vNow.me) { big = 'À vous de jouer'; hint = 'Lancez la roue (ou touchez-la). Touchez une case du plateau pour savoir ce qu\'elle fait.'; }
+  else big = 'Tour de ' + esc(cur.name) + (cur.bot ? ' (bot)' : '');
+  $('status').innerHTML = `<div class="big">${big}</div>${hint ? `<div class="hint">${hint}</div>` : ''}${choices}${UI.flash ? `<div class="flash" role="alert">${esc(UI.flash)}</div>` : ''}`;
+
+  // Mes cartes Opportunité.
+  const hand = meNow.hand || [];
+  const canCard = canSpin && !meNow.played;
+  $('hand').innerHTML = hand.length ? `<div class="panel" style="padding:10px 12px"><h3>Vos cartes Opportunité (${hand.length}/${E.HAND})</h3><div class="hand" style="margin-top:6px">${hand.map((c, k) => {
+    const kind = E.OPP[c].k, K = E.OPP_KINDS[kind];
+    const bt = kind==='mecene' ? '<span class="small">auto</span>' : kind==='pas' ? [1, 2, 3].map(n => `<button class="btn small" data-act="card" data-k="${k}" data-v="${n}" ${canCard ? '' : 'disabled'} aria-label="Avancer de ${n}">${n}</button>`).join('')
+      : `<button class="btn small" data-act="card" data-k="${k}" ${canCard ? '' : 'disabled'}>Jouer</button>`;
+    return `<div class="oc" data-r="card:${k}"><span class="ic" aria-hidden="true">${OPPI[kind]}</span><span class="tx"><b>${esc(K.n)}</b>${esc(K.d)}</span><span class="bt">${bt}</span></div>`;
+  }).join('')}</div></div>` : '';
+
+  $('log').innerHTML = v.log.slice(-5).reverse().map(l => `<li>${esc(l)}</li>`).join('');
+  renderInfo(v);
+}
+function renderInfo(v){
+  document.querySelectorAll('.sp.info').forEach(n => n.classList.remove('info'));
+  const id = UI.info;
+  if(id==null){ $('info').innerHTML = '<span class="small">Touchez une case pour voir ce qu\'elle fait. Les cases à double cercle arrêtent le pion.</span>'; return; }
+  const s = S[id], el = q(`[data-sp="${id}"]`);
+  if(el) el.classList.add('info');
+  const who = v.players.filter(p => p.at===id).map(p => esc(p.name));
+  $('info').innerHTML = `<b>${esc(kname(s.k))}</b>${s.br ? ' · route ' + esc(N.forks[S.find(x => x.fork && x.opts.some(o => o.br===s.br)).fork][s.br]) : ''} : ${esc(N.kinds[s.k].d)}${who.length ? ' <span class="small">Ici : ' + who.join(', ') + '.</span>' : ''}`;
+}
+
+function renderOverlay(v){
+  const o = $('ov');
+  let html = '';
+  if(UI.ov==='rules') html = rulesHTML();
+  else if(v && v.phase==='over' && UI.ov!=='closed' && UI.hold <= Date.now() && !busy() && v.winner!=null && v.results){
+    const R = v.results;
+    const order = v.players.map((p, k) => k).sort((a, b) => R[b].total - R[a].total || a - b);
+    const rows = order.map((k, pos) => { const p = v.players[k], r = R[k];
+      return `<tr class="${k===v.winner ? 'win' : ''}"><td>${pos+1}. <span style="color:${pc(k)}">●</span> <b>${esc(p.name)}</b>${k===v.me ? ' (vous)' : ''}<div class="small">${esc(careerName(p))}</div></td>
+        <td class="num">${r.money}</td><td class="num">${r.loans ? '−' + r.loans * E.LOAN_COST : '0'}</td><td class="num fame">${r.fame}</td><td class="num joy">${r.joy}</td><td class="num">+${r.bal * 5}</td><td class="num">+${r.cards * 5}</td><td class="num"><b>${r.total}</b></td></tr>`; }).join('');
+    const canNext = isLocal() || !!(NET && NET.lead);
+    html = `<div class="box"><h2>${v.winner===v.me ? 'Votre odyssée est la plus belle !' : esc(v.players[v.winner].name) + ' l\'emporte'}</h2>
+      <p class="small">Score : argent, moins 25 k€ par prêt, plus 10 par ★ et par ♥, plus 5 × le plus petit des deux (l'équilibre), plus 5 par carte Opportunité gardée.</p>
+      <div style="overflow-x:auto"><table class="res"><thead><tr><th>Artiste</th><th class="num">k€</th><th class="num">Prêts</th><th class="num">★</th><th class="num">♥</th><th class="num">Équil.</th><th class="num">Cartes</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="row">${MODE==='solo' ? '<button class="btn primary" data-act="solo">Rejouer</button><button class="btn" data-act="closeov">Voir le plateau</button><button class="btn" data-act="quit">Menu</button>'
+          : canNext ? '<button class="btn primary" data-act="relobby">Nouvelle partie</button><button class="btn" data-act="closeov">Voir le plateau</button>' : '<button class="btn" data-act="closeov">Voir le plateau</button>'}</div></div>`;
+  }
+  const key = html ? (UI.ov==='rules' ? 'rules' : v.gid + ':over') : '';
+  if(key && key===o.dataset.key) return;
+  o.dataset.key = key;
+  o.innerHTML = html ? `<div class="ov" role="dialog" aria-modal="true">${html}</div>` : '';
+  if(html && UI.ov!=='rules') endFx(v);
+}
+
+function rulesHTML(){
+  return `<div class="box rules"><h2>Règles d'Odyssée</h2>
+  <h3>But</h3><p>Vivre la plus belle vie d'artiste : à la fin, on compte l'argent (moins 25 k€ par prêt), <span class="fame">10 points par ★ renommée</span>, <span class="joy">10 points par ♥ bonheur</span>, <b>5 × le plus petit des deux</b> (une vie équilibrée rapporte plus) et 5 points par carte Opportunité gardée.</p>
+  <h3>Votre tour</h3><ul>
+    <li>Jouez si vous voulez <b>une carte Opportunité</b> (une par tour), puis <b>lancez la roue</b> (1 à 10) et avancez.</li>
+    <li>En passant sur un <b>Cachet</b> (€), vous touchez votre cachet ; en vous y arrêtant aussi, avec le bonus de votre discipline.</li>
+    <li>Les cases à double cercle vous <b>arrêtent</b> : Rencontre, Atelier, Diplôme, Rétrospective. Aux <b>carrefours</b>, vous choisissez votre route, puis vous finissez votre mouvement.</li></ul>
+  <h3>Les carrefours</h3><ul>
+    <li><b>Beaux-Arts</b> (25 k€ de frais, route plus longue, discipline mieux payée au choix parmi trois) ou <b>Autodidacte</b> (discipline tout de suite, parmi deux).</li>
+    <li><b>Famille</b> (♥ et cachets) ou <b>Tournée</b> (plus courte, coûteuse, pleine de ★).</li>
+    <li><b>Valeur sûre</b> ou <b>Chef-d'œuvre</b> : plus courte, avec des paris où la roue décide.</li></ul>
+  <h3>Argent et ateliers</h3><p>Sans assez d'argent, vous prenez automatiquement des prêts de 20 k€ (25 k€ à rendre à la fin). Un atelier acheté donne ★ ou ♥ tout de suite et se revend à la Rétrospective : la roue décide du prix (6 ou plus : prix haut).</p>
+  <h3>Cartes Opportunité</h3><ul>${Object.keys(E.OPP_KINDS).map(k => `<li>${OPPI[k]} <b>${esc(E.OPP_KINDS[k].n)}</b> : ${esc(E.OPP_KINDS[k].d)}</li>`).join('')}</ul>
+  <p>On en garde 3 au plus ; une de plus devient 5 k€.</p>
+  <h3>Fin</h3><p>Arriver à la <b>Rétrospective</b> rapporte +4 ★ au premier, +3 au deuxième, +2 au troisième, +1 ensuite. La partie s'arrête quand tout le monde y est.</p>
+  <button class="btn primary full" data-act="closerules">Compris</button></div>`;
+}
+
+/* ===== Effets visuels et sons : on rejoue en image les événements nouveaux, l'un après l'autre ===== */
+const R = el => el ? el.getBoundingClientRect() : null;
+const rectOf = key => R(q(`[data-r="${key}"]`));
+const spRect = id => R(q(`[data-sp="${id}"]`));
+const S_ = (n, vol, d, arg) => { if(SFX) SFX.play(n, vol === undefined ? 1 : vol, d, arg); };
+
+function popCard(kindLabel, title, text, fx, ms, color){
+  const d = document.createElement('div');
+  d.className = 'pop';
+  d.setAttribute('aria-hidden', 'true');
+  d.style.borderColor = color || 'var(--ink)';
+  d.innerHTML = `<div class="k">${esc(kindLabel)}</div><b>${esc(title)}</b><div class="small">${esc(text || '')}</div>${fx ? `<div class="fx">${esc(fx)}</div>` : ''}`;
+  document.body.appendChild(d);
+  const a = d.animate([
+    { transform:'translate(-50%,-40%) rotate(-8deg) scale(.6)', opacity:0 },
+    { transform:'translate(-50%,-50%) rotate(-2deg) scale(1)', opacity:1, offset:.15 },
+    { transform:'translate(-50%,-50%) rotate(-2deg) scale(1)', opacity:1, offset:.85 },
+    { transform:'translate(-50%,-60%) rotate(2deg) scale(.95)', opacity:0 }
+  ], { duration:ms || 1400, easing:'ease-out', fill:'both' });
+  a.onfinish = a.oncancel = () => d.remove();
+}
+function spinTo(r, dur){
+  const disc = $('disc');
+  if(!disc) return;
+  const jitter = (Math.random() - 0.5) * 20;
+  const target = ((-(r - 1) * 36 + jitter) % 360 + 360) % 360;
+  const add = ((target - (UI.wa % 360)) + 720) % 360 + 360 * (dur > 1200 ? 4 : 2);
+  UI.wa += add;
+  disc.style.transition = `transform ${dur}ms cubic-bezier(.12,.7,.18,1)`;
+  disc.style.transform = `rotate(${UI.wa}deg)`;
+  S_('spin', 1, 0, dur / 1000);
+}
+
+function vfx(v, evs){
+  const t0 = Math.max(Date.now(), UI.busy);
+  let t = t0 - Date.now();
+  const at = (f, ms) => setTimeout(() => { try{ f(); }catch(e){ console.warn(e); } }, ms);
+  const nm = k => v.players[k] ? v.players[k].name : '';
+  evs.slice(-14).forEach(e => {
+    const mine = e.who===v.me, vol = mine ? 1 : 0.7, d = t;
+    if(e.t==='turn'){
+      if(mine && v.phase==='play') at(() => { FX.banner('À vous de jouer', pc(v.me), { top:24, dur:1100 }); S_('turn'); }, d + 100);
+      t += 150;
+    } else if(e.t==='card'){
+      const K = E.OPP_KINDS[E.OPP[e.card].k];
+      at(() => { popCard('Opportunité · ' + nm(e.who), K.n, K.d, e.v ? 'Avance de ' + e.v : '', 900, '#2f8f6f'); S_('card', vol); }, d);
+      t += 600;
+    } else if(e.t==='opp'){
+      at(() => { FX.fly(`<div style="width:100%;height:100%;border-radius:8px;background:#bfe0d4;border:2px solid #2b2530;display:grid;place-items:center;font-size:20px">✦</div>`, spRect(v.players[e.who] ? UI.pawnAt[e.who] ?? v.players[e.who].at : 0) || rectOf('seat:' + e.who), mine ? (rectOf('card:' + Math.max(0, (meOf(v).hand || []).length - 1)) || rectOf('seat:' + e.who)) : rectOf('seat:' + e.who), { w:36, h:48, dur:650 }); S_('card', vol); }, d);
+      t += 600;
+    } else if(e.t==='oppfull'){
+      at(() => FX.float(rectOf('seat:' + e.who), 'Main pleine : +5 k€', '#8a5a00'), d);
+      t += 400;
+    } else if(e.t==='spin'){
+      if(e.r==null){ at(() => FX.float(R($('wheel')), 'Pas mesuré : ' + e.mv, pc(e.who)), d); t += 300; }
+      else if(e.r2){
+        at(() => spinTo(e.r, 950), d);
+        at(() => FX.float(R($('wheel')), String(e.r), pc(e.who)), d + 980);
+        at(() => spinTo(e.r2, 950), d + 1000);
+        at(() => FX.float(R($('wheel')), e.r2 + ' : on garde ' + Math.max(e.r, e.r2), pc(e.who)), d + 1980);
+        t += 2000;
+      } else {
+        at(() => spinTo(e.r, 1700), d);
+        at(() => FX.float(R($('wheel')), e.mod==='elan' ? e.r + ' + 3 = ' + e.mv : String(e.r), pc(e.who)), d + 1720);
+        t += 2000;
+      }
+    } else if(e.t==='wheel'){
+      const lbl = e.why==='sale' ? 'Revente de l\'atelier' : e.why==='prize' ? 'Grand Prix' : e.why==='risk' ? 'Pari artistique' : 'Coup de chance ?';
+      at(() => { FX.banner(lbl, pc(e.who), { top:20, dur:1500 }); spinTo(e.r, 1500); }, d);
+      at(() => { FX.float(R($('wheel')), e.r + (e.win ? ' : réussi !' : ' : raté'), e.win ? '#2f8f6f' : '#c2412a'); S_(e.win ? 'fame' : 'loss', vol); }, d + 1530);
+      t += 1900;
+    } else if(e.t==='move'){
+      const k = e.who;
+      e.path.forEach((id, j) => at(() => {
+        UI.pawnAt[k] = id; placePawns(UI.shown || v, UI.pawnAt); S_('hop', vol);
+        if(j===0 || j % 3===0 || j===e.path.length - 1) scrollToSpace(id);
+        const pay = (e.pays || []).find(x => x.at===id);
+        if(pay){ FX.float(spRect(id), '+' + pay.m + ' k€', '#8a5a00'); S_('pay', vol); }
+      }, d + j * 240));
+      t += 240 * e.path.length + 250;
+    } else if(e.t==='space'){
+      const r = () => spRect(e.at), K = KIND[e.k];
+      at(() => {
+        FX.splash(r(), K.f==='#fbf6ec' ? '#c9c0d8' : K.f);
+        let txt = '', snd = 'pick';
+        if(e.k==='pay'){ txt = 'Cachet : +' + e.m + ' k€' + (e.perk==='fame' ? ', +1 ★' : e.perk==='joy' ? ', +1 ♥' : ''); snd = 'pay'; }
+        else if(e.k==='expo'){ txt = 'Exposition : +1 ★'; snd = 'fame'; }
+        else if(e.k==='home'){ txt = 'Moment à soi : +1 ♥'; snd = 'joy'; }
+        else if(e.k==='baby'){ txt = 'Un enfant ! +2 ♥'; snd = 'baby'; }
+        else if(e.k==='tour'){ txt = 'Tournée : +2 ★, −6 k€'; snd = 'fame'; }
+        else if(e.k==='love'){ txt = 'Coup de foudre ! +2 ♥' + (e.m ? ', +' + e.m + ' k€' : ''); snd = 'love'; FX.sparkles(r(), ['#d9578c', '#f6cfdc', '#e2552f'], 18, { radius:70 }); }
+        else if(e.k==='grad'){ txt = 'Diplôme !'; snd = 'fame'; FX.sparkles(r(), null, 14, { radius:60 }); }
+        else if(e.k==='atelier'){ txt = 'Atelier'; }
+        if(txt) FX.float(r(), txt, e.k==='home' || e.k==='baby' || e.k==='love' ? '#c23a72' : e.k==='pay' ? '#8a5a00' : '#c2412a');
+        S_(snd, vol);
+      }, d);
+      t += 500;
+    } else if(e.t==='event'){
+      const c = E.EVENTS[e.card];
+      at(() => { popCard('Imprévu · ' + nm(e.who), c.n, c.d, c.fx ? fxText(c.fx) : mine ? 'À vous de choisir…' : nm(e.who) + ' doit choisir…', 1400, '#7a4bb0'); S_('card', vol);
+        if(c.fx) at(() => S_((c.fx.m || 0) < 0 || (c.fx.j || 0) < 0 || (c.fx.f || 0) < 0 ? 'loss' : (c.fx.f ? 'fame' : c.fx.j ? 'joy' : 'pay'), vol), 500); }, d);
+      t += 1500;
+    } else if(e.t==='choose'){
+      let txt = '';
+      if(e.kind==='fork') txt = N.forks[e.fork][e.br];
+      else if(e.kind==='career') txt = E.CAREERS[e.id].n;
+      else if(e.kind==='atelier') txt = e.id >= 0 ? E.ATELIERS[e.id].n : 'Locataire';
+      else if(e.kind==='event') txt = E.EVENTS[e.card].opts[e.k].l.replace(/ \(.*\)$/, '');
+      at(() => { FX.float(rectOf('seat:' + e.who), txt, pc(e.who)); S_('choose', vol); if(e.kind==='atelier' && e.id >= 0) FX.sparkles(rectOf('seat:' + e.who), null, 10); }, d);
+      t += 600;
+    } else if(e.t==='loan'){
+      at(() => { FX.float(rectOf('seat:' + e.who), (e.n > 1 ? e.n + ' prêts' : 'Un prêt') + ' (−25 k€ à la fin)', '#c2412a', { delay:250 }); S_('loan', vol); }, d);
+      t += 300;
+    } else if(e.t==='mecene'){
+      at(() => { FX.float(rectOf('seat:' + e.who), 'Le Mécène paie les ' + e.m + ' k€', '#2f8f6f'); S_('fame', vol); }, d + 300);
+      t += 600;
+    } else if(e.t==='retire'){
+      at(() => {
+        FX.banner('Rétrospective de ' + esc(nm(e.who)) + ' · +' + e.bonus + ' ★', pc(e.who), { top:28, dur:1700 });
+        FX.sparkles(rectOf('seat:' + e.who), null, 20, { radius:80 });
+        if(e.sale) FX.float(rectOf('seat:' + e.who), 'Atelier revendu ' + e.sale.v + ' k€', '#8a5a00', { delay:600 });
+        S_('fame', vol);
+      }, d);
+      t += 1500;
+    }
+  });
+  UI.busy = Date.now() + t + 100;
+}
+
+function endFx(v){
+  const won = v.winner===v.me;
+  if(SFX) SFX.play(won ? 'win' : 'lose');
+  FX.confetti(won ? 90 : 30, won ? {} : { dull:true, colors:['#b8ad9c', '#cfc5b4', '#a39888'] });
+  const r = q(`[data-r="seat:${v.winner}"]`);
+  if(r) FX.laurel(R(r));
+}
+
+/* ===== Interactions ===== */
+document.addEventListener('click', e => {
+  const sp = e.target.closest('[data-sp]');
+  if(sp && !e.target.closest('button')){ UI.info = UI.info===+sp.dataset.sp ? null : +sp.dataset.sp; if(SFX) SFX.play('tick'); const v = view(); if(v) renderInfo(busy() && UI.shown ? UI.shown : v); return; }
+  const b = e.target.closest('button,[data-act]');
+  if(!b || b.disabled) return;
+  const a = b.dataset.act;
+  const v = view();
+  switch(a){
+    case 'rules': UI.ov = 'rules'; return render();
+    case 'sound': if(SFX) SFX.toggle(); return render();
+    case 'music': if(SFX) SFX.toggleMusic(); return render();
+    case 'closerules': UI.ov = null; return render();
+    case 'closeov': UI.ov = 'closed'; return render();
+    case 'spin': if(!v || busy() || !myTurn(v) || v.pend || v.step!=='spin') return; return act({ t:'spin' });
+    case 'card': if(!v || busy() || !myTurn(v)) return; return act(b.dataset.v ? { t:'card', k:+b.dataset.k, v:+b.dataset.v } : { t:'card', k:+b.dataset.k });
+    case 'choose': if(!v || busy() || !myTurn(v) || !v.pend) return; return act({ t:'choose', k:+b.dataset.k });
+    case 'solo': {
+      const n = $('nick'); if(n) ls(NICK, n.value.trim().slice(0,20));
+      const nb = $('nbots'); if(nb) UI.soloBots = +nb.value;
+      const lv = $('level'); if(lv) UI.level = +lv.value;
+      if(NET) leaveRoom();
+      UI.counted = null;
+      return startSolo();
+    }
+    case 'resume': {
+      try{ G = JSON.parse(ls('odyssee.solo')); }catch(err){ G = null; }
+      if(!G) return;
+      MODE = 'solo'; resetUI(); render(); return scheduleBot();
+    }
+    case 'create': {
+      const nk = ($('nick2').value || '').trim().slice(0,20) || 'Artiste'; ls(NICK, nk);
+      return openRoom({ code:newCode(), nick:nk, host:true, bots:0, level:UI.level });
+    }
+    case 'quit':
+      if(MODE==='solo'){ clearTimeout(botT); G = null; MODE = 'menu'; resetUI(); appKeyReset(); return render(); }
+      appKeyReset();
+      return leaveRoom();
+    case 'bots-': NET.bots = Math.max(0, Math.min(NET.bots, MAXP - lobbySeats().filter(s=>!s.bot).length) - 1); save(); pushPresence(); return render();
+    case 'bots+': NET.bots = Math.min(MAXP - 1, NET.bots + 1); save(); pushPresence(); return render();
+    case 'start': return startOnline();
+    case 'relobby': G = null; MODE = 'lobby'; resetUI(); appKeyReset(); save(); pushPresence(); return render();
+    case 'botify': return botify(+b.dataset.i);
+  }
+});
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape' && UI.ov==='rules'){ UI.ov = null; return render(); }
+  if((e.key==='Enter' || e.key===' ') && e.target.id==='wheel'){ e.preventDefault(); e.target.click(); }
+});
+document.addEventListener('submit', e => {
+  if(e.target.id!=='joinform') return;
+  e.preventDefault();
+  const code = ($('joinin').value || '').trim().toUpperCase();
+  const nk = ($('nick2').value || '').trim().slice(0,20) || 'Artiste';
+  if(!/^[A-Z0-9]{4}$/.test(code)){ UI.menuMsg = 'Le code fait 4 caractères.'; return render(); }
+  ls(NICK, nk); UI.menuMsg = '';
+  openRoom({ code, nick:nk, host:false });
+});
+document.addEventListener('change', e => {
+  if(e.target.id==='nbots') UI.soloBots = +e.target.value;
+  if(e.target.id==='level'){ UI.level = +e.target.value; ls('odyssee.level', String(UI.level)); }
+  if(e.target.id==='llevel' && NET && (NET.host || NET.lead)){ NET.level = +e.target.value; save(); pushPresence(); }
+});
+
+// Victoires en solo, comptées une fois par partie.
+setInterval(() => {
+  if(MODE!=='solo' || !G || G.phase!=='over' || UI.counted===G.gid) return;
+  UI.counted = G.gid;
+  if(G.winner===0) ls('odyssee.wins', String(+(ls('odyssee.wins') || 0) + 1));
+}, 1000);
+
+/* ===== Démarrage ===== */
+(function boot(){
+  let rec = null;
+  try{ rec = JSON.parse(ss('odyssee.multi') || 'null'); }catch(e){}
+  // Invitation depuis le hub Tablée : ?create=CODE (hôte) ou ?join=CODE (invité)
+  try{
+    const qp = new URLSearchParams(location.search), inv = (qp.get('join') || qp.get('create') || '').toUpperCase();
+    if(/^[A-Z0-9]{4}$/.test(inv)){
+      if(!rec || rec.code!==inv) rec = { code:inv, nick:nick() || 'Artiste', host:qp.has('create'), bots:0, level:UI.level };
+      history.replaceState(null, '', location.pathname);
+    }
+  }catch(e){}
+  if(rec && ONLINE && /^[A-Z0-9]{4}$/.test(rec.code || '')) openRoom(rec);
+  else render();
+})();
+})();
+</script>
+<script>Tablee.init({ game:'odyssee', nickKey:'odyssee.nick' });</script>
+</body>
+</html>
