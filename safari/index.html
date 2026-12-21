@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safari · Tablée</title>
+<meta name="description" content="Safari : la course de la savane. Lancez le dé, faites sortir vos animaux de l'enclos, faites le tour du point d'eau et rentrez tout votre troupeau. Seul contre des bots ou entre amis.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦓</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* Safari : la savane au couchant, terre ocre, herbe sèche et ciel orangé.
+   COULEURS nuit #1b120c, terre #3a2516, ocre #c8742b, soleil #f0c040, herbe #7fb04a, eau #3d8fb0
+   TYPE Bree Serif (titres) + Nunito (texte) */
+:root{color-scheme:dark;--bg:#1b120c;--panel:#2a1b11;--panel2:#352316;--line:#5a3d24;--ink:#f6ecdd;--mute:#c8b49b;--sun:#f0c040;--ochre:#c8742b;
+  --grass:#7fb04a;--water:#3d8fb0;--bad:#ff7a6a;--good:#8fd16a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:
+  radial-gradient(900px 520px at 50% -180px,#e5622f55 0,transparent 70%),
+  radial-gradient(700px 420px at 0% 110%,#7fb04a1a 0,transparent 70%),var(--bg);
+  color:var(--ink);font:17px/1.4 Nunito,system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
+h1,h2,h3{font-family:'Bree Serif',Georgia,serif;font-weight:400;margin:0;line-height:1.1}
+a{color:var(--sun)}
+.wrap{max-width:1320px;margin:0 auto;padding:0 14px 40px;position:relative;z-index:1}
+header.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0}
+header.top h1{display:flex;align-items:center;gap:10px;font-size:30px;color:var(--sun);text-shadow:0 0 18px #f0c04044}
+header .sp{flex:1}
+.back{color:var(--mute);text-decoration:none;font-size:15px}
+.btn{font:800 16px Nunito,system-ui,sans-serif;color:var(--ink);background:linear-gradient(180deg,#4a3020,#33200f);border:1px solid #6e4b2c;border-radius:10px;padding:8px 14px;cursor:pointer;transition:transform .12s,border-color .12s;touch-action:manipulation}
+.btn:hover:not(:disabled){border-color:var(--sun);transform:translateY(-1px)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:linear-gradient(180deg,#f6cf5a,#d48a22);color:#2a1606;border-color:#f8dc84;box-shadow:0 4px 14px #f0c04044}
+.btn.small{padding:5px 10px;font-size:14px}
+.btn.full{width:100%;margin-top:8px}
+.btn.glow{animation:bglow 1.2s infinite}
+@keyframes bglow{50%{box-shadow:0 0 0 3px #f0c04088,0 0 18px #f0c04088}}
+.hidden{display:none!important}
+.small{font-size:15px;color:var(--mute)}
+.msg{padding:8px 12px;border-radius:10px;background:#0006;margin:8px 0}
+.msg.err{color:var(--bad);border:1px solid #ff7a6a55}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+label.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;cursor:pointer}
+label.chk input{width:auto;accent-color:var(--sun)}
+input,select{width:100%;font:700 16px Nunito,sans-serif;color:var(--ink);background:#140d08;border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.row>*{flex:1}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 10px 30px #0008}
+.panel h2{font-size:24px;color:var(--sun);margin-bottom:6px}
+.badge{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;background:#0007;border:1px solid #ffffff22;color:var(--mute)}
+.badge.off{color:var(--bad)}
+
+/* ----- Menu ----- */
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:center;margin:10px 0 18px}
+.hero .art{display:flex;justify-content:center}
+.hero .art svg{width:min(100%,340px);filter:drop-shadow(0 10px 18px #000a)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.hero,.modes{grid-template-columns:1fr}.hero .art svg{width:240px}}
+.lobby{max-width:640px;margin:10px auto}
+.code{font-family:'Bree Serif',serif;font-size:48px;letter-spacing:.16em;color:var(--sun);text-shadow:0 0 18px #f0c04066}
+ul.seats{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.seats li{display:flex;align-items:center;gap:10px;background:#140d08;border-radius:10px;padding:8px 12px}
+ul.seats li span:first-child{flex:1;font-weight:800}
+
+/* ----- Plateau ----- */
+.game{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px;align-items:start}
+@media (max-width:1000px){.game{grid-template-columns:1fr}}
+.seats-strip{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.seat{flex:1 1 170px;display:flex;align-items:center;gap:8px;background:linear-gradient(180deg,#352316,#25170d);border:1px solid var(--line);border-left:5px solid var(--hc,#888);border-radius:12px;padding:6px 10px;transition:box-shadow .3s,border-color .3s}
+.seat.cur{border-color:var(--sun);border-left-color:var(--hc,#888);box-shadow:0 0 18px #f0c04044}
+.seat.me{background:linear-gradient(180deg,#4a3020,#2e1d10)}
+.seat .em{font-size:22px}
+.seat .nm{font-weight:800;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat .hm{font:400 20px 'Bree Serif',serif;color:var(--sun);white-space:nowrap}
+.seat .n{font-size:13px;color:var(--mute);white-space:nowrap}
+.boardwrap{position:relative;max-width:min(100%,78vh);margin:0 auto}
+.board{display:block;width:100%;height:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.cell{stroke:#00000055;stroke-width:2}
+.pw{cursor:default}
+.pw text{font-size:25px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.pw.can{cursor:pointer}
+.pw.can .ring{animation:can 1s infinite}
+@keyframes can{50%{stroke:#fff;stroke-width:6}}
+.pw.sel .ring{stroke:#fff;stroke-width:6}
+.pw.ghost{opacity:.5;pointer-events:none}
+.pw.hide{opacity:0}
+.dest{fill:#fff3;stroke:#fff;stroke-width:3;stroke-dasharray:6 5;animation:dest 1s infinite;cursor:pointer}
+@keyframes dest{50%{fill:#fff6}}
+.pathdot{fill:#fff;opacity:.55;pointer-events:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px}
+.bar .info{flex:1 1 220px}
+.bar .big{font:400 21px/1.2 'Bree Serif',serif;color:var(--sun)}
+.bar .hint{font-size:15px;color:var(--mute)}
+.bar .flash{color:var(--bad);font-weight:800}
+.bar .acts{display:flex;flex-wrap:wrap;gap:6px}
+.side{display:flex;flex-direction:column;gap:12px}
+.dicebox{display:flex;align-items:center;gap:14px;background:#140d08cc;border:1px solid var(--line);border-radius:14px;padding:12px}
+.die{width:78px;height:78px;flex:0 0 auto;border:0;padding:0;background:none;cursor:default;touch-action:manipulation}
+.die svg{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 8px #000a)}
+.die.go{cursor:pointer}
+.die.go svg{animation:dieglow 1.2s infinite}
+@keyframes dieglow{50%{filter:drop-shadow(0 0 10px #f0c040) drop-shadow(0 6px 8px #000a)}}
+.die.rolling svg{animation:tumble .55s cubic-bezier(.3,.7,.4,1)}
+@keyframes tumble{0%{transform:rotate(0) scale(1)}30%{transform:rotate(200deg) scale(.8) translateY(-14px)}70%{transform:rotate(330deg) scale(1.08)}100%{transform:rotate(360deg) scale(1)}}
+.dicebox .who{font-weight:800}
+.box2{background:#140d08cc;border:1px solid var(--line);border-radius:14px;padding:12px}
+ul.log{list-style:none;margin:0;padding:0;font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+ul.log li:first-child{color:var(--ink)}
+.legendb{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.legendb div{display:flex;justify-content:space-between;gap:8px}
+.legendb b{color:var(--sun);text-align:right}
+
+/* ----- Fenêtres ----- */
+.ov{position:fixed;inset:0;background:#0d0805cc;display:flex;align-items:center;justify-content:center;padding:16px;z-index:30;animation:fade .3s ease-out}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{transform:scale(.92);opacity:0}}
+.ov .box{background:linear-gradient(180deg,#352316,#22150c);border:1px solid #6e4b2c;border-radius:18px;padding:20px 22px;max-width:720px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 60px #000c,0 0 40px #f0c04022;animation:pop .45s cubic-bezier(.2,.9,.3,1.25)}
+.ov h2{font-size:30px;margin-bottom:10px;color:var(--sun)}
+table.res{width:100%;border-collapse:collapse;margin:10px 0}
+table.res th,table.res td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:16px;vertical-align:middle}
+table.res th{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+table.res .num{text-align:right;white-space:nowrap}
+table.res tr.win td{color:var(--sun)}
+.rules h3{font-size:18px;color:#bfe08f;margin:14px 0 4px}
+.rules p,.rules li{font-size:16px}
+.rules ul,.rules ol{padding-left:22px;margin:4px 0}
+/* ----- Téléphone ----- */
+@media (max-width:600px){
+  .wrap{padding:0 8px 30px}
+  header.top h1{font-size:24px}
+  .seat{flex-basis:calc(50% - 4px);padding:5px 8px}
+  .seat .em{font-size:18px}
+  .bar .acts .btn{padding:8px 11px}
+  .die{width:64px;height:64px}
+  .boardwrap{max-width:min(100%,60vh)}
+  .ov{padding:8px}
+  .ov .box{padding:14px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="../">← Tablée</a>
+    <h1><span aria-hidden="true">🦓</span>Safari</h1>
+    <span class="sp"></span>
+    <span data-tablee-bar></span>
+    <button class="btn small" id="mus" data-act="music"></button>
+    <button class="btn small" id="snd" data-act="sound"></button>
+    <button class="btn small" data-act="rules">Règles</button>
+    <button class="btn small hidden" id="quit" data-act="quit">Quitter</button>
+  </header>
+  <main id="app"></main>
+</div>
+<div id="ov"></div>
+
+<!-- Scripts en fin de page : l'en-tête s'affiche sans attendre leur téléchargement. -->
+<script src="../shared/util.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/vendor/supabase.js"></script>
+<script src="../shared/presence.js"></script>
+<script src="../shared/tablee.js"></script>
+<script src="../shared/room.js"></script>
+<script src="../shared/net-server.js"></script>
+<script src="../shared/net.js"></script>
+<script src="../shared/lobby.js"></script>
+<script src="../shared/chat.js"></script>
+<script src="engine.js"></script>
+<script src="../shared/audio.js"></script>
+<script src="sound.js"></script>
+<script src="fx.js"></script>
+<script>
+(function(){
+'use strict';
+const E = window.SafariEngine;
+const SFX = window.SafariSound;
+const FX = window.SafariFX;
+const $ = id => document.getElementById(id);
+const q = s => document.querySelector(s);
+const { esc, ls, ss, rid, newCode } = window.TableeUtil;   // shared/util.js
+const BOTS = ['Kibo','Zuri','Amani'];
+const MAXP = E.MAXP;
+const NICK = 'safari.nick';
+const nick = () => (ls(NICK) || '').trim().slice(0, 20);
+const LEVELS = [ { name:'Lionceaux', level:0 }, { name:'Guépards', level:1 }, { name:'Lions', level:2 } ];
+const GOAL_NAMES = { 4:'Tout le troupeau (4 animaux)', 2:'Partie moyenne (2 animaux)', 1:'Partie courte (1 animal)' };
+const CLIMB_NAMES = { classic:'Classique : chaque marche à son chiffre', quick:'Rapide : on continue d\'avancer' };
+// Troupeaux : emoji, couleur du pion, couleur du trait.
+const HERD = [
+  { em:'🦓', c:'#f1ede4', s:'#2a2a2a' },
+  { em:'🦌', c:'#e5622f', s:'#5a1e08' },
+  { em:'🐘', c:'#6aa0d8', s:'#1d3a5e' },
+  { em:'🦒', c:'#f0c83a', s:'#6a4a08' }
+];
+const herdName = col => E.HERDS[col].name;
+
+/* ===== Géométrie du plateau (repère 1000 × 1000, troupeau 0 en bas) ===== */
+const C = 500, TR = 22, PR = 21;
+// Piste : un carré aux coins arrondis, parcouru dans le sens des aiguilles d'une montre depuis le milieu du bas.
+const TRACK = (() => {
+  const a = 90, b = 910, r = 170, pts = [];
+  const seg = [];   // polyligne fine
+  const arc = (cx, cy, a0, a1) => { for(let i = 0; i <= 24; i++){ const t = a0 + (a1 - a0) * i / 24; seg.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]); } };
+  seg.push([C, b]); seg.push([a + r, b]);
+  arc(a + r, b - r, Math.PI / 2, Math.PI);
+  seg.push([a, a + r]);
+  arc(a + r, a + r, Math.PI, Math.PI * 1.5);
+  seg.push([b - r, a]);
+  arc(b - r, a + r, -Math.PI / 2, 0);
+  seg.push([b, b - r]);
+  arc(b - r, b - r, 0, Math.PI / 2);
+  seg.push([C, b]);
+  const len = []; let L = 0;
+  for(let i = 1; i < seg.length; i++){ L += Math.hypot(seg[i][0] - seg[i-1][0], seg[i][1] - seg[i-1][1]); len.push(L); }
+  for(let j = 0; j < E.N; j++){
+    const s = (j + 0.5) * L / E.N;
+    let i = len.findIndex(x => x >= s); if(i < 0) i = len.length - 1;
+    const l0 = i ? len[i-1] : 0, f = (s - l0) / ((len[i] - l0) || 1);
+    pts.push([seg[i][0] + (seg[i+1][0] - seg[i][0]) * f, seg[i][1] + (seg[i+1][1] - seg[i][1]) * f]);
+  }
+  return pts;
+})();
+const STAIRS = [835, 790, 745, 700, 655, 610].map(y => [C, y]);
+const PEN_AT = [[262, 700], [338, 700], [262, 776], [338, 776]].map(([x, y]) => [x, y - 20]);
+const HOME_AT = [-54, -18, 18, 54].map(d => { const t = (90 + d) * Math.PI / 180; return [C + 56 * Math.cos(t), C + 56 * Math.sin(t)]; });
+// Rotation : le troupeau col est tourné d'un quart de tour par couleur ; la vue met son propre troupeau en bas.
+let ROT = 0;
+function rot([x, y], quarters){
+  const t = ((quarters % 4) + 4) % 4;
+  const dx = x - C, dy = y - C;
+  return t===0 ? [x, y] : t===1 ? [C - dy, C + dx] : t===2 ? [C - dx, C - dy] : [C + dy, C - dx];
+}
+// Le troupeau col part du milieu du côté tourné de col quarts de tour dans le sens horaire.
+const trackXY = a => rot(TRACK[a], -ROT);
+function posXY(col, rel, k){
+  const q4 = col - ROT;
+  if(rel===E.PEN) return rot(PEN_AT[k], q4);
+  if(rel===E.HOME) return rot(HOME_AT[k], q4);
+  if(rel > E.FOOT) return rot(STAIRS[rel - E.FOOT - 1], q4);
+  return trackXY(E.absOf(col, rel));
+}
+const f1 = n => Math.round(n * 10) / 10;
+
+/* ===== État de la page ===== */
+let MODE = 'menu';           // menu | solo | lobby | multi
+let G = null;                // état complet (solo et hôte)
+let V = null;                // vue reçue de l'hôte (invité)
+let NET = null;              // salon en ligne
+let botT = null, autoT = null;
+const UI = { flash:'', ov:null, hold:0, menuMsg:'', sel:null, seen:0, busyUntil:0,
+  soloBots:+(ls('safari.bots') ?? 3), level:+(ls('safari.level') ?? 1), goal:+(ls('safari.goal') ?? 4),
+  climb:ls('safari.climb') || 'classic', pass:ls('safari.pass')==='1' };
+if(!(UI.soloBots >= 1 && UI.soloBots < MAXP)) UI.soloBots = 3;
+if(!LEVELS[UI.level]) UI.level = 1;
+if(!E.GOALS.includes(UI.goal)) UI.goal = 4;
+if(!E.CLIMBS.includes(UI.climb)) UI.climb = 'classic';
+
+const isLocal = () => MODE==='solo' || (NET && NET.host);
+function view(){
+  if(isLocal()) return G ? Object.assign(E.view(G, NK.seat()), { gid:G.gid }) : null;
+  return V;
+}
+function gameOpts(){ return { goal:UI.goal, climb:UI.climb, pass:UI.pass }; }
+
+/* ===== Actions de jeu ===== */
+function act(a){
+  UI.flash = '';
+  UI.sel = null;
+  clearTimeout(autoT);
+  if(isLocal()){
+    if(!G) return;
+    const err = E.apply(G, NK.seat(), a);
+    if(err){ UI.flash = err; if(SFX) SFX.play('err'); render(); return; }
+    changed();
+  } else if(NET && V){
+    NET.pending = { a, ver:V.ver, at:Date.now() };
+    sendAct(); render();
+  }
+}
+function changed(){
+  save();
+  if(NET && NET.host) broadcastViews();
+  render();
+  scheduleBot();
+}
+// Attente avant le coup d'un bot : le temps que le dé roule ou que l'animal finisse de sauter
+// (on remonte au-delà de « rejoue » et « à la source », qui suivent un déplacement).
+// Même calcul dans server/games.js.
+const botDelay = G0 => { const ev = G0.ev || []; let j = ev.length - 1, extra = 0;
+  while(j > 0 && (ev[j].t==='again' || ev[j].t==='home')){ if(ev[j].t==='home') extra += 900; j--; }
+  const l = ev[j] || {};
+  return extra + (l.t==='roll' ? 900 : l.t==='move' ? 450 + 140 * (l.path || []).length + (l.from===-1 ? 400 : 0) + (l.cap ? 900 : 0) : l.t==='nomove' ? 1100 : 900); };
+function scheduleBot(){
+  clearTimeout(botT);
+  if(!isLocal() || !G || G.phase!=='play') return;
+  const j = E.actor(G);
+  if(j < 0 || !G.players[j].bot) return;
+  botT = setTimeout(() => {
+    if(!G || G.phase!=='play') return;
+    const k = E.actor(G);
+    if(k < 0 || !G.players[k].bot) return;
+    let a = E.botAction(G, k, { level:G.level ?? 1 });
+    let err = a ? E.apply(G, k, a) : 'aucune action';
+    if(err){ // filet de sécurité : ne jamais bloquer la partie
+      console.warn('bot', err, a);
+      const b = E.fallback(G, k);
+      err = b ? E.apply(G, k, b) : 'aucun coup de secours';
+      if(err) console.warn('bot (secours)', err);
+    }
+    changed();
+  }, botDelay(G));
+}
+
+function save(){
+  if(MODE==='solo' && G) ls('safari.solo', JSON.stringify(G));
+  if(NET) ss('safari.multi', JSON.stringify(NK.record()));
+}
+
+/* ===== Solo ===== */
+function startSolo(){
+  const n = Math.max(1, Math.min(MAXP - 1, UI.soloBots));
+  ls('safari.bots', String(n)); ls('safari.level', String(UI.level)); ls('safari.goal', String(UI.goal));
+  ls('safari.climb', UI.climb); ls('safari.pass', UI.pass ? '1' : '0');
+  const players = [{ name:nick() || 'Ranger' }].concat(BOTS.slice(0, n).map(b => ({ name:b, bot:true })));
+  G = E.newGame(players, gameOpts()); G.gid = rid(); G.level = LEVELS[UI.level].level;
+  MODE = 'solo'; UI.ov = null; UI.hold = 0; UI.sel = null; UI.seen = 0;
+  changed();
+}
+
+/* ===== En ligne : salon, présence et reprise de partie dans shared/net.js =====
+   L'hôte (ou le serveur de jeu) garde l'état complet et fait jouer les bots ; chaque joueur reçoit sa vue. */
+const CFG = window.TABLEE_CONFIG;
+const ONLINE = !!(CFG && CFG.supabaseUrl && CFG.supabaseKey && window.supabase && window.TableeNet);
+const NK = window.TableeNet.create({
+  game:'safari', maxPlayers:MAXP, bots:BOTS, engine:E,
+  get:() => ({ G, V, NET, MODE }),
+  set:o => { if('G' in o) G = o.G; if('V' in o) V = o.V; if('NET' in o) NET = o.NET; if('MODE' in o) MODE = o.MODE; },
+  extras:{
+    level:rec => LEVELS[rec.level] ? rec.level : 1,
+    goal:rec => E.GOALS.includes(rec.goal) ? rec.goal : 4,
+    climb:rec => E.CLIMBS.includes(rec.climb) ? rec.climb : 'classic',
+    pass:rec => rec.pass===true
+  },
+  newGame:seats => { const g = E.newGame(seats, { goal:NET.goal, climb:NET.climb, pass:NET.pass }); g.level = LEVELS[NET.level].level; return g; },
+  resetUI:() => { UI.ov = null; UI.hold = 0; UI.sel = null; UI.seen = 0; },
+  onLeave:() => { clearTimeout(botT); ss('safari.multi', null); UI.ov = null; UI.hold = 0; UI.sel = null; },
+  onView:err => { if(err) UI.flash = err; render(); },
+  render:() => render(), changed:() => changed(), scheduleBot:() => scheduleBot(), save:() => save()
+});
+const { open:openRoom, leave:leaveRoom, sendAct, pushPresence, present, hostPeer, lobbySeats, startOnline, broadcastViews, botify } = NK;
+
+/* ===== Dessins ===== */
+const PIPS = { 1:[[50,50]], 2:[[28,28],[72,72]], 3:[[28,28],[50,50],[72,72]], 4:[[28,28],[72,28],[28,72],[72,72]],
+  5:[[28,28],[72,28],[50,50],[28,72],[72,72]], 6:[[28,26],[72,26],[28,50],[72,50],[28,74],[72,74]] };
+function dieSVG(d){
+  const p = (PIPS[d] || []).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8.5" fill="${d===6 ? '#b5341d' : '#2a1606'}"/>`).join('');
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="5" y="5" width="90" height="90" rx="18" fill="#f6ecdd" stroke="#8a5a2a" stroke-width="3"/><rect x="11" y="9" width="78" height="30" rx="12" fill="#fff" opacity=".35"/>${p}${d ? '' : '<text x="50" y="58" text-anchor="middle" font-family="Bree Serif,serif" font-size="30" fill="#8a5a2a">?</text>'}</svg>`;
+}
+function pawnG(col, x, y, o){
+  o = o || {};
+  const h = HERD[col], r = o.r || PR;
+  return `<g class="pw ${o.cls || ''}"${o.attr || ''}><circle class="ring" cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${h.c}" stroke="${h.s}" stroke-width="3"/><circle cx="${f1(x - r * 0.3)}" cy="${f1(y - r * 0.35)}" r="${f1(r * 0.35)}" fill="#fff" opacity=".25"/><text x="${f1(x)}" y="${f1(y + 1)}" style="font-size:${f1(r * 1.2)}px">${h.em}</text></g>`;
+}
+const pawnHTML = (col, s) => `<svg viewBox="-25 -25 50 50" width="${s}" height="${s}" style="overflow:visible">${pawnG(col, 0, 0)}</svg>`;
+// Arbres, herbes et rochers du décor (fixes, tirés une fois pour toutes).
+const DECOR = (() => {
+  let s = 7; const R = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  const acacia = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})" opacity=".9"><path d="M0 0 C-2 -20 -1 -36 2 -48 M2 -38 C10 -44 18 -46 26 -50 M1 -42 C-8 -48 -16 -50 -24 -52" stroke="#2a1a0e" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="2" cy="-56" rx="46" ry="11" fill="#3c4a1e"/><ellipse cx="-14" cy="-60" rx="22" ry="7" fill="#4c5e26"/><ellipse cx="18" cy="-61" rx="20" ry="6" fill="#4c5e26"/></g>`;
+  let g = '';
+  [[40, 120, .9], [960, 160, .8], [60, 960, .85], [955, 950, 1], [500, 40, .6]].forEach(([x, y, k]) => { g += acacia(x, y, k); });
+  for(let i = 0; i < 70; i++){
+    const x = 40 + R() * 920, y = 40 + R() * 920;
+    const d = Math.max(Math.abs(x - C), Math.abs(y - C));
+    if(d > 360 && d < 445) continue;    // pas d'herbe sur la piste
+    if(Math.hypot(x - C, y - C) < 110) continue;
+    g += `<path d="M${f1(x)} ${f1(y)} l-4 -12 M${f1(x)} ${f1(y)} l1 -15 M${f1(x)} ${f1(y)} l6 -11" stroke="${R() < .5 ? '#8a7a3a' : '#6a7a2e'}" stroke-width="2" stroke-linecap="round" opacity=".7"/>`;
+  }
+  return g;
+})();
+
+/* ===== Affichage ===== */
+let PV = null;
+function render(){
+  $('quit').classList.toggle('hidden', MODE==='menu');
+  $('quit').textContent = MODE==='solo' ? 'Menu' : 'Quitter';
+  const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  if(SFX){
+    $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted));
+    $('mus').textContent = SFX.music ? '🎵 Musique' : '🎵 Musique : non'; $('mus').setAttribute('aria-pressed', String(SFX.music));
+  } else { $('snd').classList.add('hidden'); $('mus').classList.add('hidden'); }
+  const prev = PV && v && PV.gid===v.gid ? PV : null;
+  if(v && prev && prev.phase==='play' && v.phase!=='play') UI.hold = Date.now() + 2600;
+  if(v && (!prev || prev.gid!==v.gid)) UI.seen = v.ev && v.ev.length ? v.ev[v.ev.length - 1].n : 0;
+  if(v) ROT = v.players[v.me] ? v.players[v.me].col : 0;
+  // Animaux en train de sauter : cachés à leur arrivée jusqu'à la fin du saut.
+  const fresh = v && prev ? (v.ev || []).filter(e => e.n > UI.seen) : [];
+  UI.hidden = {};
+  fresh.forEach(e => { if(e.t==='move'){ UI.hidden[e.who + ':' + e.k] = 1; if(e.cap) UI.hidden[e.cap.i + ':' + e.cap.k] = 1; } });
+  if(MODE==='menu') renderMenu();
+  else if(MODE==='lobby') renderLobby();
+  else if(v) renderGame(v, fresh);
+  else $('app').innerHTML = '<p class="small">Chargement de la partie…</p>';
+  renderOverlay(v);
+  if(v){
+    let t = 0;
+    try{ if(prev && fresh.length) t = vfx(v, prev, fresh); }catch(e){ console.warn(e); }
+    if(v.ev && v.ev.length) UI.seen = Math.max(UI.seen, v.ev[v.ev.length - 1].n);
+    PV = JSON.parse(JSON.stringify(v));
+    UI.busyUntil = Date.now() + t;
+    planAuto(v, t);
+  } else PV = null;
+  if(UI.hold > Date.now()){ clearTimeout(UI.holdT); UI.holdT = setTimeout(render, UI.hold - Date.now() + 20); }
+}
+
+function renderMenu(){
+  let saved = null;
+  try{ saved = JSON.parse(ls('safari.solo') || 'null'); }catch(e){}
+  const resume = saved && saved.phase!=='over' && saved.players;
+  const wins = +(ls('safari.wins') || 0);
+  $('app').innerHTML = `
+  <section class="hero">
+    <div>
+      <h2 style="font-size:clamp(30px,4.4vw,46px);margin-bottom:10px;color:var(--sun)">La course de la savane</h2>
+      <p>Zèbres, gazelles, éléphants et girafes attendent dans leur enclos. Faites <b>6</b> pour lâcher un animal, faites-lui faire <b>le tour du point d'eau</b>, puis grimpez le sentier jusqu'à la source. Gare aux autres troupeaux : un animal qui s'arrête sur le vôtre le <b>renvoie à l'enclos</b>. Le premier troupeau rentré gagne.</p>
+      <button class="btn small" data-act="rules">Lire les règles</button>
+      ${wins ? `<p class="small" style="margin-top:10px">Victoires en solo : <b style="color:var(--sun)">${wins}</b>.</p>` : ''}
+    </div>
+    <div class="art" aria-hidden="true">${menuArt()}</div>
+  </section>
+  <div class="modes">
+    <div class="panel">
+      <h2>Solo</h2>
+      <p class="small">Contre 1 à ${MAXP-1} troupeaux menés par des bots.</p>
+      <label for="nick">Votre nom</label>
+      <input id="nick" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <div class="row">
+        <div><label for="nbots">Adversaires</label>
+        <select id="nbots">${[1,2,3].map(n => `<option value="${n}"${n===UI.soloBots?' selected':''}>${n} bot${n>1?'s':''}</option>`).join('')}</select></div>
+        <div><label for="level">Niveau des bots</label>
+        <select id="level">${LEVELS.map((l, i) => `<option value="${i}"${i===UI.level?' selected':''}>${l.name}</option>`).join('')}</select></div>
+      </div>
+      ${optsHTML('', UI)}
+      <button class="btn primary full" data-act="solo">Nouvelle partie</button>
+      ${resume ? `<button class="btn full" data-act="resume">Reprendre la partie en cours</button>` : ''}
+    </div>
+    <div class="panel">
+      <h2>Entre amis</h2>
+      ${ONLINE ? `<p class="small">De 2 à ${MAXP} joueurs, bots en renfort si vous voulez. Les comptes Tablée permettent d'inviter un ami depuis l'accueil, mais un code suffit.</p>
+      <label for="nick2">Votre nom</label>
+      <input id="nick2" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <button class="btn primary full" data-act="create">Créer une partie privée</button>
+      <form id="joinform"><label for="joinin">Ou rejoindre avec un code</label>
+      <div class="row"><input id="joinin" maxlength="4" placeholder="ABCD" style="text-transform:uppercase" autocomplete="off"><button class="btn" type="submit" style="flex:0 0 auto">Rejoindre</button></div></form>
+      ${UI.menuMsg ? `<p class="msg err">${esc(UI.menuMsg)}</p>` : ''}
+      <div data-tablee-public="safari"></div>`
+      : '<p class="small">Le jeu en ligne n\'est pas configuré (voir shared/config.js). Le solo reste disponible.</p>'}
+    </div>
+  </div>`;
+}
+// Réglages de la partie (menu solo : préfixe '' ; salon : préfixe 'l').
+function optsHTML(p, o){
+  return `<label for="${p}goal">Durée</label>
+      <select id="${p}goal">${E.GOALS.map(g => `<option value="${g}"${g===o.goal?' selected':''}>${GOAL_NAMES[g]}</option>`).join('')}</select>
+      <label for="${p}climb">Montée du sentier</label>
+      <select id="${p}climb">${E.CLIMBS.map(c => `<option value="${c}"${c===o.climb?' selected':''}>${CLIMB_NAMES[c]}</option>`).join('')}</select>
+      <label class="chk"><input type="checkbox" id="${p}pass"${o.pass ? ' checked' : ''}> Galop libre : on peut dépasser les autres animaux</label>`;
+}
+function menuArt(){
+  ROT = 0;
+  const ring = TRACK.map(([x, y], a) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${TR}" fill="${a % 14===0 ? HERD[a / 14].c : '#a8743e'}" opacity="${a % 14===0 ? 1 : .8}"/>`).join('');
+  return `<svg viewBox="0 0 1000 1000"><defs><radialGradient id="ma" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#d98a3a"/><stop offset=".7" stop-color="#7a4520"/><stop offset="1" stop-color="#3a2212"/></radialGradient></defs>
+    <rect x="10" y="10" width="980" height="980" rx="160" fill="url(#ma)"/><circle cx="500" cy="500" r="110" fill="#3d8fb0"/><circle cx="500" cy="500" r="80" fill="#5fb0cf" opacity=".6"/>${ring}
+    ${pawnG(0, 500, 760, { r:60 })}${pawnG(2, 330, 420, { r:52 })}${pawnG(3, 680, 360, { r:56 })}${pawnG(1, 650, 640, { r:46 })}</svg>`;
+}
+
+function renderLobby(){
+  const host = NET.host || NET.lead;   // chef de salle sur le serveur de jeu
+  const link = location.origin + location.pathname + '?join=' + NET.code;
+  let body;
+  if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
+  else if(host){
+    const seats = lobbySeats(), humans = seats.filter(s => !s.bot).length;
+    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p><div data-tablee-pubflag></div>
+      <h3 class="small" style="margin-top:14px;font-family:inherit">Les rangers (${seats.length}/${MAXP})</h3>
+      <ul class="seats">${seats.map((s, k) => `<li><span>${HERD[(E.COLS[seats.length] || E.COLS[4])[k]].em} ${esc(s.name)}${s.pid===NET.pid?' (vous)':''}</span><span class="badge">${s.bot?'bot':'joueur'}</span></li>`).join('')}</ul>
+      <div class="row" style="justify-content:flex-start;gap:10px"><span class="small" style="flex:0 0 auto">Bots en renfort</span>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots-" ${NET.bots<=0?'disabled':''} aria-label="Un bot de moins">−</button>
+        <b style="flex:0 0 auto">${Math.min(NET.bots, MAXP-humans)}</b>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots+" ${seats.length>=MAXP?'disabled':''} aria-label="Un bot de plus">+</button></div>
+      <label for="llevel">Niveau des bots</label>
+      <select id="llevel">${LEVELS.map((l, i) => `<option value="${i}"${i===NET.level?' selected':''}>${l.name}</option>`).join('')}</select>
+      ${optsHTML('l', NET)}
+      <button class="btn primary full" data-act="start" ${seats.length<2||NET.status!=='ok'?'disabled':''}>Ouvrir les enclos</button>
+      ${seats.length<2 ? '<p class="small">Il faut au moins 2 joueurs : attendez un ami ou ajoutez un bot.</p>' : ''}`;
+  } else {
+    const h = hostPeer();
+    const desc = h && GOAL_NAMES[h.goal] ? ' · ' + esc(GOAL_NAMES[h.goal]) + (h.climb==='quick' ? ' · montée rapide' : '') + (h.pass ? ' · galop libre' : '') : '';
+    body = h ? `<p>Partie de <b>${esc(h.nick)}</b>${desc}.</p><ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'La partie commence…' : 'En attente du départ donné par l\'hôte.'}</p>`
+      : '<p class="small">En attente de l\'hôte de la partie…</p>';
+  }
+  $('app').innerHTML = `<div class="panel lobby">
+    <p class="small" style="margin:0">Code de la partie</p>
+    <div class="code">${esc(NET.code)}</div>
+    ${NET.status==='erreur' ? '<p class="msg err">Connexion au salon impossible pour l\'instant. Réessayez dans un moment.</p>' : NET.status!=='ok' ? '<p class="small">Connexion…</p>' : ''}
+    ${body}
+  </div>`;
+}
+
+/* ----- Le plateau ----- */
+const myTurnFree = v => v.phase==='play' && v.turn===v.me && !(NET && NET.pending);
+const myMoves = v => myTurnFree(v) && v.step==='move' ? E.movesFor(v, v.me, v.die) : [];
+const canRoll = v => myTurnFree(v) && v.step==='roll';
+
+function boardSVG(v){
+  const ms = myMoves(v), movable = {}; ms.forEach(m => { movable[m.k] = m; });
+  const sel = UI.sel != null && movable[UI.sel] ? movable[UI.sel] : null;
+  const used = {};   // couleurs en jeu
+  v.players.forEach(p => { used[p.col] = p; });
+  let g = '';
+  // Fond : terre au couchant, point d'eau.
+  g += `<defs><radialGradient id="sg" cx=".5" cy=".45" r=".72"><stop offset="0" stop-color="#c97a36"/><stop offset=".62" stop-color="#8a4f24"/><stop offset="1" stop-color="#4a2914"/></radialGradient>
+    <radialGradient id="wg" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#7fc6df"/><stop offset=".7" stop-color="#3d8fb0"/><stop offset="1" stop-color="#245e78"/></radialGradient></defs>
+    <rect x="4" y="4" width="992" height="992" rx="150" fill="url(#sg)" stroke="#2a170b" stroke-width="8"/>${DECOR}
+    <circle cx="${C}" cy="${C}" r="104" fill="#5a3a1c" opacity=".6"/><circle cx="${C}" cy="${C}" r="92" fill="url(#wg)" data-r="home"/>
+    <path d="M${C - 50} ${C - 10}q25 -12 50 0t50 0M${C - 36} ${C + 22}q18 -9 36 0t36 0" stroke="#d8f0f8" stroke-width="3" fill="none" opacity=".6"/>`;
+  // Piste.
+  TRACK.forEach((_, a) => {
+    const [x, y] = trackXY(a), start = a % E.SEG===0 ? a / E.SEG : -1, foot = (a + 1) % E.SEG===0 ? (a + 1) / E.SEG % 4 : -1;
+    const fill = start >= 0 && used[start] ? HERD[start].c : '#b98450';
+    g += `<circle class="cell" cx="${f1(x)}" cy="${f1(y)}" r="${TR}" fill="${fill}" data-r="cell:${a}"/>`;
+    if(foot >= 0 && used[foot]) g += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${TR - 5}" fill="none" stroke="${HERD[foot].c}" stroke-width="4" stroke-dasharray="5 4"/>`;
+    if(start >= 0 && used[start]) g += `<path d="${arrowAt(a)}" fill="${HERD[start].s}" opacity=".8"/>`;
+  });
+  // Sentiers, enclos.
+  for(let col = 0; col < 4; col++){
+    if(!used[col]) continue;
+    const h = HERD[col], q4 = col - ROT;
+    const ft = trackXY(E.absOf(col, E.FOOT)), s1 = rot(STAIRS[0], q4);
+    g += `<path d="M${f1(ft[0])} ${f1(ft[1])} L${f1(s1[0])} ${f1(s1[1])}" stroke="${h.c}" stroke-width="6" stroke-dasharray="2 8" stroke-linecap="round" opacity=".8"/>`;
+    STAIRS.forEach((s, k) => { const [x, y] = rot(s, q4);
+      g += `<rect x="${f1(x - 19)}" y="${f1(y - 19)}" width="38" height="38" rx="9" fill="${h.c}" stroke="${h.s}" stroke-width="2" opacity=".88" data-r="stair:${col}:${k}"/>`;
+      if(v.opts.climb==='classic') g += `<text x="${f1(x)}" y="${f1(y + 1)}" text-anchor="middle" dominant-baseline="central" font-family="Bree Serif,serif" font-size="20" fill="${h.s}" opacity=".75">${k + 1}</text>`; });
+    const pc = rot([300, 718], q4);
+    g += `<rect x="${f1(pc[0] - 82)}" y="${f1(pc[1] - 82)}" width="164" height="164" rx="26" fill="#3a2414aa" stroke="#6b4a26" stroke-width="5" stroke-dasharray="3 9" stroke-linecap="round" data-r="pen:${col}"/>`;
+    PEN_AT.forEach(pp => { const [x, y] = rot(pp, q4); g += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${PR + 2}" fill="#00000040"/>`; });
+    if(used[col]){ const p = used[col]; const lab = rot([300, 812], q4);
+      g += `<text x="${f1(lab[0])}" y="${f1(lab[1])}" text-anchor="middle" dominant-baseline="central" font-family="Nunito,sans-serif" font-weight="800" font-size="22" fill="#f6ecdd" opacity=".85">${esc(p.name)}</text>`; }
+  }
+  // Chemin et arrivée de l'animal choisi.
+  if(sel){
+    const col = v.players[v.me].col;
+    sel.path.slice(0, -1).forEach(r => { const [x, y] = posXY(col, r, sel.k); g += `<circle class="pathdot" cx="${f1(x)}" cy="${f1(y)}" r="6"/>`; });
+    const [x, y] = posXY(col, sel.to, sel.k);
+    g += `<circle class="dest" cx="${f1(x)}" cy="${f1(y)}" r="${PR + 6}" data-move="${sel.k}" role="button" aria-label="Aller ici"/>`;
+  }
+  // Animaux : ceux du joueur courant au-dessus.
+  const order = v.players.map((p, i) => i).sort((a, b) => (a===v.turn) - (b===v.turn));
+  order.forEach(i => {
+    const p = v.players[i];
+    p.pawns.forEach((r, k) => {
+      const [x, y] = posXY(p.col, r, k);
+      const mine = i===v.me && movable[k];
+      const cls = (mine ? 'can ' : '') + (i===v.me && UI.sel===k && mine ? 'sel ' : '') + (UI.hidden[i + ':' + k] ? 'hide' : '');
+      const attr = ` data-r="pawn:${i}:${k}"` + (mine ? ` data-pawn="${k}" role="button" tabindex="0" aria-label="${esc(E.HERDS[p.col].one)} ${k + 1}"` : '');
+      g += pawnG(p.col, x, y, { cls, attr, r:r===E.HOME ? 17 : PR });
+    });
+  });
+  if(sel){ const [x, y] = posXY(v.players[v.me].col, sel.to, sel.k); g += pawnG(v.players[v.me].col, x, y, { cls:'ghost', r:sel.to===E.HOME ? 17 : PR }); }
+  return `<svg class="board" id="board" viewBox="0 0 1000 1000" aria-label="Plateau de la savane">${g}</svg>`;
+}
+// Petite flèche dans le sens de la course, sur une case de départ.
+function arrowAt(a){
+  const [x, y] = trackXY(a), [nx, ny] = trackXY((a + 1) % E.N);
+  const ang = Math.atan2(ny - y, nx - x), c = Math.cos(ang), s = Math.sin(ang);
+  const P = (u, w) => f1(x + u * c - w * s) + ' ' + f1(y + u * s + w * c);
+  return `M${P(10, 0)} L${P(-6, -8)} L${P(-2, 0)} L${P(-6, 8)}z`;
+}
+
+function statusInfo(v){
+  const cur = v.players[v.turn];
+  if(NET && NET.pending) return { big:'…', hint:'' };
+  if(v.phase==='over') return { big:v.winner===v.me ? 'Votre troupeau a gagné !' : esc(v.players[v.winner].name) + ' l\'emporte', hint:'' };
+  if(v.turn!==v.me) return { big:'Au tour de ' + esc(cur.name), hint:cur.bot ? 'Le bot réfléchit…' : '' };
+  const me = v.players[v.me];
+  if(v.step==='roll'){
+    const pen = me.pawns.every(r => r===E.PEN || r===E.HOME);
+    return { big:v.last && v.last.t==='again' && v.last.who===v.me ? 'Un 6 : rejouez !' : 'À vous de lancer le dé', hint:pen ? 'Il faut un 6 pour sortir un animal de l\'enclos.' : 'Touchez le dé (ou Espace).' };
+  }
+  const ms = myMoves(v);
+  if(UI.sel != null){
+    const m = ms.find(x => x.k===UI.sel);
+    if(m) return { big:m.cap ? 'Prise ! L\'adversaire rentre à l\'enclos' : m.to===E.HOME ? 'Direction la source !' : m.from===E.PEN ? 'Sortir de l\'enclos' : 'Avancer de ' + v.die,
+      hint:'Touchez encore l\'animal, ou la case en pointillés, pour jouer.' };
+  }
+  return { big:'Vous avez fait ' + v.die, hint:ms.length > 1 ? 'Choisissez l\'animal à déplacer (il clignote).' : 'Un seul coup possible : il se joue tout seul.' };
+}
+
+function barHTML(v){
+  const b = [];
+  const ms = myMoves(v);
+  if(canRoll(v)) b.push('<button class="btn primary glow" data-act="roll">🎲 Lancer le dé</button>');
+  if(ms.length && UI.sel != null && ms.some(m => m.k===UI.sel)){
+    b.push(`<button class="btn primary" data-act="go">Jouer</button>`);
+    b.push('<button class="btn small" data-act="cancel">Annuler</button>');
+  }
+  if(v.phase!=='play' && UI.ov==='closed') b.push('<button class="btn primary" data-act="openov">Voir le classement</button>');
+  return b.join('');
+}
+
+function renderGame(v){
+  const off = pid => NET && pid && !present(pid);
+  const st = statusInfo(v);
+  const hostGone = NET && !NET.host && !hostPeer();
+  const seats = v.players.map((p, k) => {
+    const h = HERD[p.col], home = E.homeCount(p);
+    const tags = p.bot ? `<span class="badge">${p.sub ? 'bot remplaçant' : 'bot'}</span>` : off(p.pid) ? `<span class="badge off">déconnecté</span>${NET && (NET.host || NET.lead) ? ` <button class="btn small" data-act="botify" data-i="${k}">Faire jouer un bot</button>` : ''}` : '';
+    return `<div class="seat${k===v.turn && v.phase==='play' ? ' cur' : ''}${k===v.me ? ' me' : ''}" style="--hc:${h.c}" data-r="seat:${k}">
+      <span class="em" aria-hidden="true">${h.em}</span><span class="nm">${esc(p.name)}${k===v.me ? ' (vous)' : ''}</span>${tags}<span class="n" title="Prises">⚔ ${p.caps}</span><span class="hm" title="Animaux à la source">${home}/${v.opts.goal}</span></div>`;
+  }).join('');
+  const cur = v.players[v.turn];
+  const roll = canRoll(v);
+  $('app').innerHTML = `
+    ${hostGone ? `<p class="msg err">${NET.lost ? 'L\'hôte est parti et la partie n\'a pas pu être reprise (sauvegarde introuvable).' : 'L\'hôte s\'est déconnecté. Si personne ne revient, un joueur reprend la partie dans quelques secondes…'}</p>` : ''}
+    <div class="seats-strip">${seats}</div>
+    <div class="game">
+      <div>
+        <div class="boardwrap" data-r="board">${boardSVG(v)}</div>
+        <div class="bar" aria-live="polite">
+          <div class="info"><div class="big">${st.big}</div>${st.hint ? `<div class="hint">${st.hint}</div>` : ''}${UI.flash ? `<div class="flash" role="alert">${esc(UI.flash)}</div>` : ''}</div>
+          <div class="acts">${barHTML(v)}</div>
+        </div>
+      </div>
+      <aside class="side">
+        <div class="dicebox">
+          <button type="button" class="die${roll ? ' go' : ''}" id="die" data-act="roll" data-r="die" ${roll ? '' : 'disabled'} aria-label="${roll ? 'Lancer le dé' : 'Dé : ' + (v.die || 'pas encore lancé')}">${dieSVG(v.die)}</button>
+          <div><div class="who">${HERD[cur.col].em} ${esc(cur.name)}</div><div class="small">${roll ? 'Touchez le dé pour le lancer.' : v.phase==='play' ? (v.step==='move' ? 'a fait ' + v.die + '.' : 'va lancer le dé.') : 'Partie terminée.'}</div></div>
+        </div>
+        <div class="box2"><ul class="log">${v.log.slice(-6).reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>
+        <div class="box2 legendb"><div><span>Gagner</span><b>${GOAL_NAMES[v.opts.goal]}</b></div><div><span>Sentier</span><b>${v.opts.climb==='classic' ? 'chiffre exact par marche' : 'montée rapide'}</b></div><div><span>Dépassement</span><b>${v.opts.pass ? 'permis (galop libre)' : 'interdit'}</b></div><div><span>Sortir · rejouer</span><b>sur un 6</b></div></div>
+      </aside>
+    </div>`;
+}
+
+function renderOverlay(v){
+  const o = $('ov');
+  let html = '';
+  if(UI.ov==='rules') html = rulesHTML();
+  else if(v && v.phase==='over' && UI.ov!=='closed' && UI.hold <= Date.now()){
+    const rank = v.rank || v.players.map((p, k) => k);
+    const rows = rank.map((k, pos) => { const p = v.players[k];
+      return `<tr class="${k===v.winner ? 'win' : ''}"><td>${pos+1}. ${HERD[p.col].em} <b>${esc(p.name)}</b>${k===v.me ? ' (vous)' : ''}</td>
+        <td class="num">${E.homeCount(p)}</td><td class="num">${p.caps}</td><td class="num">${p.lost}</td></tr>`; }).join('');
+    const canNext = isLocal() || !!(NET && NET.lead);
+    const title = v.winner===v.me ? 'Votre troupeau a gagné !' : esc(v.players[v.winner].name) + ' l\'emporte';
+    const btns = MODE==='solo' ? '<button class="btn primary" data-act="solo">Rejouer</button><button class="btn" data-act="closeov">Voir le plateau</button><button class="btn" data-act="quit">Menu</button>'
+      : canNext ? '<button class="btn primary" data-act="relobby">Nouvelle partie</button><button class="btn" data-act="closeov">Voir le plateau</button>' : '<button class="btn" data-act="closeov">Voir le plateau</button>';
+    html = `<div class="box"><h2>${title}</h2>
+      <p class="small">${esc(herdName(v.players[v.winner].col))} : ${v.opts.goal} animal${v.opts.goal > 1 ? 'aux' : ''} à la source en ${v.rolls} lancers de dé.</p>
+      <table class="res"><thead><tr><th>Troupeau</th><th class="num">À la source</th><th class="num">Prises</th><th class="num">Renvoyés</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="row">${btns}</div></div>`;
+  }
+  const key = html ? (UI.ov==='rules' ? 'rules' : v.gid + ':' + v.phase) : '';
+  if(key && key===o.dataset.key) return;
+  o.dataset.key = key;
+  o.innerHTML = html ? `<div class="ov" role="dialog" aria-modal="true">${html}</div>` : '';
+  if(html && UI.ov!=='rules') endFx(v);
+}
+
+function rulesHTML(){
+  return `<div class="box rules"><h2>Règles de Safari</h2>
+  <p>De 2 à 4 troupeaux de 4 animaux : 🦓 zèbres, 🦌 gazelles, 🐘 éléphants, 🦒 girafes. Chacun part de son enclos, fait le tour complet du point d'eau dans le sens des aiguilles d'une montre, puis grimpe son sentier jusqu'à la source.</p>
+  <h3>Votre tour</h3><ol>
+    <li>Lancez le dé, puis déplacez <b>un</b> de vos animaux du nombre de cases indiqué.</li>
+    <li>Pour <b>sortir</b> un animal de l'enclos sur votre case de départ (votre couleur, avec la flèche), il faut un <b>6</b>.</li>
+    <li>Un <b>6</b> fait <b>rejouer</b>, même si aucun animal n'a pu bouger.</li>
+    <li>Si aucun animal ne peut bouger, le tour passe.</li></ol>
+  <h3>Rencontres</h3><ul>
+    <li>Un animal qui <b>s'arrête</b> sur un animal adverse le <b>renvoie à son enclos</b>.</li>
+    <li>On ne peut pas s'arrêter sur un animal de son propre troupeau.</li>
+    <li>On ne peut pas <b>dépasser</b> un autre animal (sauf en « galop libre »).</li></ul>
+  <h3>Le sentier et la source</h3><ul>
+    <li>Après le tour, il faut tomber <b>pile</b> sur le pied de son sentier (la case juste avant son départ, cerclée de sa couleur). Avec un dé trop fort, l'animal y va et <b>recule</b> de l'excédent.</li>
+    <li>Montée <b>classique</b> : depuis le pied, il faut un <b>1</b> pour la première marche, puis un <b>2</b> pour la deuxième… jusqu'à la sixième, et un <b>6</b> pour atteindre la source.</li>
+    <li>Montée <b>rapide</b> (réglage) : l'animal entre dans le sentier en continuant d'avancer ; il faut seulement le nombre exact pour la source.</li></ul>
+  <h3>Fin de partie</h3><p>Le premier troupeau qui amène à la source tous ses animaux gagne (ou 2, ou 1 seul, selon la durée choisie). Les autres sont classés par animaux rentrés, puis par chemin parcouru.</p>
+  <p class="small">Règles des petits chevaux traditionnels, avec un nom et un thème propres à Tablée.</p>
+  <button class="btn primary full" data-act="closerules">Compris</button></div>`;
+}
+
+/* ===== Effets visuels et sons : on rejoue en image les événements nouveaux =====
+   Renvoie la durée des animations lancées (ms). */
+function svgToScreen(x, y){
+  const s = $('board'); if(!s) return null;
+  const m = s.getScreenCTM(); if(!m) return null;
+  return [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f];
+}
+const pawnPx = () => { const s = $('board'); return s ? Math.max(18, s.getBoundingClientRect().width / 1000 * PR * 2.1) : 34; };
+const rectAtSvg = (x, y, w) => { const p = svgToScreen(x, y); return p ? { left:p[0] - w / 2, top:p[1] - w / 2, width:w, height:w } : null; };
+function vfx(v, prev, evs){
+  if(!FX) return 0;
+  const S0 = (n, vol, d) => { if(SFX) SFX.play(n, vol === undefined ? 1 : vol, d); };
+  const at = (fn2, ms) => setTimeout(fn2, ms);
+  const reveal = key => { const n = q(`[data-r="pawn:${key}"]`); if(n) n.classList.remove('hide'); if(UI.hidden) delete UI.hidden[key]; };
+  let t = 0;
+  evs.slice(-10).forEach(e => {
+    const mine = e.who===v.me, vol = mine ? 1 : 0.75, d = t;
+    const p = v.players[e.who];
+    if(e.t==='start'){
+      at(() => FX.banner('Les enclos s\'ouvrent', '#f0c040', { top:30, dur:1500 }), d + 100);
+      S0('out', 1, d / 1000);
+      t += 500;
+    } else if(e.t==='roll'){
+      const die = $('die');
+      if(die && !FX.reduced()){ die.classList.remove('rolling'); void die.offsetWidth; die.classList.add('rolling'); }
+      S0('roll', vol, d / 1000);
+      if(e.d===6) at(() => { S0('six', vol); FX.sparkles(die && die.getBoundingClientRect(), ['#f0c040', '#fff'], 10, { radius:50 }); }, d + 500);
+      t += 600;
+    } else if(e.t==='nomove'){
+      at(() => FX.float(q(`[data-r="seat:${e.who}"]`) && q(`[data-r="seat:${e.who}"]`).getBoundingClientRect(), 'Aucun coup', '#ffb3a6'), d);
+      S0('nomove', vol, d / 1000);
+      t += 500;
+    } else if(e.t==='again'){
+      t += 100;
+    } else if(e.t==='move'){
+      const col = p.col, w = pawnPx();
+      const pts = [e.from].concat(e.path).map(r => svgToScreen(...posXY(col, r, e.k))).filter(Boolean);
+      const step = e.from===E.PEN ? 260 : 140;
+      at(() => FX.hop(pawnHTML(col, w), pts, { size:w, step, onStep:k => { S0(e.path[k - 1] > E.FOOT ? 'climb' : 'step', vol * 0.8); } }).then(() => {
+        reveal(e.who + ':' + e.k);
+        const [x, y] = posXY(col, e.to, e.k), r = rectAtSvg(x, y, w);
+        FX.dust(r, 4, '#d9b07a');
+        if(e.from===E.PEN) S0('out', vol);
+        else if(!e.cap && e.to!==E.HOME) S0('land', vol * 0.8);
+        if(e.cap){
+          const qd = v.players[e.cap.i];
+          S0('cap', 1);
+          FX.shake(q('.boardwrap'), 5);
+          FX.float(r, 'Prise !', '#ffd36a');
+          const [px, py] = posXY(qd.col, E.PEN, e.cap.k);
+          const from = svgToScreen(x, y), to = svgToScreen(px, py);
+          FX.hop(pawnHTML(qd.col, w), [from, to], { size:w, step:650, hgt:120 }).then(() => { reveal(e.cap.i + ':' + e.cap.k); S0('captured', e.cap.i===v.me ? 1 : 0.6); });
+        }
+      }), d);
+      t += 200 + step * pts.length + (e.cap ? 800 : 0);
+    } else if(e.t==='home'){
+      at(() => {
+        S0('home', vol);
+        const hr = q('[data-r="home"]'); const r = hr && hr.getBoundingClientRect();
+        FX.sparkles(r, ['#7fc6df', '#fff', HERD[p.col].c], 20, { radius:90 });
+        FX.banner(mine ? 'Un animal à la source !' : p.name + ' rentre un animal', '#7fc6df', { top:32, dur:1500 });
+      }, d);
+      t += 700;
+    }
+  });
+  // Mon tour qui commence.
+  if(v.phase==='play' && v.turn===v.me && v.step==='roll' && prev && (prev.turn!==v.me || prev.phase!=='play')) at(() => { if(SFX) SFX.play('turn'); }, t + 150);
+  return t;
+}
+
+function endFx(v){
+  const won = v.winner===v.me;
+  if(SFX) SFX.play(won ? 'win' : 'lose');
+  FX.petals(won ? 80 : 24, won ? {} : { ash:true, colors:['#c8a070', '#a8885a', '#8a7048'] });
+  if(won) FX.banner('Le troupeau est rentré !', '#f0c040', { top:16, dur:2600 });
+  const r = q(`[data-r="seat:${v.winner}"]`);
+  if(r) FX.crown(r.getBoundingClientRect());
+}
+
+/* ===== Coup automatique : un seul animal peut bouger ===== */
+function planAuto(v, wait){
+  clearTimeout(autoT);
+  const ms = myMoves(v);
+  if(ms.length!==1) return;
+  const id = v.gid + ':' + v.ver;
+  autoT = setTimeout(() => { const w = view(); if(w && w.gid + ':' + w.ver===id && myMoves(w).length===1) act({ t:'move', k:ms[0].k }); }, Math.max(0, wait) + 750);
+}
+
+/* ===== Interactions ===== */
+function pickPawn(k, direct){
+  const v = view();
+  if(!v) return;
+  const ms = myMoves(v);
+  if(!ms.some(m => m.k===k)) return;
+  if(direct || UI.sel===k) return act({ t:'move', k });
+  UI.sel = k; UI.flash = '';
+  if(SFX) SFX.play('pick');
+  render();
+}
+function rollDie(){
+  const v = view();
+  if(!v || !canRoll(v)) return;
+  act({ t:'roll' });
+}
+let lastPointer = 'mouse';
+document.addEventListener('pointerdown', e => { lastPointer = e.pointerType || 'mouse'; }, true);
+// Souris : survol = aperçu du chemin ; clic = jouer. Toucher : 1er toucher = aperçu, 2e = jouer.
+document.addEventListener('pointerover', e => {
+  if(e.pointerType!=='mouse') return;
+  const pw = e.target.closest && e.target.closest('[data-pawn]');
+  if(!pw) return;
+  const k = +pw.dataset.pawn;
+  if(UI.sel!==k){ UI.sel = k; render(); }
+});
+document.addEventListener('click', e => {
+  const mv = e.target.closest('[data-move]');
+  if(mv){ e.preventDefault(); return pickPawn(+mv.dataset.move, true); }
+  const pw = e.target.closest('[data-pawn]');
+  if(pw){ e.preventDefault(); return pickPawn(+pw.dataset.pawn, lastPointer==='mouse'); }
+  const b = e.target.closest('button,[data-act]');
+  if(!b || b.disabled) return;
+  const a = b.dataset.act;
+  switch(a){
+    case 'rules': UI.ov = 'rules'; return render();
+    case 'sound': if(SFX) SFX.toggle(); return render();
+    case 'music': if(SFX) SFX.toggleMusic(); return render();
+    case 'closerules': UI.ov = null; return render();
+    case 'closeov': UI.ov = 'closed'; return render();
+    case 'openov': UI.ov = null; $('ov').dataset.key = ''; return render();
+    case 'cancel': UI.sel = null; UI.flash = ''; return render();
+    case 'go': if(UI.sel != null) return pickPawn(UI.sel, true); return;
+    case 'roll': return rollDie();
+    case 'solo': {
+      const n = $('nick'); if(n) ls(NICK, n.value.trim().slice(0,20));
+      readOpts('', UI);
+      const nb = $('nbots'); if(nb) UI.soloBots = +nb.value;
+      const lv = $('level'); if(lv) UI.level = +lv.value;
+      if(NET) leaveRoom();
+      UI.counted = null;
+      return startSolo();
+    }
+    case 'resume': {
+      try{ G = JSON.parse(ls('safari.solo')); }catch(err){ G = null; }
+      if(!G) return;
+      MODE = 'solo'; UI.ov = null; UI.hold = 0; UI.sel = null; UI.seen = 0; render(); return scheduleBot();
+    }
+    case 'create': {
+      const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur'; ls(NICK, nk);
+      readOpts('', UI);
+      return openRoom({ code:newCode(), nick:nk, host:true, bots:0, level:UI.level, goal:UI.goal, climb:UI.climb, pass:UI.pass });
+    }
+    case 'quit':
+      if(MODE==='solo'){ clearTimeout(botT); clearTimeout(autoT); G = null; MODE = 'menu'; UI.ov = null; UI.hold = 0; UI.sel = null; return render(); }
+      return leaveRoom();
+    case 'bots-': NET.bots = Math.max(0, Math.min(NET.bots, MAXP - lobbySeats().filter(s=>!s.bot).length) - 1); save(); pushPresence(); return render();
+    case 'bots+': NET.bots = Math.min(MAXP - 1, NET.bots + 1); save(); pushPresence(); return render();
+    case 'start': return startOnline();
+    case 'relobby': G = null; MODE = 'lobby'; UI.ov = null; UI.hold = 0; UI.sel = null; save(); pushPresence(); return render();
+    case 'botify': return botify(+b.dataset.i);
+  }
+});
+function readOpts(p, o){
+  const g = $(p + 'goal'), c = $(p + 'climb'), s = $(p + 'pass');
+  if(g) o.goal = +g.value;
+  if(c) o.climb = c.value;
+  if(s) o.pass = s.checked;
+}
+document.addEventListener('keydown', e => {
+  if(e.target.matches && e.target.matches('input,select')) return;
+  if(e.key==='Escape'){
+    if(UI.ov==='rules'){ UI.ov = null; return render(); }
+    if(UI.sel != null){ UI.sel = null; return render(); }
+  }
+  const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  if(!v) return;
+  if(e.key===' ' && canRoll(v) && !(e.target.matches && e.target.matches('button'))){ e.preventDefault(); return rollDie(); }
+  if(/^[1-4]$/.test(e.key)){ const k = +e.key - 1; if(myMoves(v).some(m => m.k===k)){ e.preventDefault(); return pickPawn(k, UI.sel===k); } }
+  if(e.key==='Enter' && e.target.matches && e.target.matches('[data-pawn]')){ e.preventDefault(); return pickPawn(+e.target.dataset.pawn, true); }
+});
+document.addEventListener('submit', e => {
+  if(e.target.id!=='joinform') return;
+  e.preventDefault();
+  const code = ($('joinin').value || '').trim().toUpperCase();
+  const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur';
+  if(!/^[A-Z0-9]{4}$/.test(code)){ UI.menuMsg = 'Le code fait 4 caractères.'; return render(); }
+  ls(NICK, nk); UI.menuMsg = '';
+  openRoom({ code, nick:nk, host:false });
+});
+document.addEventListener('change', e => {
+  const id = e.target.id;
+  if(id==='nbots') UI.soloBots = +e.target.value;
+  if(id==='level'){ UI.level = +e.target.value; ls('safari.level', String(UI.level)); }
+  if(id==='goal' || id==='climb' || id==='pass') readOpts('', UI);
+  if(NET && (NET.host || NET.lead) && MODE==='lobby'){
+    if(id==='llevel'){ NET.level = +e.target.value; save(); pushPresence(); }
+    if(id==='lgoal' || id==='lclimb' || id==='lpass'){ readOpts('l', NET); save(); pushPresence(); }
+  }
+});
+
+// Victoires en solo, comptées une fois par partie.
+setInterval(() => {
+  if(MODE!=='solo' || !G || G.phase!=='over' || UI.counted===G.gid) return;
+  UI.counted = G.gid;
+  if(G.winner===0) ls('safari.wins', String(+(ls('safari.wins') || 0) + 1));
+}, 1000);
+
+/* ===== Démarrage ===== */
+(function boot(){
+  let rec = null;
+  try{ rec = JSON.parse(ss('safari.multi') || 'null'); }catch(e){}
+  // Invitation depuis le hub Tablée : ?create=CODE (hôte) ou ?join=CODE (invité)
+  try{
+    const qp = new URLSearchParams(location.search), inv = (qp.get('join') || qp.get('create') || '').toUpperCase();
+    if(/^[A-Z0-9]{4}$/.test(inv)){
+      if(!rec || rec.code!==inv) rec = { code:inv, nick:nick() || 'Joueur', host:qp.has('create'), bots:0, level:UI.level, goal:UI.goal, climb:UI.climb, pass:UI.pass };
+      history.replaceState(null, '', location.pathname);
+    }
+  }catch(e){}
+  if(rec && ONLINE && /^[A-Z0-9]{4}$/.test(rec.code || '')) openRoom(rec);
+  else render();
+})();
+})();
+</script>
+<script>Tablee.init({ game:'safari', nickKey:'safari.nick' });</script>
+</body>
+</html>
