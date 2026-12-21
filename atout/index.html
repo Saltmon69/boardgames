@@ -69,6 +69,10 @@ button.cd{cursor:pointer;touch-action:manipulation}
 .hand .cd.sel{transform:translateY(-18px);box-shadow:0 0 0 3px var(--brass),0 14px 22px #000a}
 .hand .cd.can:hover{transform:translateY(-8px)}
 .hand .cd.sel:hover{transform:translateY(-18px)}
+.hand button.cd{touch-action:none}
+.hand .cd.drag{z-index:10;transition:none;opacity:.92;box-shadow:0 0 0 3px var(--brass),0 18px 30px #000c;cursor:grabbing}
+.hand .cd.ins{margin-left:28px}
+.hand .cd.ins-end{margin-right:28px}
 .cd.mini{--cw:30px;box-shadow:0 1px 3px #0008}
 .backs .cd{--cw:26px;box-shadow:0 1px 2px #0008}
 
@@ -291,7 +295,8 @@ let V = null;                // vue reçue de l'hôte (invité)
 let NET = null;              // salon en ligne
 let botT = null;
 const UI = { flash:'', ov:null, hold:0, menuMsg:'', seen:0, sel:null, trickHold:0, holdT:null,
-  level:+(ls('atout.level') ?? 1), target:+(ls('atout.target') ?? 1000), ann:ls('atout.ann')!=='off' };
+  level:+(ls('atout.level') ?? 1), target:+(ls('atout.target') ?? 1000), ann:ls('atout.ann')!=='off',
+  sort:['suit', 'alt', 'rank'].includes(ls('atout.sort')) ? ls('atout.sort') : 'suit', custom:null, noClick:0 };
 if(!LEVELS[UI.level]) UI.level = 1;
 if(!E.TARGETS.includes(UI.target)) UI.target = 1000;
 
@@ -398,6 +403,69 @@ function playCard(v, card){
   if(!myTurn(v)) return;
   act({ t:'play', card });
 }
+
+/* ===== Ordre de la main : tri au choix, ou rangement à la main (glisser une carte) ===== */
+const SORTS = { suit:'par couleur', alt:'couleurs alternées', rank:'par force' };
+// Atout d'abord, puis les couleurs en alternant rouge et noir.
+function altSuits(T){
+  const first = T==null ? 0 : T, red = RED(first);
+  const other = [0, 1, 2, 3].filter(x => x!==first);
+  const opp = other.filter(x => RED(x)!==red), same = other.filter(x => RED(x)===red);
+  return [first, opp[0], same[0], opp[1]];
+}
+function handOrder(v){
+  const h = (meOf(v).hand || []).slice(), T = v.trump;
+  let base = h;   // le moteur trie déjà par couleur (atout en premier), puis par force
+  if(UI.sort==='alt'){ const pref = altSuits(T); base = h.sort((a, b) => pref.indexOf(E.suit(a)) - pref.indexOf(E.suit(b)) || E.ord(b, T) - E.ord(a, T)); }
+  else if(UI.sort==='rank') base = h.sort((a, b) => (T!=null ? (E.suit(b)===T) - (E.suit(a)===T) : 0) || E.ord(b, T) - E.ord(a, T) || E.suit(a) - E.suit(b));
+  const key = v.gid + ':' + v.deal;
+  if(UI.custom && UI.custom.key===key){
+    // Rangement à la main : on garde l'ordre choisi, les nouvelles cartes vont au bout.
+    const o = UI.custom.order.filter(c => base.includes(c));
+    base.forEach(c => { if(!o.includes(c)) o.push(c); });
+    return o;
+  }
+  return base;
+}
+let DR = null;   // carte en train d'être glissée
+const handCards = () => [...document.querySelectorAll('.hand [data-card]')];
+document.addEventListener('pointerdown', e => {
+  const c = e.target.closest('.hand [data-card]');
+  if(!c || e.button > 0) return;
+  DR = { id:+c.dataset.card, el:c, x0:e.clientX, y0:e.clientY, on:false, pid:e.pointerId, idx:null };
+});
+document.addEventListener('pointermove', e => {
+  if(!DR || e.pointerId!==DR.pid) return;
+  const dx = e.clientX - DR.x0, dy = e.clientY - DR.y0;
+  if(!DR.on){
+    if(Math.hypot(dx, dy) < 10) return;
+    DR.on = true; DR.el.classList.add('drag');
+    try{ DR.el.setPointerCapture(e.pointerId); }catch(err){}
+  }
+  e.preventDefault();
+  DR.el.style.transform = `translate(${dx}px,${dy}px)`;
+  const others = handCards().filter(n => n!==DR.el);
+  let idx = others.length;
+  for(let k = 0; k < others.length; k++){ const r = others[k].getBoundingClientRect(); if(e.clientX < r.left + r.width / 2){ idx = k; break; } }
+  DR.idx = idx;
+  others.forEach((n, k) => { n.classList.toggle('ins', k===idx); n.classList.toggle('ins-end', idx===others.length && k===others.length - 1); });
+});
+function endDrag(e, cancel){
+  if(!DR || (e && e.pointerId!==DR.pid)) return;
+  const d = DR; DR = null;
+  if(!d.on) return;
+  UI.noClick = Date.now() + 400;   // le relâchement n'est pas un toucher de carte
+  const v = view();
+  if(!cancel && v && d.idx!=null){
+    const order = handOrder(v).filter(c => c!==d.id);
+    order.splice(Math.min(d.idx, order.length), 0, d.id);
+    UI.custom = { key:v.gid + ':' + v.deal, order };
+    if(SFX) SFX.play('pick');
+  }
+  render();
+}
+document.addEventListener('pointerup', e => endDrag(e, false));
+document.addEventListener('pointercancel', e => endDrag(e, true));
 
 /* ===== Affichage ===== */
 let PV = null;
@@ -621,7 +689,7 @@ function renderGame(v){
   const st = statusInfo(v);
   const L = legalOf(v);
   const seats = [0, 1, 2, 3].map(k => seatHTML(v, k)).join('');
-  const hand = me.hand || [];
+  const hand = handOrder(v);
   const cards = hand.map(id => {
     const can = mine && L.includes(id);
     return cardHTML(id, { btn:true, cls:[UI.sel===id ? 'sel' : '', can ? 'can' : mine ? 'dim' : ''].join(' ') });
@@ -657,7 +725,7 @@ function renderGame(v){
       </aside>
     </div>
     <section class="handwrap${mine || bidding ? ' cur' : ''}" data-r="hand" aria-label="Votre main">
-      <div class="handbar"><span class="who">Votre main</span><span class="acts">${acts}</span></div>
+      <div class="handbar"><span class="who">Votre main</span>${hand.length > 1 ? `<button class="btn small" data-act="sort" title="Vous pouvez aussi glisser une carte pour la ranger où vous voulez">Trier : ${UI.custom && UI.custom.key===v.gid + ':' + v.deal ? 'à ma façon' : SORTS[UI.sort]}</button>` : ''}<span class="acts">${acts}</span></div>
       <div class="hand">${cards || '<span class="small">Plus de cartes.</span>'}</div>
     </section>`;
 }
@@ -728,7 +796,7 @@ function rulesHTML(){
   <li><b>Litige</b> (égalité) : la défense marque ses points, ceux du preneur sont mis de côté et vont à l'équipe qui gagne la donne suivante.</li>
   <li><b>Capot</b> : une équipe qui fait les 8 plis marque ${E.CAPOT} points au lieu de ${E.ALL}.</li></ul>
   <p>La première équipe qui atteint l'objectif (${E.TARGETS.join(', ')} points selon la durée choisie) gagne.</p>
-  <h3>Jouer à l'écran</h3><p>Touchez une carte pour la choisir : les cartes permises sont entourées de vert. Touchez-la une deuxième fois (ou « Jouer ») pour la poser. Aux enchères, les boutons apparaissent au-dessus de votre main.</p>
+  <h3>Jouer à l'écran</h3><p>Touchez une carte pour la choisir : les cartes permises sont entourées de vert. Touchez-la une deuxième fois (ou « Jouer ») pour la poser. Pour ranger votre main, glissez une carte où vous voulez, ou changez le tri avec le bouton « Trier » (par couleur, couleurs alternées, par force). Aux enchères, les boutons apparaissent au-dessus de votre main.</p>
   <p class="small">La belote est un jeu de cartes traditionnel français ; nom, thème et dessins des cartes propres à Tablée.</p>
   <button class="btn primary full" data-act="closerules">Compris</button></div>`;
 }
@@ -838,7 +906,7 @@ function selectCard(id){
 
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-card]');
-  if(c) return selectCard(+c.dataset.card);
+  if(c){ if(UI.noClick > Date.now()) return; return selectCard(+c.dataset.card); }
   const b = e.target.closest('button,[data-act]');
   if(!b || b.disabled) return;
   const a = b.dataset.act;
@@ -850,6 +918,7 @@ document.addEventListener('click', e => {
     case 'closerules': UI.ov = null; return render();
     case 'closeov': UI.ov = 'closed'; return render();
     case 'unsel': resetSel(); UI.flash = ''; return render();
+    case 'sort': { const k = Object.keys(SORTS); UI.sort = UI.custom ? UI.sort : k[(k.indexOf(UI.sort) + 1) % k.length]; UI.custom = null; ls('atout.sort', UI.sort); return render(); }
     case 'play': if(v && UI.sel!=null) return playCard(v, UI.sel); return;
     case 'take': if(myBid(v)) return act({ t:'bid', take:true }); return;
     case 'name': if(myBid(v)) return act({ t:'bid', take:true, suit:+b.dataset.s }); return;
