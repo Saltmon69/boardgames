@@ -27,7 +27,7 @@ const TABLES = +(__ENV.TABLES || 20);
 const PLAYERS = +(__ENV.PLAYERS || 4);
 const THINK = +(__ENV.THINK || 1500);
 const GAMES = ['butin', 'chaudron', 'couronnes', 'delta', 'expedition', 'groupe-b', 'neocite', 'safari', 'senat', 'vapeur'];
-const MAXP = { butin:6, chaudron:8, couronnes:5, delta:6, expedition:6, 'groupe-b':4, neocite:6, safari:4, senat:5, vapeur:4 };
+const MAXP = { butin:6, chaudron:8, couronnes:5, delta:6, expedition:6, 'groupe-b':4, neocite:6, safari:4, senat:5, vapeur:6 };
 
 export const options = {
   scenarios: {

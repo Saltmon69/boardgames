@@ -1,6 +1,6 @@
 # Vapeur
 
-Jeu de plateau hexagonal pour Tablée, au temps des premiers chemins de fer (1850). Chaque joueur dirige une compagnie ferroviaire : il récolte bois, fer, laine, blé et charbon, pose rails, gares et usines, commerce avec les autres et la banque, et doit composer avec le Saboteur. Seul contre 1 à 3 bots, ou en ligne de 2 à 4 joueurs.
+Jeu de plateau hexagonal pour Tablée, au temps des premiers chemins de fer (1850). Chaque joueur dirige une compagnie ferroviaire : il récolte bois, fer, laine, blé et charbon, pose rails, gares et usines, commerce avec les autres et la banque, et doit composer avec le Saboteur. Seul contre 1 à 5 bots, ou en ligne de 2 à 6 joueurs (à 5 ou 6, plateau agrandi).
 
 ## Règles en bref
 
@@ -28,9 +28,13 @@ Règles inspirées d'un jeu de colonisation sur plateau hexagonal existant, avec
 
 Comme les autres jeux, avec `shared/net.js` (l'hôte garde l'état) ou le serveur de jeu (`server/games.js`). Chaque joueur ne reçoit que sa vue : ses cartes, et le seul nombre de cartes des autres ; la carte volée et la carte de progrès achetée ne sont montrées qu'aux joueurs concernés. Les défausses et les réponses aux offres peuvent arriver de plusieurs joueurs à la fois (`skipVersion`). Les bots ne proposent pas d'échanges, mais répondent à ceux qu'on leur fait.
 
+## Extension 5-6 joueurs
+
+Choisie d'office à 5 ou 6 compagnies (`LAYOUTS.big`) : 30 tuiles en rangées de 3, 4, 5, 6, 5, 4, 3 (6 forêts, 5 mines de fer, 6 pâturages, 6 champs, 5 houillères, 2 landes), 28 numéros, 11 ports, banque de 24 cartes par ressource, 34 cartes de progrès (20 Détectives, 5 Brevets, 3 de chaque autre). Après chaque tour, **phase de construction** : chacun des autres joueurs, dans l'ordre, peut construire ou acheter une carte de progrès (`{t:'build'}`, `{t:'buy'}`, ou `{t:'pass'}`), sans échange ni carte jouée. Les points gagnés pendant cette phase font gagner au début de son propre tour.
+
 ## Extensions envisagées
 
-Par ordre de faisabilité : plateau 5-6 joueurs (30 tuiles, phase de construction entre les tours) ; mer et bateaux (tuiles de mer, îles, routes maritimes) ; puis une extension plus lourde de cités et d'attaques (nouvelles ressources, barbares). Chacune passe par une nouvelle entrée de `LAYOUTS` et quelques règles en plus dans le moteur.
+Ensuite : mer et bateaux (tuiles de mer, îles, routes maritimes) ; puis une extension plus lourde de cités et d'attaques (nouvelles ressources, barbares). Chacune passe par une nouvelle entrée de `LAYOUTS` et quelques règles en plus dans le moteur.
 
 ## Vérifier le moteur
 
