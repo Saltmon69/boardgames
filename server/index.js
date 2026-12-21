@@ -24,7 +24,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const GAMES = require('./games');
-const { Room } = require('./rooms');
+const { Room, cleanNick } = require('./rooms');
 const Store = require('./store');
 const Auth = require('./auth');
 const Stats = require('./stats');
@@ -106,7 +106,7 @@ server.on('upgrade', (req, socket, head) => {
   const refuse = code => { stats.refused++; socket.write('HTTP/1.1 ' + code + '\r\nConnection: close\r\n\r\n'); socket.destroy(); };
   if(url!=='/ws') return refuse('404 Not Found');
   // Un navigateur annonce toujours le site d'où il vient : seuls les sites de Tablée peuvent se connecter.
-  if(!originOk(req.headers.origin)) return refuse('403 Forbidden');
+  if(!originOk(req.headers.origin)){ console.warn('[connexion] site refusé :', JSON.stringify(String(req.headers.origin).slice(0, 100))); return refuse('403 Forbidden'); }
   if((perIp.get(ip) || 0) >= MAX_PER_IP) return refuse('429 Too Many Requests');
   wss.handleUpgrade(req, socket, head, ws => {
     ws.ip = ip;
@@ -177,7 +177,7 @@ async function hello(ws, m){
   let r = rooms.get(id);
   if(!r){
     // Salon inconnu : on ne le crée que si le joueur le demande (sinon le jeu essaie le mode navigateur).
-    if(!m.create) return hub.send(ws, { t:'nope' });
+    if(!m.create){ console.log('[salon]', id, 'inconnu :', cleanNick(m.nick), 'veut le rejoindre'); return hub.send(ws, { t:'nope' }); }
     if(rooms.size >= MAX_ROOMS) return hub.send(ws, { t:'refused', why:'busy' });
     r = new Room(hub, game, code);
     r.bots = Math.max(0, Math.min(r.def.max - 1, Number.isInteger(m.bots) ? m.bots : 0));
@@ -196,9 +196,11 @@ async function hello(ws, m){
   }
   const err = r.join(ws, { pid, secret:m.secret, nick:m.nick, uid:who && who.uid });
   if(err){
+    console.log('[salon]', id, 'refusé à', cleanNick(m.nick), ':', err);
     if(!r.members.size){ rooms.delete(id); r.dispose(); }
     return hub.send(ws, { t:'refused', why:err });
   }
+  console.log('[salon]', id, ':', cleanNick(m.nick), 'est entré' + (who ? '' : ' (invité)'));
   hub.send(ws, { t:'welcome', pid, account:!!who, version:VERSION });
   r.broadcastRoom();
   r.sendView(pid);

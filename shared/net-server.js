@@ -16,6 +16,7 @@
 const { rid, newCode, ss } = window.TableeUtil;   // shared/util.js
 const FIRST_MS = 4000;     // délai de la toute première connexion avant de revenir au mode navigateur
 const JOIN_MS = 8000;      // le même délai pour un invité : son hôte est sans doute sur le serveur, on insiste
+const TOKEN_MS = 2500;     // attente du jeton du compte : au-delà, on entre dans le salon en invité plutôt que de rester dehors
 const RESEND_MS = 2500;    // renvoi d'une action restée sans réponse
 // Adresse du serveur : shared/config.js (gameServer), ou, pour tester sans toucher au dépôt,
 // localStorage « tablee.gameServer » (« off » : mode navigateur forcé). Dans la console du navigateur :
@@ -50,8 +51,8 @@ function takePub(game, code){
 }
 let active = null;   // salon ouvert dans cette page (pour shared/lobby.js)
 
-// fallback(rec, down) : appelé quand il faut jouer ce salon en mode navigateur.
-// down : le serveur n'a pas pu être joint (sinon il a répondu qu'il ne connaît pas ce salon).
+// fallback(rec) : appelé quand il faut jouer ce salon en mode navigateur.
+// rec.noServer dit pourquoi : 'down' (serveur injoignable) ou 'unknown' (il ne connaît pas ce salon).
 function create(A, fallback){
   const extras = A.extras || {};
   const st = () => A.get();
@@ -62,7 +63,7 @@ function create(A, fallback){
                   lead:!!(rec.host || rec.lead), bots:rec.bots ?? 0, srv:true, sec:rec.sec || secret(),
                   resume:!!rec.srv, create:!!rec.host && !rec.srv, welcomed:false,
                   pub:!!rec.pub || (!!rec.host && !rec.srv && takePub(A.game, rec.code)),
-                  room:null, pending:null, status:'connexion', full:false, lost:false, noServer:!!rec.noServer };
+                  room:null, pending:null, status:'connexion', full:false, lost:false, noServer:rec.noServer || '' };
     for(const k in extras) NET[k] = extras[k](rec);
     A.set({ NET, G:null, V:null, MODE:'lobby' });
     A.save();
@@ -85,7 +86,7 @@ function create(A, fallback){
       firstT = setTimeout(() => { if(cur() && !NET.welcomed) giveUp(NET, rec, true); }, NET.create ? FIRST_MS : JOIN_MS);
     }
     sock.onopen = async () => {
-      const tk = await token();
+      const tk = await Promise.race([token(), new Promise(r => setTimeout(r, TOKEN_MS, null))]);
       if(!cur()) return;
       const o = {};
       for(const k in extras) o[k] = NET[k];
@@ -121,7 +122,7 @@ function create(A, fallback){
       return leave();
     }
     console.info('Tablée : ' + (down ? 'serveur de jeu injoignable' : 'salon inconnu du serveur de jeu') + ', partie en mode navigateur.');
-    fallback(Object.assign({}, rec, { code:NET.code, pid:NET.pid, sec:NET.sec, noServer:!!down }), !!down);
+    fallback(Object.assign({}, rec, { code:NET.code, pid:NET.pid, sec:NET.sec, noServer:down ? 'down' : 'unknown' }));
   }
 
   function put(obj){ if(ws && ws.readyState===1) ws.send(JSON.stringify(obj)); }
@@ -129,7 +130,7 @@ function create(A, fallback){
   function onMsg(NET, rec, m){
     switch(m.t){
       case 'welcome':
-        NET.welcomed = true; NET.noServer = false; NET.resume = true; NET.create = false; NET.status = 'ok'; tries = 0;
+        NET.welcomed = true; NET.noServer = ''; NET.resume = true; NET.create = false; NET.status = 'ok'; tries = 0;
         clearTimeout(firstT);
         A.save(); A.render();
         return;
@@ -227,11 +228,13 @@ function create(A, fallback){
       if(!NET || !NET.srv || NET.gone || active!==ctl) return null;
       return { lead:!!NET.lead, ok:NET.status==='ok', lobby:MODE==='lobby', pub:!!NET.pub };
     },
-    // Invité qui n'arrive pas à joindre le serveur : ce que le salon lui explique en attendant.
+    // Invité sans hôte : ce que le salon lui explique en attendant.
     waiting(){
       const { NET } = st();
-      return NET && !NET.host && NET.noServer
-        ? 'Votre navigateur n\'arrive pas à joindre le serveur de jeu, nouvel essai automatique… Si ça dure, désactivez le bloqueur de publicité sur ce site ou changez de réseau.' : '';
+      if(!NET || NET.host || !NET.noServer) return '';
+      return NET.noServer==='unknown'
+        ? 'Ce salon n\'est pas encore ouvert, nouvel essai automatique… Vérifiez le code, et que votre ami est bien sur la page du salon.'
+        : 'Votre navigateur n\'arrive pas à joindre le serveur de jeu, nouvel essai automatique… Si ça dure, désactivez le bloqueur de publicité sur ce site ou changez de réseau.';
     },
     setPublic(b){
       const { NET } = st();

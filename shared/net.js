@@ -92,7 +92,7 @@ function createLocal(A){
   function open(rec){
     const NET = { code:rec.code, pid:rec.pid || rid() + rid(), nick:rec.nick || 'Joueur', host:!!rec.host, bots:rec.bots ?? 0,
                   key:rec.key || null, epoch:rec.epoch || 0, kp:rec.kp || null, K:null, hp:null,
-                  sb:null, ch:null, shared:false, peers:[], seen:[], pending:null, lastPres:'', status:'connexion', lost:false, noServer:!!rec.noServer };
+                  sb:null, ch:null, shared:false, peers:[], seen:[], pending:null, lastPres:'', status:'connexion', lost:false, noServer:rec.noServer || '' };
     for(const k in extras) NET[k] = extras[k](rec);
     const G = rec.host ? (rec.G || null) : null;
     if(NET.host){

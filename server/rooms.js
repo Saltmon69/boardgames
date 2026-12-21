@@ -98,6 +98,7 @@ class Room {
     const pid = sock.pid, m = this.members.get(pid);
     if(!m || m.sock!==sock) return;
     m.sock = null; m.gone = Date.now(); m.quit = !!quit;
+    console.log('[salon]', this.id, ':', m.nick, quit ? 'a quitté' : 'est déconnecté');
     // Plus aucun humain connecté, et tous sont partis volontairement : il ne reste que des bots, on ferme.
     // Si quelqu'un a seulement été coupé, la partie l'attend (jusqu'à 3 h).
     if(this.empty() && [...this.members.values()].every(x => x.quit)) return this.hub.close(this);
