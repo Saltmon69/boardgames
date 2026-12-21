@@ -205,13 +205,66 @@ for (const n of [3, 5]) {
   assert(v.ships && v.pirate === ph && v.isles);
 }
 
+// Extension Cités et Luddites : améliorations, Métropole, gardes, attaques.
+{
+  const st = E.newGame([{ name: 'A' }, { name: 'B' }], { cities: true });
+  assert(st.cities && st.lud.pos === 0 && st.lud.max === E.LUD_MAX);
+  while (st.phase === 'setup') {
+    const k = st.turn;
+    if (st.step === 'settle') E.apply(st, k, { t: 'settle', v: E.spots(st, k, 'settle')[0] });
+    else E.apply(st, k, { t: 'road', e: E.spots(st, k, 'road')[0] });
+  }
+  const p0 = st.turn, p1 = 1 - p0;
+  st.step = 'main';
+  st.players[p0].com = { p: 10, t: 0, a: 0 };
+  assert(E.apply(st, p0, { t: 'imp', k: 'p' }), 'il faut une usine');
+  const toCity = k => { const v = Object.keys(st.builds).map(Number).find(x => st.builds[x][0] === k && st.builds[x][1] === 1); st.builds[v] = [k, 2]; st.players[k].left.city--; st.players[k].left.settle++; return v; };
+  toCity(p0);
+  for (let k = 1; k <= 4; k++) assert.strictEqual(E.apply(st, p0, { t: 'imp', k: 'p' }), null);
+  assert.strictEqual(st.players[p0].imp.p, 4);
+  assert.strictEqual(st.players[p0].com.p, 0, '1 + 2 + 3 + 4 papiers');
+  assert.strictEqual(st.metro.p, p0, 'Métropole au niveau 4');
+  assert(E.apply(st, p0, { t: 'imp', k: 'p' }), 'pas assez de papier pour le niveau 5');
+  // Gardes : engager (laine + fer), armer (blé).
+  st.players[p0].res = { w: 0, f: 2, l: 2, b: 2, c: 0 };
+  assert(E.apply(st, p0, { t: 'arm' }), 'aucun garde à armer');
+  assert.strictEqual(E.apply(st, p0, { t: 'guard' }), null);
+  assert.strictEqual(E.apply(st, p0, { t: 'guard' }), null);
+  assert.strictEqual(E.apply(st, p0, { t: 'arm' }), null);
+  assert.strictEqual(E.apply(st, p0, { t: 'arm' }), null);
+  assert.deepStrictEqual([st.players[p0].gd, st.players[p0].ga], [2, 2]);
+  // Attaque repoussée : 1 usine contre 2 gardes, le défenseur gagne 1 point.
+  const roll = () => {
+    for (let n = 0; n < 500 && st.lud.hits === h0; n++) {
+      st.players.forEach(q => { q.res = { w: 0, f: 0, l: 0, b: 0, c: 0 }; });
+      st.step = 'roll'; st.turn = p0; st.lud.pos = st.lud.max - 1;
+      assert.strictEqual(E.apply(st, p0, { t: 'roll' }), null);
+    }
+  };
+  const vp0 = E.publicVP(st, p0);
+  let h0 = st.lud.hits; roll();
+  assert.strictEqual(st.lud.hits, h0 + 1, 'les Luddites ont attaqué');
+  assert.strictEqual(st.lud.pos, 0);
+  assert.strictEqual(st.players[p0].hero, 1);
+  assert.strictEqual(st.players[p0].ga, 0, 'gardes désarmés après l\'attaque');
+  assert.strictEqual(E.publicVP(st, p0), vp0 + 1);
+  // Attaque perdue : 2 usines, aucun garde armé : chacun perd son usine.
+  toCity(p1);
+  h0 = st.lud.hits; roll();
+  assert.strictEqual(Object.values(st.builds).filter(b => b[1] === 2).length, 0, 'usines perdues');
+  assert.strictEqual(st.players[p0].left.city, E.PIECES.city);
+  const v = E.view(st, p1);
+  assert.strictEqual(v.players[p0].com, null, 'marchandises cachées');
+  assert(v.cities && v.lud && v.players[p0].imp.p === 4);
+}
+
 // Parties simulées entre bots : ressources conservées, jamais bloquées.
 const N = +(process.argv[2] || 40);
-let turns = 0, wins = [0, 0, 0, 0, 0, 0], stuck = 0, shipsBuilt = 0, isles = 0;
+let turns = 0, wins = [0, 0, 0, 0, 0, 0], stuck = 0, shipsBuilt = 0, isles = 0, imps = 0, attacks = 0;
 const sumAll = st => E.RES.reduce((n, r) => n + st.bank[r] + st.players.reduce((m, p) => m + p.res[r], 0), 0);
 for (let gi = 0; gi < N; gi++) {
-  const n = 2 + (gi % 5), lv = gi % 3, sea = gi % 2 === 1;
-  const st = E.newGame(Array.from({ length: n }, (_, k) => ({ name: 'Bot' + k, bot: true })), { sea });
+  const n = 2 + (gi % 5), lv = gi % 3, sea = gi % 2 === 1, cities = gi % 4 >= 2;
+  const st = E.newGame(Array.from({ length: n }, (_, k) => ({ name: 'Bot' + k, bot: true })), { sea, cities });
   const T0 = sumAll(st);
   let steps = 0;
   while (st.phase !== 'over' && steps < 20000) {
@@ -244,8 +297,12 @@ for (let gi = 0; gi < N; gi++) {
   // Jamais un rail et un navire sur le même côté, jamais un navire hors de la mer.
   Object.keys(st.ships).forEach(e => { assert(st.roads[e] === undefined); assert(E.geo(st.hexes).Ed[+e].hexes.some(h => st.hexes[h].t === 'sea')); });
   shipsBuilt += Object.keys(st.ships).length; isles += Object.keys(st.isles).length;
+  if (st.cities) {
+    st.players.forEach(p => { E.COM.forEach(k => { assert(p.com[k] >= 0 && p.imp[k] >= 0 && p.imp[k] <= E.IMP_MAX); imps += p.imp[k]; }); assert(p.ga >= 0 && p.ga <= p.gd && p.gd <= E.GUARD_MAX); });
+    attacks += st.lud.hits;
+  }
   E.view(st, 0);
 }
-console.log(N + ' parties : ' + (N - stuck) + ' terminées, ' + stuck + ' trop longues (> 400 tours), ' + Math.round(turns / Math.max(1, N - stuck)) + ' tours en moyenne. Victoires par place : ' + wins.join(' / ') + '. Outre-mer : ' + shipsBuilt + ' navires, ' + isles + ' comptoirs.');
+console.log(N + ' parties : ' + (N - stuck) + ' terminées, ' + stuck + ' trop longues (> 400 tours), ' + Math.round(turns / Math.max(1, N - stuck)) + ' tours en moyenne. Victoires par place : ' + wins.join(' / ') + '. Outre-mer : ' + shipsBuilt + ' navires, ' + isles + ' comptoirs. Cités : ' + imps + ' niveaux d\'amélioration, ' + attacks + ' attaques.');
 assert(stuck <= Math.ceil(N / 10), 'trop de parties sans fin');
 console.log('Tout est bon.');
