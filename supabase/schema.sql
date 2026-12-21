@@ -197,3 +197,78 @@ create policy "présence : s'annoncer sur son canal" on realtime.messages
     realtime.messages.extension = 'presence'
     and realtime.topic() = 'tablee-u-' || auth.uid()::text
   );
+
+-- ===== Statistiques et succès (profils) =====
+-- Une ligne par joueur et par partie finie. Les parties en ligne sont enregistrées par le
+-- serveur de jeu (fonction record_online, réservée à la clé secrète du serveur) ; les parties
+-- solo par le navigateur du joueur (fonction record_solo, limitée à son propre compte).
+-- Les succès sont calculés à partir de ces lignes (shared/achievements.js) : rien d'autre à stocker.
+create table if not exists public.matches (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  game text not null check (game ~ '^[a-z0-9-]{1,40}$'),
+  mode text not null check (mode in ('solo', 'online')),
+  gid text not null check (length(gid) between 1 and 40),
+  won boolean not null default false,
+  rank smallint check (rank between 1 and 8),
+  players smallint not null check (players between 1 and 8),
+  humans smallint not null default 1 check (humans between 1 and 8),
+  level smallint check (level between 0 and 2),
+  played_at timestamptz not null default now(),
+  unique (user_id, gid)
+);
+create index if not exists matches_user on public.matches (user_id, played_at desc);
+
+alter table public.matches enable row level security;
+-- Lecture seule pour les comptes (profils visibles par tous les comptes, comme les pseudos).
+-- Aucune écriture directe : tout passe par les deux fonctions ci-dessous.
+revoke all on public.matches from anon, authenticated;
+grant select on public.matches to authenticated;
+
+drop policy if exists "stats visibles par les comptes" on public.matches;
+create policy "stats visibles par les comptes" on public.matches
+  for select to authenticated using (true);
+
+-- Partie solo finie, envoyée par le navigateur du joueur. Renvoie 'ok', 'dup' (déjà enregistrée),
+-- 'slow' (une partie il y a moins de 20 s) ou 'cap' (plus de 200 parties aujourd'hui).
+-- Le solo se joue dans le navigateur : un tricheur pourrait gonfler ses chiffres solo, d'où ces
+-- limites et la séparation solo / en ligne sur le profil.
+create or replace function public.record_solo(p_game text, p_gid text, p_rank integer, p_players integer, p_level integer)
+returns text language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null or not exists (select 1 from public.profiles where id = uid) then raise exception 'Compte requis'; end if;
+  if p_players is null or p_players not between 1 and 8 then raise exception 'Nombre de joueurs invalide'; end if;
+  if p_rank is not null and p_rank not between 1 and p_players then raise exception 'Place invalide'; end if;
+  if exists (select 1 from public.matches where user_id = uid and gid = p_gid) then return 'dup'; end if;
+  if exists (select 1 from public.matches where user_id = uid and mode = 'solo' and played_at > now() - interval '20 seconds') then return 'slow'; end if;
+  if (select count(*) from public.matches where user_id = uid and played_at > now() - interval '1 day') >= 200 then return 'cap'; end if;
+  insert into public.matches (user_id, game, mode, gid, won, rank, players, humans, level)
+    values (uid, p_game, 'solo', p_gid, coalesce(p_rank = 1 and p_players >= 2, false), p_rank, p_players, 1,
+            case when p_level between 0 and 2 then p_level end)
+  on conflict (user_id, gid) do nothing;
+  return 'ok';
+end $$;
+
+-- Partie en ligne finie, envoyée par le serveur de jeu (clé secrète, jamais dans le navigateur).
+-- p_rows : [{ "user_id", "game", "gid", "rank", "players", "humans", "level" }, …]
+create or replace function public.record_online(p_rows jsonb)
+returns integer language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  insert into public.matches (user_id, game, mode, gid, won, rank, players, humans, level)
+  select r.user_id, r.game, 'online', r.gid, coalesce(r.rank = 1 and r.players >= 2, false), r.rank, r.players,
+         greatest(1, least(coalesce(r.humans, 1), r.players)), case when r.level between 0 and 2 then r.level end
+  from jsonb_to_recordset(p_rows) as r(user_id uuid, game text, gid text, rank integer, players integer, humans integer, level integer)
+  where exists (select 1 from public.profiles p where p.id = r.user_id)
+  on conflict (user_id, gid) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+revoke all on function public.record_solo(text, text, integer, integer, integer) from public;
+revoke all on function public.record_online(jsonb) from public, anon, authenticated;
+grant execute on function public.record_solo(text, text, integer, integer, integer) to authenticated;
+grant execute on function public.record_online(jsonb) to service_role;
+grant select, insert on public.matches to service_role;
+notify pgrst, 'reload schema';

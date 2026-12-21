@@ -40,6 +40,7 @@ const CSS = `
 .tb-pop li small{color:#b3abc6;font-weight:600}
 .tb-pop p{margin:0 0 8px;color:#b3abc6;font-size:13px}
 .tb-pop a{color:#ffb454;font-weight:800;text-decoration:none}
+.tb-links{display:flex;flex-direction:column;gap:6px}
 .tb-pop a:hover{text-decoration:underline}
 a.tb-login{display:inline-block;font:800 14px/1.2 Nunito,system-ui,sans-serif;color:var(--ink,#f3eee6);text-decoration:none;padding:6px 12px;
   border-radius:99px;background:#0006;border:1px solid #ffffff22;white-space:nowrap}
@@ -98,7 +99,7 @@ function barHTML(){
     : `<p>${T.friends.length ? 'Aucun ami en ligne pour le moment.' : 'Pas encore d\'amis : ajoutez-en depuis l\'accueil.'}</p>`;
   return `<details class="tb-chip">
     <summary title="Votre compte Tablée"><span class="tb-av" style="background:hsl(${hue(name)} 75% 68%)">${esc(name[0].toUpperCase())}</span><span class="tb-name">${esc(name)}</span>${on.length ? `<span class="tb-on">${on.length}</span>` : ''}</summary>
-    <div class="tb-pop"><h4>Amis en ligne</h4>${list}<a href="${esc(hub())}">Amis et invitations sur l'accueil →</a></div>
+    <div class="tb-pop"><h4>Amis en ligne</h4>${list}<div class="tb-links"><a href="${esc(hub() + 'profil/')}">Mon profil et mes succès →</a><a href="${esc(hub())}">Amis et invitations sur l'accueil →</a></div></div>
   </details>`;
 }
 

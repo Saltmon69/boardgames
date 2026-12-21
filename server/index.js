@@ -14,6 +14,7 @@
 //   TRUST_PROXY=1           lire l'adresse IP du joueur dans X-Forwarded-For (à mettre derrière Caddy)
 //   SUPABASE_URL=...        projet Supabase des comptes (par défaut : celui de shared/config.js)
 //   SUPABASE_JWT_SECRET=... seulement si le projet signe encore ses jetons avec l'ancien secret partagé
+//   SUPABASE_SECRET_KEY=... clé secrète Supabase : les parties en ligne comptent dans les profils (statistiques, succès)
 //   MAX_ROOMS=2000  MAX_PER_IP=30
 //   STRESS=1                stress tests seulement (voir server/stress/README.md)
 'use strict';
@@ -26,6 +27,7 @@ const GAMES = require('./games');
 const { Room } = require('./rooms');
 const Store = require('./store');
 const Auth = require('./auth');
+const Stats = require('./stats');
 
 const env = process.env;
 const PORT = +(env.PORT || 8787);
@@ -49,12 +51,13 @@ function supabaseUrl(){
 
 const store = Store.create(DATA_DIR);
 const auth = Auth.create({ supabaseUrl:supabaseUrl(), jwtSecret:env.SUPABASE_JWT_SECRET || '' });
+const results = Stats.create({ supabaseUrl:supabaseUrl(), secretKey:env.SUPABASE_SECRET_KEY || '' });
 const rooms = new Map();
 const stats = { started:Date.now(), msgs:0, acts:0, refused:0 };
 
 /* ===== Le « hub » que les salons utilisent pour parler aux joueurs ===== */
 const hub = {
-  games:GAMES, store,
+  games:GAMES, store, results,
   send(sock, obj){ if(sock.readyState===1) sock.send(JSON.stringify(obj)); },
   kick(sock, why){ hub.send(sock, { t:'bye', why }); try{ sock.close(4000, why); }catch(e){} },
   // Salon fermé tout de suite (le dernier joueur a cliqué « Quitter »).

@@ -224,6 +224,9 @@ table.res tr.win td{color:var(--brass)}
 <script src="../shared/vendor/supabase.js"></script>
 <script src="../shared/presence.js"></script>
 <script src="../shared/tablee.js"></script>
+<script src="../shared/results.js"></script>
+<script src="../shared/achievements.js"></script>
+<script src="../shared/stats.js"></script>
 <script src="../shared/room.js"></script>
 <script src="../shared/net-server.js"></script>
 <script src="../shared/net.js"></script>
@@ -362,6 +365,7 @@ function scheduleBot(){
 
 function save(){
   if(MODE==='solo' && G) ls('vapeur.solo', JSON.stringify(G));
+  if(MODE==='solo' && G && window.TableeStats) TableeStats.solo(G);   // profil : partie finie comptée une fois
   if(NET) ss('vapeur.multi', JSON.stringify(NK.record()));
 }
 

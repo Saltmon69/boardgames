@@ -227,8 +227,39 @@ Le script récupère `main`, réinstalle les dépendances, met à jour le servic
 
 - Connexion SSH par clé seulement (c'est le réglage par défaut d'Oracle) ; ne donnez jamais la clé privée.
 - Seuls les ports 22, 80 et 443 sont ouverts. Le port 8787 reste fermé.
-- Aucun secret dans le dépôt. Le serveur n'a besoin d'aucune clé Supabase (il lit les clés publiques du projet).
+- Aucun secret dans le dépôt. La seule clé secrète du serveur (statistiques, section 14) est dans `/etc/tablee/secrets.env`, lisible par root seulement.
 - Si un jour les jetons Supabase sont encore signés avec l'ancien secret partagé (HS256), le journal affiche « jeton refusé » et les joueurs passent en invités. Dans ce cas seulement : `sudo systemctl edit tablee-server`, ajoutez `[Service]` puis `Environment=SUPABASE_JWT_SECRET=…` (le secret JWT du tableau de bord Supabase), et redémarrez.
+
+## 14. Statistiques des profils (parties en ligne)
+
+Le serveur enregistre le résultat des parties en ligne dans les profils des joueurs (parties jouées, victoires, succès). Il écrit dans Supabase avec la **clé secrète** du projet : c'est la seule clé qui ne doit jamais quitter la VM (ni dans le dépôt, ni dans un message, ni dans une capture d'écran).
+
+1. Sur Supabase : **Project Settings → API Keys**. Dans « Secret keys », créez une clé nommée `tablee-server` (ou prenez l'ancienne clé `service_role` si votre projet n'a que celle-là) et copiez-la.
+2. Sur la VM :
+
+```bash
+sudo mkdir -p /etc/tablee
+sudo nano /etc/tablee/secrets.env
+```
+
+Écrivez une seule ligne (collez votre clé à la place de `…`), enregistrez (Ctrl+O, Entrée, Ctrl+X) :
+
+```
+SUPABASE_SECRET_KEY=…
+```
+
+3. Protégez le fichier et redémarrez :
+
+```bash
+sudo chmod 600 /etc/tablee/secrets.env
+sudo chown root:root /etc/tablee/secrets.env
+sudo systemctl restart tablee-server
+journalctl -u tablee-server -n 20
+```
+
+Le journal ne doit plus afficher « SUPABASE_SECRET_KEY absente ». À la fin de chaque partie en ligne avec au moins un joueur connecté à son compte, il affiche `[stats] … résultat(s) enregistré(s)`. Si vous y lisez « enregistrement impossible : HTTP 401 », la clé est fausse ; « HTTP 404 », le `schema.sql` n'a pas été relancé.
+
+Clé compromise ? Supprimez-la sur Supabase (API Keys), créez-en une autre, remplacez-la dans le fichier et redémarrez.
 
 ## Dépannage
 
