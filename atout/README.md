@@ -9,7 +9,7 @@ La belote classique à quatre, en deux équipes, au comptoir d'un café des ann�
 - Jeu : fournir la couleur ; à l'atout, monter si possible ; sans la couleur, couper si l'adversaire est maître (surcouper s'il a coupé, sinon sous-couper), libre si le partenaire est maître.
 - Valeurs : atout V 20, 9 14, A 11, 10 10, R 4, D 3 ; hors atout A 11, 10 10, R 4, D 3, V 2. Dix de der : 10. 162 points par donne. Belote-rebelote : 20.
 - Contrat : l'équipe du preneur doit faire plus que la défense, sinon elle est dedans (162 pour la défense, le preneur garde sa belote). Litige : les points du preneur vont à l'équipe qui gagne la donne suivante. Capot : 252.
-- Annonces (option, activée par défaut) : tierce 20, cinquante 50, cent 100, carré de valets 200, de 9 150, d'as, de 10, de rois ou de dames 100. Déclarées automatiquement au premier pli ; seule l'équipe qui a la meilleure annonce marque les siennes ; elles comptent dans le contrat (et vont à la défense si le preneur est dedans).
+- Annonces (option, activée par défaut) : tierce 20, cinquante 50, cent 100, carré de valets 200, de 9 150, d'as, de 10, de rois ou de dames 100. Déclarées automatiquement au premier pli ; seule l'équipe qui a la meilleure annonce marque les siennes ; elles comptent dans le contrat (et vont à la défense si le preneur est dedans, à l'équipe qui fait capot dans tous les cas).
 - Partie en 500, 1000 ou 1500 points.
 
 Règles d'après la belote traditionnelle française ; nom, thème et dessins des cartes propres à Tablée.

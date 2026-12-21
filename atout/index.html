@@ -748,7 +748,7 @@ function renderOverlay(v){
     const name = t => t===us ? 'Nous' : 'Eux';
     const row = t => `<tr class="${t===us ? 'us' : ''}"><td>${name(t)} (${esc(v.players[t].name)} et ${esc(v.players[t + 2].name)})</td><td class="num">${r.tricks[t]}</td><td class="num">${r.cardPts[t]}</td><td class="num">${r.belote===t ? '+' + E.BELOTE : ''}</td><td class="num">${r.annPts && r.annPts[t] ? '+' + r.annPts[t] : ''}</td><td class="num"><b>+${r.score[t]}</b></td><td class="num">${r.totals[t]}</td></tr>`;
     const title = over ? (v.places[v.me]===1 ? 'Victoire au comptoir !' : 'Partie perdue') : 'Fin de la donne ' + v.deal;
-    const expl = r.result==='made' ? (r.capot!=null ? 'Tous les plis : ' + E.CAPOT + ' points.' : 'L\'équipe du preneur a fait plus de points que la défense.')
+    const expl = r.result==='made' ? (r.capot!=null ? 'Tous les plis : ' + E.CAPOT + ' points' + (r.ann!=null ? ', annonces comprises' : '') + '.' : 'L\'équipe du preneur a fait plus de points que la défense.')
       : r.result==='down' ? 'L\'équipe du preneur n\'a pas fait plus de points : la défense marque ' + (r.capot!=null ? E.CAPOT : E.ALL) + (r.ann!=null ? ', plus les annonces' : '') + '.'
       : 'Égalité : la défense marque ses points, ceux du preneur attendent la donne suivante (' + r.pot + ' points en jeu).';
     html = `<div class="box"><h2>${title}</h2><div class="rule" style="margin-bottom:10px"></div>
@@ -794,7 +794,7 @@ function rulesHTML(){
   <li>L'équipe du preneur doit faire <b>plus de points</b> que la défense (belote et annonces comprises). Chaque équipe marque alors ses points.</li>
   <li>Sinon elle est <b>dedans</b> : la défense marque ${E.ALL} points (plus sa belote et les annonces), le preneur ne garde que sa belote.</li>
   <li><b>Litige</b> (égalité) : la défense marque ses points, ceux du preneur sont mis de côté et vont à l'équipe qui gagne la donne suivante.</li>
-  <li><b>Capot</b> : une équipe qui fait les 8 plis marque ${E.CAPOT} points au lieu de ${E.ALL}.</li></ul>
+  <li><b>Capot</b> : une équipe qui fait les 8 plis marque ${E.CAPOT} points au lieu de ${E.ALL}, et prend aussi les annonces de l'autre équipe.</li></ul>
   <p>La première équipe qui atteint l'objectif (${E.TARGETS.join(', ')} points selon la durée choisie) gagne.</p>
   <h3>Jouer à l'écran</h3><p>Touchez une carte pour la choisir : les cartes permises sont entourées de vert. Touchez-la une deuxième fois (ou « Jouer ») pour la poser. Pour ranger votre main, glissez une carte où vous voulez, ou changez le tri avec le bouton « Trier » (par couleur, couleurs alternées, par force). Aux enchères, les boutons apparaissent au-dessus de votre main.</p>
   <p class="small">La belote est un jeu de cartes traditionnel français ; nom, thème et dessins des cartes propres à Tablée.</p>
