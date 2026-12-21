@@ -15,7 +15,7 @@
 const { esc, ls, ss } = window.TableeUtil;   // shared/util.js
 const S = window.TableeServerNet;            // shared/net-server.js
 const NAMES = { butin:'Butin', chaudron:'Chaudron', couronnes:'Couronnes', expedition:'Expédition',
-                neocite:'Néocité', senat:'Sénat', jade:'Jade', delta:'Delta', odyssee:'Odyssée', vapeur:'Vapeur' };
+                neocite:'Néocité', senat:'Sénat', jade:'Jade', delta:'Delta', odyssee:'Odyssée', safari:'Safari', 'groupe-b':'Groupe B', vapeur:'Vapeur' };
 const POLL_MS = 8000;        // rafraîchissement de la liste
 const ASK_MS = 5000;         // délai de réponse du serveur
 const IDLE_MS = 20000;       // connexion de la liste fermée quand plus rien ne l'affiche
