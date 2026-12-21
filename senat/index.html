@@ -764,6 +764,13 @@ function rulesHTML(){
 /* ===== Effets visuels et sons : on rejoue en image les événements nouveaux ===== */
 const R = el => el ? el.getBoundingClientRect() : null;
 const rectOf = (key, old) => R(q(`[data-r="${key}"]`)) || (old && old[key]) || null;
+// Cache l'élément d'arrivée pendant que sa copie vole vers lui (sinon on le voit avant l'animation).
+function hold(key, ms){
+  const n = q(`[data-r="${key}"]`);
+  if(!n || !FX || FX.reduced()) return;
+  n.style.opacity = '0';
+  setTimeout(() => { n.style.opacity = ''; }, ms);
+}
 const seatRect = (k, old) => rectOf('seat:' + k, old);
 
 function vfx(v, prev, old){
@@ -784,6 +791,7 @@ function vfx(v, prev, old){
     } else if(e.t==='play'){
       const from = mine ? (old && old['card:' + e.card]) || rectOf('hand', old) : seatRect(e.who, old);
       const to = rectOf('tok:' + e.tok) || (e.to==='senate' ? rectOf('half:' + E.card(e.card).f + ':' + e.side) : seatRect(e.where, old));
+      hold('tok:' + e.tok, d + 650);
       at(() => FX.fly(cardHTML(e.card), from, to, { w:96, h:134, s1:0.35, dur:650 }).then(() => {
         const r = rectOf('tok:' + e.tok);
         if(e.to==='senate') FX.sparkles(r, [e.side==='up' ? '#7fd08a' : '#e2584f', '#fff'], 10, { radius:40 });

@@ -846,6 +846,13 @@ function rulesHTML(){
 /* ===== Effets visuels et sons : on rejoue en image les événements nouveaux ===== */
 const R = el => el ? el.getBoundingClientRect() : null;
 const rectOf = (key, old) => R(q(`[data-r="${key}"]`)) || (old && old[key]) || null;
+// Cache l'élément d'arrivée pendant que sa copie vole vers lui (sinon on le voit avant l'animation).
+function hold(key, ms){
+  const n = q(`[data-r="${key}"]`);
+  if(!n || !FX || FX.reduced()) return;
+  n.style.opacity = '0';
+  setTimeout(() => { n.style.opacity = ''; }, ms);
+}
 function seatRect(k, v, old){ return rectOf('seat:' + k, old); }
 function bankRect(k, old){ return rectOf('bank:' + k, old); }
 function handRect(k, v, old){ return k===v.me ? rectOf('hand', old) : seatRect(k, v, old); }
@@ -874,6 +881,7 @@ function vfx(v, prev, old){
     } else if(e.t==='prop'){
       const from = mine ? (old && old['card:' + e.card]) || rectOf('hand', old) : seatRect(e.who, v, old);
       const to = rectOf('card:' + e.card) || rectOf('land:' + e.who + ':' + e.land);
+      hold('card:' + e.card, d + 650);
       at(() => FX.fly(cardHTML(e.card), from, to, { w:80, h:112 }), d);
       S('prop', vol, d / 1000);
       if(e.done){
@@ -919,6 +927,7 @@ function vfx(v, prev, old){
       const from = e.who===v.me ? rectOf('seat:' + e.who, old) : seatRect(e.who, v, old), toBank = bankRect(e.to, old);
       const coins = e.moved.filter(m => m.to==='bank').reduce((s, m) => s + E.card(m.id).v, 0);
       if(coins) at(() => FX.coins(from, toBank, Math.min(14, 2 + coins), { gap:35 }).then(() => FX.float(toBank, '+' + e.total, '#e9b949')), d);
+      e.moved.filter(m => m.to==='prop').forEach((m, i) => hold('card:' + m.id, d + 150 + i * 160 + 650));
       e.moved.filter(m => m.to==='prop').forEach((m, i) => at(() => FX.fly(cardHTML(m.id), (old && old['card:' + m.id]) || from, rectOf('card:' + m.id) || seatRect(e.to, v, old), { w:80, h:112 }), d + 150 + i * 160));
       if(!e.moved.length) at(() => FX.float(from, 'Rien à donner', '#c9b39e'), d);
       else at(() => FX.float(from, '−' + e.total, '#ff9a8a'), d + 100);
@@ -926,6 +935,7 @@ function vfx(v, prev, old){
       t += 600;
     } else if(e.t==='resolved'){
       const props = e.moved || [];
+      props.forEach((m, i) => hold('card:' + m.id, d + i * 140 + 650));
       props.forEach((m, i) => at(() => FX.fly(cardHTML(m.id), (old && old['card:' + m.id]) || seatRect(m.from!=null ? m.from : e.who, v, old), rectOf('card:' + m.id) || seatRect(m.toWho!=null ? m.toWho : e.to, v, old), { w:80, h:112, lift:120 }), d + i * 140));
       if(e.ok && e.kind==='seize'){
         at(() => { FX.banner(v.players[e.to].name + ' prend les ' + ln(e.land) + ' !', '#ff8a9a', { top:30, dur:1600 }); FX.dust(seatRect(e.to, v, old), 12); FX.shake(q('.board'), 8); }, d + 200);

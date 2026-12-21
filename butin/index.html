@@ -73,7 +73,7 @@ button.die:hover{transform:translateY(-3px) rotate(-2deg)}
 button.die.held:hover{transform:translateY(calc(var(--ds)*-.25))}
 .die.held::after{content:"";position:absolute;left:50%;bottom:calc(var(--ds)*-.42);width:calc(var(--ds)*.26);height:calc(var(--ds)*.26);transform:translateX(-50%);
   background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='none' stroke='%23f0b94a' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='4' r='2.2'/%3E%3Cpath d='M10 6.2V18M5 9h10M3 12c1 4 4 6 7 6s6-2 7-6'/%3E%3C/g%3E%3C/svg%3E")}
-.die.flying{visibility:hidden}
+.die.flying,.die.flying i.on{visibility:hidden}
 .die.ghost{opacity:.25;filter:grayscale(1)}
 .die.fx{position:absolute;left:0;top:0;margin:0}
 .die.mini{--ds:22px;padding:3px;border-radius:5px;display:inline-grid;vertical-align:middle;box-shadow:0 1px 2px #0008}
