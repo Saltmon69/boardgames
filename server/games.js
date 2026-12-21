@@ -188,7 +188,24 @@ const delta = (() => {
   };
 })();
 
-const GAMES = { butin, chaudron, couronnes, expedition, neocite, senat, jade, delta };
+const safari = (() => {
+  const E = load('safari');
+  return {
+    engine:E, max:E.MAXP,
+    bots:['Kibo','Zuri','Amani'],
+    opts:o => ({ level:lvl(o), goal:pick(o && o.goal, E.GOALS, 4), climb:pick(o && o.climb, E.CLIMBS, 'classic'), pass:!!(o && o.pass===true) }),
+    newGame:(seats, o) => { const g = E.newGame(seats, { goal:o.goal, climb:o.climb, pass:o.pass }); g.level = o.level; return g; },
+    botDue:G => { const j = E.actor(G); return j >= 0 && G.players[j].bot ? j : -1; },
+    // Même attente que la page du jeu : le dé roule, l'animal saute de case en case.
+    botDelay:G => { const ev = G.ev || []; let j = ev.length - 1, extra = 0;
+      while(j > 0 && (ev[j].t==='again' || ev[j].t==='home')){ if(ev[j].t==='home') extra += 900; j--; }
+      const l = ev[j] || {};
+      return extra + (l.t==='roll' ? 900 : l.t==='move' ? 450 + 140 * (l.path || []).length + (l.from===-1 ? 400 : 0) + (l.cap ? 900 : 0) : l.t==='nomove' ? 1100 : 900); },
+    botPlay:(G, i) => play(E, G, i, E.botAction(G, i, { level:G.level ?? 1 }), () => E.fallback(G, i))
+  };
+})();
+
+const GAMES = { butin, chaudron, couronnes, expedition, neocite, senat, jade, delta, safari };
 for(const g of Object.values(GAMES)){
   g.leadOnly = g.leadOnly || (() => false);
   g.skipVersion = g.skipVersion || (() => false);
