@@ -32,9 +32,19 @@ Comme les autres jeux, avec `shared/net.js` (l'hôte garde l'état) ou le serveu
 
 Choisie d'office à 5 ou 6 compagnies (`LAYOUTS.big`) : 30 tuiles en rangées de 3, 4, 5, 6, 5, 4, 3 (6 forêts, 5 mines de fer, 6 pâturages, 6 champs, 5 houillères, 2 landes), 28 numéros, 11 ports, banque de 24 cartes par ressource, 34 cartes de progrès (20 Détectives, 5 Brevets, 3 de chaque autre). Après chaque tour, **phase de construction** : chacun des autres joueurs, dans l'ordre, peut construire ou acheter une carte de progrès (`{t:'build'}`, `{t:'buy'}`, ou `{t:'pass'}`), sans échange ni carte jouée. Les points gagnés pendant cette phase font gagner au début de son propre tour.
 
+## Extension Outre-mer (mer et navires)
+
+Option `sea:true` de `newGame` (case à cocher en solo et dans le salon, `opts.sea` côté serveur). Dispositions `LAYOUTS.sea` (2-4 joueurs) et `LAYOUTS.seabig` (5-6) : le plateau habituel devient l'île principale (`isl:0`), entourée d'une couronne de mer, puis d'une couronne où sont posées 4 ou 5 îles lointaines de 3 tuiles (`isl` 1, 2, …), les cases de mer ont `t:'sea'`.
+
+- **Navires** (`ships`, bois + laine, 15 par joueur) : `{t:'build', k:'ship', at}` sur un côté bordé de mer, à partir d'une gare/usine ou au bout de ses navires. En mise en place, `{t:'ship', e}` remplace le rail si l'on veut. Rails et navires ne se relient que par une gare ou une usine, y compris pour la Grande ligne.
+- **Comptoir** (`isles`) : la première gare posée sur une île lointaine rapporte `ISLE_VP` (1) point.
+- **Corsaire** (`pirate`, une case de mer) : `{t:'robber', h}` sur une case de mer le déplace ; pas de navire sur les côtés de sa case ; on vole à un joueur qui y a un navire.
+- La mise en place se fait sur l'île principale ; les ports sont sur ses côtes. La Concession pose 2 rails ou navires.
+- Pas de déplacement de navire dans cette version. Les bots tracent rails et navires vers le meilleur coin libre (bonus pour une île sans comptoir) ; ils ne déplacent que le Saboteur.
+
 ## Extensions envisagées
 
-Ensuite : mer et bateaux (tuiles de mer, îles, routes maritimes) ; puis une extension plus lourde de cités et d'attaques (nouvelles ressources, barbares). Chacune passe par une nouvelle entrée de `LAYOUTS` et quelques règles en plus dans le moteur.
+Ensuite : une extension plus lourde de cités et d'attaques (nouvelles ressources, barbares), par une nouvelle option et quelques règles en plus dans le moteur.
 
 ## Vérifier le moteur
 

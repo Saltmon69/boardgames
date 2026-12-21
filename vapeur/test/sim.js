@@ -142,13 +142,76 @@ const assert = require('assert');
   assert.strictEqual(E.roadLen(st, 0), 3, 'une gare adverse coupe la ligne');
 }
 
+// Extension Outre-mer : île principale, mer, îles lointaines, navires, Corsaire, comptoirs.
+for (const n of [3, 5]) {
+  const st = E.newGame(Array.from({ length: n }, (_, k) => ({ name: 'J' + k })), { sea: true });
+  const g = E.geo(st.hexes);
+  assert.strictEqual(st.layout, n >= 5 ? 'seabig' : 'sea');
+  assert.strictEqual(new Set(st.hexes.map(h => h.q + ',' + h.r)).size, st.hexes.length, 'cases distinctes');
+  const main = st.hexes.filter(h => h.isl === 0), far = st.hexes.filter(h => h.isl > 0);
+  assert.strictEqual(main.length, n >= 5 ? 30 : 19, 'île principale');
+  assert.strictEqual(far.length, n >= 5 ? 15 : 12, 'îles lointaines');
+  assert(far.every(h => h.n >= 2 && h.n <= 12 && h.t !== 'moor'), 'îles productives');
+  assert(new Set(far.map(h => h.isl)).size >= (n >= 5 ? 5 : 4), 'îles séparées');
+  // Une île lointaine ne touche jamais l'île principale.
+  st.hexes.forEach((h, i) => { if (h.isl > 0) g.hn[i].forEach(j => assert(st.hexes[j].isl !== 0, 'île collée à la principale')); });
+  assert.strictEqual(st.hexes[st.pirate].t, 'sea', 'le Corsaire part en mer');
+  assert(st.ports.every(p => g.Ed[p.e].hexes.some(h => st.hexes[h].isl === 0) && g.Ed[p.e].hexes.some(h => st.hexes[h].t === 'sea')), 'ports sur les côtes');
+  // Mise en place sur l'île principale seulement.
+  assert(E.spots(st, 0, 'settle').every(v => g.V[v].hexes.some(h => st.hexes[h].isl === 0)));
+}
+{
+  const st = E.newGame([{ name: 'A' }, { name: 'B' }], { sea: true }, () => 0.3);
+  const g = E.geo(st.hexes);
+  const sea = h => st.hexes[h].t === 'sea';
+  // Un coin de côte : une tuile de l'île principale et de la mer.
+  const v0 = E.spots(st, st.turn, 'settle').find(v => g.V[v].hexes.some(sea));
+  const p0 = st.turn;
+  assert.strictEqual(E.apply(st, p0, { t: 'settle', v: v0 }), null);
+  const se = g.V[v0].edges.find(e => g.Ed[e].hexes.some(sea) && !g.Ed[e].hexes.includes(st.pirate));
+  const le = g.V[v0].edges.find(e => !g.Ed[e].hexes.some(sea) && g.Ed[e].hexes.length > 1);
+  if (le !== undefined) assert(!E.canShip(st, p0, le), 'pas de navire en pleine terre');
+  assert.strictEqual(E.apply(st, p0, { t: 'ship', e: se }), null, 'navire en mise en place');
+  assert.strictEqual(st.ships[se], p0);
+  while (st.phase === 'setup') {
+    const k = st.turn;
+    if (st.step === 'settle') E.apply(st, k, { t: 'settle', v: E.spots(st, k, 'settle')[0] });
+    else E.apply(st, k, { t: 'road', e: E.spots(st, k, 'road')[0] });
+  }
+  st.turn = p0; st.step = 'main';
+  // Un navire prolonge la ligne ; un rail ne part pas du bout d'un navire.
+  const tip = [g.Ed[se].a, g.Ed[se].b].find(v => v !== v0);
+  const next = g.V[tip].edges.find(e => e !== se && E.canShip(st, p0, e));
+  st.players[p0].res = { w: 1, f: 0, l: 1, b: 0, c: 0 };
+  assert.strictEqual(E.apply(st, p0, { t: 'build', k: 'ship', at: next }), null);
+  assert.strictEqual(E.total(st.players[p0].res), 0, 'navire payé');
+  assert.strictEqual(E.roadLen(st, p0) >= 2, true, 'les navires comptent dans la ligne');
+  // Corsaire : sur une case de mer, il bloque les navires de ses côtés.
+  const ph = g.Ed[next].hexes.find(sea);
+  st.step = 'robber'; st.after = 'main';
+  assert.strictEqual(E.apply(st, p0, { t: 'robber', h: ph, from: -1 }), null);
+  assert.strictEqual(st.pirate, ph);
+  assert(g.he[ph].every(e => !E.canShip(st, p0, e)), 'pas de navire autour du Corsaire');
+  // Comptoir : première gare sur une île lointaine.
+  const fv = g.V.findIndex((v, k) => E.isleOf(st, k) > 0 && E.freeSpot(st, k));
+  const near = g.V[fv].edges.find(e => g.Ed[e].hexes.some(sea));
+  st.ships[near] = p0;
+  st.players[p0].res = { w: 1, f: 1, l: 1, b: 1, c: 0 };
+  const vp0 = E.publicVP(st, p0);
+  assert.strictEqual(E.apply(st, p0, { t: 'build', k: 'settle', at: fv }), null);
+  assert.strictEqual(E.publicVP(st, p0), vp0 + 1 + E.ISLE_VP, 'gare + comptoir');
+  assert.strictEqual(st.isles[E.isleOf(st, fv)], p0);
+  const v = E.view(st, 1);
+  assert(v.ships && v.pirate === ph && v.isles);
+}
+
 // Parties simulées entre bots : ressources conservées, jamais bloquées.
 const N = +(process.argv[2] || 40);
-let turns = 0, wins = [0, 0, 0, 0, 0, 0], stuck = 0;
+let turns = 0, wins = [0, 0, 0, 0, 0, 0], stuck = 0, shipsBuilt = 0, isles = 0;
 const sumAll = st => E.RES.reduce((n, r) => n + st.bank[r] + st.players.reduce((m, p) => m + p.res[r], 0), 0);
 for (let gi = 0; gi < N; gi++) {
-  const n = 2 + (gi % 5), lv = gi % 3;
-  const st = E.newGame(Array.from({ length: n }, (_, k) => ({ name: 'Bot' + k, bot: true })));
+  const n = 2 + (gi % 5), lv = gi % 3, sea = gi % 2 === 1;
+  const st = E.newGame(Array.from({ length: n }, (_, k) => ({ name: 'Bot' + k, bot: true })), { sea });
   const T0 = sumAll(st);
   let steps = 0;
   while (st.phase !== 'over' && steps < 20000) {
@@ -176,9 +239,13 @@ for (let gi = 0; gi < N; gi++) {
     assert.strictEqual(s + p.left.settle, E.PIECES.settle);
     assert.strictEqual(c + p.left.city, E.PIECES.city);
     assert.strictEqual(Object.values(st.roads).filter(x => x === k).length + p.left.road, E.PIECES.road);
+    assert.strictEqual(Object.values(st.ships).filter(x => x === k).length + p.left.ship, E.PIECES.ship);
   });
+  // Jamais un rail et un navire sur le même côté, jamais un navire hors de la mer.
+  Object.keys(st.ships).forEach(e => { assert(st.roads[e] === undefined); assert(E.geo(st.hexes).Ed[+e].hexes.some(h => st.hexes[h].t === 'sea')); });
+  shipsBuilt += Object.keys(st.ships).length; isles += Object.keys(st.isles).length;
   E.view(st, 0);
 }
-console.log(N + ' parties : ' + (N - stuck) + ' terminées, ' + stuck + ' trop longues (> 400 tours), ' + Math.round(turns / Math.max(1, N - stuck)) + ' tours en moyenne. Victoires par place : ' + wins.join(' / '));
+console.log(N + ' parties : ' + (N - stuck) + ' terminées, ' + stuck + ' trop longues (> 400 tours), ' + Math.round(turns / Math.max(1, N - stuck)) + ' tours en moyenne. Victoires par place : ' + wins.join(' / ') + '. Outre-mer : ' + shipsBuilt + ' navires, ' + isles + ' comptoirs.');
 assert(stuck <= Math.ceil(N / 10), 'trop de parties sans fin');
 console.log('Tout est bon.');

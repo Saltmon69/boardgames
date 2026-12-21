@@ -44,6 +44,9 @@ header .sp{flex:1}
 .msg{padding:8px 12px;border-radius:10px;background:#0006;margin:8px 0}
 .msg.err{color:var(--bad);border:1px solid #ff7a6a55}
 label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+label.check{display:flex;align-items:center;gap:8px;color:var(--ink,#efe4cc);cursor:pointer;margin:12px 0}
+label.check input{width:20px;height:20px;flex:0 0 auto;accent-color:#c8963e}
+.btn.on{outline:2px solid #ffd36a;outline-offset:1px}
 input,select{width:100%;font:600 16px 'Source Serif 4',serif;color:var(--ink);background:#120e0b;border:1px solid var(--line);border-radius:9px;padding:8px 10px}
 .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .row>*{flex:1}
@@ -95,6 +98,7 @@ ul.seats li span:first-child{flex:1;font-weight:800}
 .port circle{fill:#efe4cc;stroke:#6b4a2a;stroke-width:2}
 .port text{font:800 10px 'Source Serif 4',serif;text-anchor:middle;dominant-baseline:central;fill:#2a1d12}
 .tg{fill:#c8963e55;stroke:#ffd36a;stroke-width:2.5;animation:tg 1.1s infinite;pointer-events:none}
+.tge.sea{stroke:#9fe0ff}
 .tge{stroke:#ffd36a;stroke-width:5;stroke-dasharray:6 5;stroke-linecap:round;opacity:.9;animation:tge 1.1s infinite;pointer-events:none}
 @keyframes tg{50%{fill:#ffd36a99;stroke:#fff}}
 @keyframes tge{50%{stroke:#fff}}
@@ -202,6 +206,7 @@ table.res tr.win td{color:var(--brass)}
   <linearGradient id="t-fields" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ecc864"/><stop offset="1" stop-color="#c1952f"/></linearGradient>
   <linearGradient id="t-coal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d5852"/><stop offset="1" stop-color="#2f2b27"/></linearGradient>
   <linearGradient id="t-moor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a88c6a"/><stop offset="1" stop-color="#76604a"/></linearGradient>
+  <linearGradient id="t-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f5f7a"/><stop offset="1" stop-color="#1c3d52"/></linearGradient>
 </defs></svg>
 <div class="wrap">
   <header class="top">
@@ -277,10 +282,13 @@ function piece(k, col, cls){
   if(k==='settle') return `<g class="piece ${cls || ''}"><path d="M-10 8V-3L0-11L10-3V8Z" fill="${col}" ${sk}/><path d="M-3 8V2h6v6" fill="#1a120b" opacity=".55"/><path d="M-10-3H10" stroke="#fff6" stroke-width="1"/></g>`;
   return `<g class="piece ${cls || ''}"><path d="M-14 9V-3L-7-8V-3L0-8V-3L6-8V-17h6V9Z" fill="${col}" ${sk}/><path d="M-10 3h4M-2 3h4" stroke="#ffd36a" stroke-width="2.4"/><circle cx="9" cy="-21" r="2.8" fill="#d8d0c0" opacity=".7"/><circle cx="12" cy="-25" r="2" fill="#d8d0c0" opacity=".5"/></g>`;
 }
-const pieceIcon = k => k==='road' ? '<svg viewBox="-12 -12 24 24" width="18" height="18" aria-hidden="true"><path d="M-10 8L10-8" stroke="#c8963e" stroke-width="5" stroke-linecap="round"/><path d="M-10 8L10-8" stroke="#1a120b" stroke-width="5" stroke-dasharray="1.5 3.5" opacity=".6"/></svg>'
+const pieceIcon = k => k==='ship' ? `<svg viewBox="-16 -20 32 32" width="18" height="18" aria-hidden="true">${SHIP('#c8963e')}</svg>` : k==='road' ? '<svg viewBox="-12 -12 24 24" width="18" height="18" aria-hidden="true"><path d="M-10 8L10-8" stroke="#c8963e" stroke-width="5" stroke-linecap="round"/><path d="M-10 8L10-8" stroke="#1a120b" stroke-width="5" stroke-dasharray="1.5 3.5" opacity=".6"/></svg>'
   : `<svg viewBox="-16 -28 32 40" width="18" height="18" aria-hidden="true">${piece(k, '#c8963e')}</svg>`;
 // Le Saboteur : silhouette en haut-de-forme, cape au vent.
 const SABOTEUR = '<g class="sab"><ellipse cx="0" cy="13" rx="11" ry="3.5" fill="#000" opacity=".4"/><path d="M-8 13Q-10 0-3-3H3Q10 0 8 13Z" fill="#1d1712" stroke="#c8963e" stroke-width="1.3"/><path d="M-8 13Q-14 4-9-2" fill="none" stroke="#5a1a14" stroke-width="3"/><circle cy="-7" r="4.6" fill="#2e241c" stroke="#c8963e" stroke-width="1"/><path d="M-4-11V-21H4V-11Z" fill="#0d0a08" stroke="#c8963e" stroke-width="1"/><path d="M-7.5-11H7.5" stroke="#0d0a08" stroke-width="2.6"/><circle cx="1.6" cy="-7.5" r=".9" fill="#ffd36a"/></g>';
+// Un navire à vapeur (centré sur 0,0), et le Corsaire, voilier noir.
+const SHIP = col => `<path d="M-14 1H14L9 9H-9Z" fill="${col}" stroke="#1a120b" stroke-width="1.6" stroke-linejoin="round"/><path d="M-9 5H9" stroke="#1a120b" stroke-width="1" opacity=".5"/><rect x="-3" y="-9" width="6" height="10" rx="1" fill="#2a2520" stroke="#1a120b" stroke-width="1.2"/><path d="M-3-6H3" stroke="${col}" stroke-width="1.6"/><circle cx="2" cy="-13" r="3" fill="#d8d0c0" opacity=".7"/><circle cx="5" cy="-17" r="2" fill="#d8d0c0" opacity=".5"/>`;
+const CORSAIRE = '<g class="sab"><ellipse cx="0" cy="12" rx="13" ry="3" fill="#000" opacity=".35"/><path d="M-13 4H13L8 11H-8Z" fill="#1d1712" stroke="#c8963e" stroke-width="1.3" stroke-linejoin="round"/><path d="M0 4V-20" stroke="#c8963e" stroke-width="1.4"/><path d="M1-19Q12-10 1 1Z" fill="#0d0a08" stroke="#c8963e" stroke-width="1"/><path d="M-1-15Q-9-8-1-1Z" fill="#0d0a08" stroke="#c8963e" stroke-width="1"/><circle cx="5" cy="-9" r="1.6" fill="#e8dcc0"/><path d="M0-20l6 1.5-6 1.5" fill="#b3261e"/></g>';
 // Décor de chaque terrain (autour du jeton).
 const DECOR = {
   forest:'<g fill="#1f3b1a" stroke="#14260f" stroke-width="1"><path d="M-14 6L-8-8L-2 6Z"/><path d="M-3 4L3-12L9 4Z"/><path d="M6 8L11-3L16 8Z"/></g><g stroke="#3a2412" stroke-width="2"><path d="M-8 6v3M3 4v3M11 8v2"/></g>',
@@ -288,6 +296,7 @@ const DECOR = {
   pasture:'<g fill="#f4f1e6" stroke="#5b5640" stroke-width="1"><ellipse cx="-6" cy="2" rx="6" ry="4"/><ellipse cx="8" cy="5" rx="5" ry="3.4"/></g><g fill="#2a2520"><circle cx="-12" cy="0" r="2"/><circle cx="12.5" cy="3.6" r="1.7"/></g><path d="M-16 9h32" stroke="#4f7a32" stroke-width="1.4"/>',
   fields:'<g stroke="#7a5512" stroke-width="1.3" fill="none"><path d="M-12 8V-4M-6 8V-6M0 8V-7M6 8V-6M12 8V-4"/></g><g fill="#f6dc86" stroke="#7a5512" stroke-width=".8"><ellipse cx="-12" cy="-6" rx="1.8" ry="3"/><ellipse cx="-6" cy="-8" rx="1.8" ry="3"/><ellipse cx="0" cy="-9" rx="1.8" ry="3"/><ellipse cx="6" cy="-8" rx="1.8" ry="3"/><ellipse cx="12" cy="-6" rx="1.8" ry="3"/></g>',
   coal:'<path d="M-15 8L-8-5L0 2L6-8L16 8Z" fill="#26231f" stroke="#0d0b09" stroke-width="1.2"/><path d="M-4 8v-5h8v5" fill="#0d0b09"/><path d="M-6 3h12" stroke="#7a6a52" stroke-width="1.4"/><circle cx="10" cy="-12" r="3" fill="#8a847a" opacity=".6"/>',
+  sea:'<g fill="none" stroke="#8fc0d8" stroke-width="1.4" stroke-linecap="round" opacity=".55"><path d="M-14 0q3.5-3 7 0t7 0"/><path d="M0 9q3.5-3 7 0t7 0"/><path d="M-9 16q3.5-3 7 0t7 0" opacity=".6"/></g>',
   moor:'<g fill="#5a4a3a"><ellipse cx="-8" cy="5" rx="7" ry="3"/><ellipse cx="7" cy="3" rx="6" ry="2.6"/></g><g stroke="#8a5a8a" stroke-width="1.6" stroke-linecap="round"><path d="M-10 4l-2-4M-7 4l0-5M-4 4l2-4M5 2l-1-4M8 2l1-5M10 2l3-3"/></g>'
 };
 function dieSVG(n){
@@ -303,7 +312,7 @@ let NET = null;              // salon en ligne
 let botT = null;
 const UI = { flash:'', ov:null, mode:null, pick:null, rob:null, zoom:1, seen:0, hold:0, menuMsg:'', newAt:{},
   trade:{ give:E.emptyRes(), want:E.emptyRes(), bg:null, bw:null }, disc:E.emptyRes(), plenty:E.emptyRes(),
-  soloBots:+(ls('vapeur.bots') ?? 2), level:+(ls('vapeur.level') ?? 1), win:+(ls('vapeur.win') ?? 10) };
+  soloBots:+(ls('vapeur.bots') ?? 2), level:+(ls('vapeur.level') ?? 1), win:+(ls('vapeur.win') ?? 10), sea:ls('vapeur.sea')==='1', edge:'road' };
 if(!(UI.soloBots >= 1 && UI.soloBots < MAXP)) UI.soloBots = 2;
 if(!LEVELS[UI.level]) UI.level = 1;
 if(!E.WINS.includes(UI.win)) UI.win = 10;
@@ -319,7 +328,7 @@ function resetSel(){ UI.pick = null; UI.rob = null; }
 function act(a){
   UI.flash = '';
   resetSel();
-  if(a.t==='build' || a.t==='settle' || a.t==='road') UI.mode = null;
+  if(a.t==='build' || a.t==='settle' || a.t==='road' || a.t==='ship') UI.mode = null;
   if(isLocal()){
     if(!G) return;
     const err = E.apply(G, NK.seat(), a);
@@ -340,7 +349,7 @@ function changed(){
 function botDelay(G0){
   const l = G0.last || {};
   if(l.t==='prod') return 900 + Math.min(10, (l.flows || []).length) * 90;
-  return { special:700, roll:1300, build:850, robber:1000, steal:1100, discard:450, turn:900, reply:600, offer:900, title:1500, dev:1200, buy:900, bank:800, trade:1000, start:900 }[l.t] || 800;
+  return { pirate:1000, isle:1200, special:700, roll:1300, build:850, robber:1000, steal:1100, discard:450, turn:900, reply:600, offer:900, title:1500, dev:1200, buy:900, bank:800, trade:1000, start:900 }[l.t] || 800;
 }
 function scheduleBot(){
   clearTimeout(botT);
@@ -372,9 +381,9 @@ function save(){
 /* ===== Solo ===== */
 function startSolo(){
   const n = Math.max(1, Math.min(MAXP - 1, UI.soloBots));
-  ls('vapeur.bots', String(n)); ls('vapeur.level', String(UI.level)); ls('vapeur.win', String(UI.win));
+  ls('vapeur.bots', String(n)); ls('vapeur.level', String(UI.level)); ls('vapeur.win', String(UI.win)); ls('vapeur.sea', UI.sea ? '1' : '0');
   const players = [{ name:nick() || 'Ingénieur' }].concat(BOTS.slice(0, n).map(b => ({ name:b, bot:true })));
-  G = E.newGame(players, { win:UI.win }); G.gid = rid(); G.level = LEVELS[UI.level].level;
+  G = E.newGame(players, { win:UI.win, sea:UI.sea }); G.gid = rid(); G.level = LEVELS[UI.level].level;
   MODE = 'solo'; UI.ov = null; UI.hold = 0; UI.mode = null; resetSel(); UI.seen = 0;
   changed();
 }
@@ -390,8 +399,8 @@ const NK = window.TableeNet.create({
   game:'vapeur', maxPlayers:MAXP, bots:BOTS, engine:E,
   get:() => ({ G, V, NET, MODE }),
   set:o => { if('G' in o) G = o.G; if('V' in o) V = o.V; if('NET' in o) NET = o.NET; if('MODE' in o) MODE = o.MODE; },
-  extras:{ level:rec => LEVELS[rec.level] ? rec.level : 1, win:rec => E.WINS.includes(rec.win) ? rec.win : 10 },
-  newGame:seats => { const g = E.newGame(seats, { win:NET.win }); g.level = LEVELS[NET.level].level; return g; },
+  extras:{ level:rec => LEVELS[rec.level] ? rec.level : 1, win:rec => E.WINS.includes(rec.win) ? rec.win : 10, sea:rec => rec.sea===true },
+  newGame:seats => { const g = E.newGame(seats, { win:NET.win, sea:NET.sea===true }); g.level = LEVELS[NET.level].level; return g; },
   skipVersion:a => a.t==='discard' || a.t==='reply',
   resetUI:() => { UI.ov = null; UI.hold = 0; UI.mode = null; resetSel(); UI.seen = 0; },
   onLeave:() => { clearTimeout(botT); ss('vapeur.multi', null); UI.ov = null; UI.hold = 0; UI.mode = null; resetSel(); },
@@ -403,20 +412,28 @@ const { open:openRoom, leave:leaveRoom, sendAct, pushPresence, present, hostPeer
 /* ===== Règles côté page : ce que je peux faire maintenant ===== */
 const actorOf = v => v.actor!==undefined ? v.actor : v.turn;
 const myTurnFree = v => v.phase!=='over' && actorOf(v)===v.me && !(NET && NET.pending);
+const hasSea = v => v.pirate >= 0;
+// Rail ou navire, quand les deux sont possibles (mise en place, pose gratuite).
+const edgeOk = (v, k) => (v.players[v.me].left[k] || 0) > 0 && E.spots(v, v.me, k).length > 0;
+const edgeKind = v => {
+  if(!hasSea(v)) return 'road';
+  const want = UI.edge==='ship' ? 'ship' : 'road', alt = want==='ship' ? 'road' : 'ship';
+  return edgeOk(v, want) || !edgeOk(v, alt) ? want : alt;
+};
 function curMode(v){
   if(!myTurnFree(v)) return null;
-  if(v.phase==='setup') return v.step==='settle' ? 'settle' : 'road';
+  if(v.phase==='setup') return v.step==='settle' ? 'settle' : edgeKind(v);
   if(v.step==='robber') return 'robber';
-  if(v.step==='roads') return 'road';
+  if(v.step==='roads') return edgeKind(v);
   if(v.step==='main' || v.step==='special') return UI.mode;
   return null;
 }
 function targets(v, mode){
   if(!mode) return [];
-  if(mode==='robber') return v.hexes.map((h, i) => i).filter(i => i!==v.robber);
+  if(mode==='robber') return v.hexes.map((h, i) => i).filter(i => h.t==='sea' ? hasSea(v) && i!==v.pirate : i!==v.robber);
   return E.spots(v, v.me, mode);
 }
-const canBuild = (v, k) => { const me = v.players[v.me]; return me.left[k] > 0 && E.has(me.res, E.COST[k]) && E.spots(v, v.me, k).length > 0; };
+const canBuild = (v, k) => { const me = v.players[v.me]; return (me.left[k] || 0) > 0 && E.has(me.res, E.COST[k]) && E.spots(v, v.me, k).length > 0; };
 const devPlayable = (v, k) => {
   const me = v.players[v.me];
   return myTurnFree(v) && v.phase==='play' && (v.step==='roll' || v.step==='main') && !v.devPlayed && k!=='vp'
@@ -440,7 +457,7 @@ function render(){
   if(v && (!prev || prev.gid!==v.gid)) UI.seen = v.ev && v.ev.length ? v.ev[v.ev.length - 1].n : 0;
   // Pièces qui viennent d'être posées : elles « tombent » sur le plateau.
   UI.newAt = {};
-  if(v && old) (v.ev || []).forEach(e => { if(e.n > UI.seen && e.t==='build') UI.newAt[(e.k==='road' ? 'e' : 'v') + e.at] = 1; });
+  if(v && old) (v.ev || []).forEach(e => { if(e.n > UI.seen && e.t==='build') UI.newAt[(e.k==='road' || e.k==='ship' ? 'e' : 'v') + e.at] = 1; });
   if(v){
     // Choix devenus impossibles (le tour a changé, la ressource manque…) : on les oublie.
     if(UI.mode && ((v.step!=='main' && v.step!=='special') || !myTurnFree(v) || !canBuild(v, UI.mode))) UI.mode = null;
@@ -504,6 +521,7 @@ function renderMenu(){
       </div>
       <label for="win">Durée</label>
       <select id="win">${E.WINS.map(w => `<option value="${w}"${w===UI.win?' selected':''}>${WIN_NAMES[w]}</option>`).join('')}</select>
+      <label class="check"><input type="checkbox" id="sea"${UI.sea ? ' checked' : ''}> Extension Outre-mer : îles lointaines, navires et Corsaire</label>
       <button class="btn primary full" data-act="solo">Nouvelle partie</button>
       ${resume ? `<button class="btn full" data-act="resume">Reprendre la partie en cours</button>` : ''}
     </div>
@@ -542,11 +560,12 @@ function renderLobby(){
         <div><label for="lwin">Durée</label>
         <select id="lwin">${E.WINS.map(w => `<option value="${w}"${w===NET.win?' selected':''}>${WIN_NAMES[w]}</option>`).join('')}</select></div>
       </div>
+      <label class="check"><input type="checkbox" id="lsea"${NET.sea===true ? ' checked' : ''}> Extension Outre-mer : îles lointaines, navires et Corsaire</label>
       <button class="btn primary full" data-act="start" ${seats.length<2||NET.status!=='ok'?'disabled':''}>Lancer la partie</button>
       ${seats.length<2 ? '<p class="small">Il faut au moins 2 joueurs : attendez un ami ou ajoutez un bot.</p>' : ''}`;
   } else {
     const h = hostPeer();
-    body = h ? `<p>Partie de <b>${esc(h.nick)}</b>${h.win!==undefined && WIN_NAMES[h.win] ? ' · ' + esc(WIN_NAMES[h.win]) : ''}.</p><ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'La partie commence…' : 'En attente du départ donné par l\'hôte.'}</p>`
+    body = h ? `<p>Partie de <b>${esc(h.nick)}</b>${h.win!==undefined && WIN_NAMES[h.win] ? ' · ' + esc(WIN_NAMES[h.win]) : ''}${h.sea===true ? ' · Outre-mer' : ''}.</p><ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'La partie commence…' : 'En attente du départ donné par l\'hôte.'}</p>`
       : '<p class="small">En attente de l\'hôte de la partie…</p>';
   }
   $('app').innerHTML = `<div class="panel lobby">
@@ -585,11 +604,15 @@ function boardSVG(v){
       out += `<polygon points="${pts}" fill="#0005" pointer-events="none"/>`;
       out += `<g transform="translate(${f1(cx + (h.n ? -S * 0.42 : 0))} ${f1(cy + S * 0.1)}) scale(1.25)" data-r="robber">${SABOTEUR}</g>`;
     }
+    if(i===v.pirate){
+      out += `<polygon points="${pts}" fill="#0004" pointer-events="none"/>`;
+      out += `<g transform="translate(${f1(cx)} ${f1(cy + S * 0.05)}) scale(1.3)" data-r="pirate"><title>Le Corsaire : pas de navire sur les côtés de cette case</title>${CORSAIRE}</g>`;
+    }
   });
   // Ports
   v.ports.forEach(pt => {
     const e = g.Ed[pt.e], [ax, ay] = P(e.a), [bx, by] = P(e.b);
-    const h = v.hexes[e.hexes[0]], [cx, cy] = E.center(h.q, h.r).map(n => n * S);
+    const h = v.hexes[e.hexes.find(k => v.hexes[k].t!=='sea') ?? e.hexes[0]], [cx, cy] = E.center(h.q, h.r).map(n => n * S);
     const mx = (ax + bx) / 2, my = (ay + by) / 2;
     let dx = mx - cx, dy = my - cy; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
     const px = mx + dx * S * 0.62, py = my + dy * S * 0.62;
@@ -605,6 +628,13 @@ function boardSVG(v){
     const sx = ax + (bx - ax) * 0.14, sy = ay + (by - ay) * 0.14, ex = bx - (bx - ax) * 0.14, ey = by - (by - ay) * 0.14;
     out += `<g class="piece${UI.newAt['e' + k] ? ' new' : ''}" data-r="e:${k}"><line x1="${f1(sx)}" y1="${f1(sy)}" x2="${f1(ex)}" y2="${f1(ey)}" stroke="#1a120b" stroke-width="11" stroke-linecap="round"/><line x1="${f1(sx)}" y1="${f1(sy)}" x2="${f1(ex)}" y2="${f1(ey)}" stroke="${col}" stroke-width="7" stroke-linecap="round"/><line x1="${f1(sx)}" y1="${f1(sy)}" x2="${f1(ex)}" y2="${f1(ey)}" stroke="#1a120b" stroke-width="7" stroke-dasharray="1.6 4.4" opacity=".5"/></g>`;
   }
+  // Navires
+  for(const k in v.ships || {}){
+    const e = g.Ed[+k], [ax, ay] = P(e.a), [bx, by] = P(e.b);
+    let a = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
+    if(a > 90) a -= 180; if(a < -90) a += 180;
+    out += `<g class="piece${UI.newAt['e' + k] ? ' new' : ''}" data-r="e:${k}" transform="translate(${f1((ax + bx) / 2)} ${f1((ay + by) / 2)}) rotate(${f1(a)})">${SHIP(PCOL[v.ships[k]])}</g>`;
+  }
   // Gares et usines
   for(const k in v.builds){
     const [p, lvl] = v.builds[k], [x, y] = P(+k);
@@ -614,17 +644,20 @@ function boardSVG(v){
   if(mode==='robber'){
     tg.forEach(i => {
       const pts = g.hv[i].map(k => { const [x, y] = P(k), h = v.hexes[i], [cx, cy] = E.center(h.q, h.r).map(n => n * S); return f1(cx + (x - cx) * 0.9) + ',' + f1(cy + (y - cy) * 0.9); }).join(' ');
-      out += `<polygon class="tgh${UI.rob && UI.rob.h===i ? ' on' : ''}" points="${pts}" data-h="${i}" role="button" tabindex="0" aria-label="Placer le Saboteur ici"/>`;
+      out += `<polygon class="tgh${UI.rob && UI.rob.h===i ? ' on' : ''}" points="${pts}" data-h="${i}" role="button" tabindex="0" aria-label="${v.hexes[i].t==='sea' ? 'Envoyer le Corsaire ici' : 'Placer le Saboteur ici'}"/>`;
     });
-    if(UI.rob){ const h = v.hexes[UI.rob.h], [cx, cy] = E.center(h.q, h.r).map(n => n * S); out += `<g transform="translate(${f1(cx - S * 0.42)} ${f1(cy + S * 0.1)}) scale(1.25)" class="ghost" pointer-events="none">${SABOTEUR}</g>`; }
-  } else if(mode==='road'){
+    if(UI.rob){ const h = v.hexes[UI.rob.h], sea = h.t==='sea', [cx, cy] = E.center(h.q, h.r).map(n => n * S); out += `<g transform="translate(${f1(cx - (sea ? 0 : S * 0.42))} ${f1(cy + S * 0.1)}) scale(1.25)" class="ghost" pointer-events="none">${sea ? CORSAIRE : SABOTEUR}</g>`; }
+  } else if(mode==='road' || mode==='ship'){
     tg.forEach(k => {
       const e = g.Ed[k], [ax, ay] = P(e.a), [bx, by] = P(e.b);
       const sx = ax + (bx - ax) * 0.2, sy = ay + (by - ay) * 0.2, ex = bx - (bx - ax) * 0.2, ey = by - (by - ay) * 0.2;
       const on = UI.pick && UI.pick.at===k;
-      out += on ? `<line x1="${f1(sx)}" y1="${f1(sy)}" x2="${f1(ex)}" y2="${f1(ey)}" stroke="${PCOL[v.me]}" stroke-width="8" stroke-linecap="round" class="ghost" pointer-events="none"/>`
-        : `<line class="tge" x1="${f1(sx)}" y1="${f1(sy)}" x2="${f1(ex)}" y2="${f1(ey)}"/>`;
-      out += `<line class="hit" x1="${f1(sx)}" y1="${f1(sy)}" x2="${f1(ex)}" y2="${f1(ey)}" stroke-width="24" data-e="${k}" role="button" tabindex="0" aria-label="Poser un rail ici"/>`;
+      let a = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
+      if(a > 90) a -= 180; if(a < -90) a += 180;
+      out += on ? (mode==='ship' ? `<g transform="translate(${f1((ax + bx) / 2)} ${f1((ay + by) / 2)}) rotate(${f1(a)})" class="ghost" pointer-events="none">${SHIP(PCOL[v.me])}</g>`
+          : `<line x1="${f1(sx)}" y1="${f1(sy)}" x2="${f1(ex)}" y2="${f1(ey)}" stroke="${PCOL[v.me]}" stroke-width="8" stroke-linecap="round" class="ghost" pointer-events="none"/>`)
+        : `<line class="tge${mode==='ship' ? ' sea' : ''}" x1="${f1(sx)}" y1="${f1(sy)}" x2="${f1(ex)}" y2="${f1(ey)}"/>`;
+      out += `<line class="hit" x1="${f1(sx)}" y1="${f1(sy)}" x2="${f1(ex)}" y2="${f1(ey)}" stroke-width="24" data-e="${k}" role="button" tabindex="0" aria-label="${mode==='ship' ? 'Poser un navire ici' : 'Poser un rail ici'}"/>`;
     });
   } else if(mode==='settle' || mode==='city'){
     tg.forEach(k => {
@@ -647,8 +680,9 @@ function statusInfo(v){
   if(v.phase==='over') return { big:v.winner===v.me ? 'Vous dominez le réseau ferré !' : nm(v, v.winner) + ' l\'emporte', hint:'' };
   if(v.phase==='setup'){
     const second = v.si >= v.players.length;
-    if(!mine) return { big:nm(v, cur) + ' pose ' + (v.step==='settle' ? 'une gare' : 'un rail'), hint:'Mise en place : chacun pose une gare et un rail, puis une deuxième gare et un rail dans l\'ordre inverse.' };
+    if(!mine) return { big:nm(v, cur) + ' pose ' + (v.step==='settle' ? 'une gare' : hasSea(v) ? 'un rail ou un navire' : 'un rail'), hint:'Mise en place : chacun pose une gare et un rail, puis une deuxième gare et un rail dans l\'ordre inverse.' };
     if(v.step==='settle') return { big:'Posez votre ' + (second ? 'deuxième' : 'première') + ' gare', hint:UI.pick ? 'Touchez « Poser la gare », ou touchez à nouveau le même coin.' : 'Touchez un coin doré. Visez les numéros fréquents (6, 8, 5, 9 : plus de points sous le numéro) et des ressources variées.' + (second ? ' Cette gare rapporte une ressource de chaque tuile voisine.' : '') };
+    if(hasSea(v)) return { big:edgeKind(v)==='ship' ? 'Posez un navire' : 'Posez un rail', hint:'Il part de la gare que vous venez de poser. « Rail » ou « Navire » : un navire se pose sur un côté bordé de mer.' };
     return { big:'Posez un rail', hint:'Il part de la gare que vous venez de poser.' };
   }
   if(v.step==='discard'){
@@ -662,19 +696,20 @@ function statusInfo(v){
   }
   if(!mine && v.step!=='special'){
     const p = v.players[cur];
-    if(v.step==='robber') return { big:nm(v, cur) + ' déplace le Saboteur', hint:'' };
-    if(v.step==='roads') return { big:nm(v, cur) + ' pose des rails gratuits', hint:'' };
+    if(v.step==='robber') return { big:nm(v, cur) + (hasSea(v) ? ' déplace le Saboteur ou le Corsaire' : ' déplace le Saboteur'), hint:'' };
+    if(v.step==='roads') return { big:nm(v, cur) + (hasSea(v) ? ' pose des rails ou navires gratuits' : ' pose des rails gratuits'), hint:'' };
     return { big:'Au tour de ' + nm(v, cur), hint:p.bot ? 'Le bot réfléchit…' : v.offer && v.offer.from===cur ? '' : '' };
   }
   if(v.step==='roll') return { big:'À vous : lancez les dés', hint:devPlayable(v, 'knight') ? 'Vous pouvez jouer un Détective avant de lancer, pour chasser le Saboteur.' : '' };
   if(v.step==='robber'){
-    if(UI.rob){ const vs = E.victims(v, v.me, UI.rob.h); return { big:vs.length > 1 ? 'À qui voler une carte ?' : 'Placer le Saboteur ici ?', hint:vs.length ? '' : 'Personne à voler sur cette tuile.' }; }
+    if(UI.rob){ const vs = E.victims(v, v.me, UI.rob.h), sea = v.hexes[UI.rob.h].t==='sea'; return { big:vs.length > 1 ? 'À qui voler une carte ?' : sea ? 'Envoyer le Corsaire ici ?' : 'Placer le Saboteur ici ?', hint:vs.length ? '' : sea ? 'Aucun navire à piller autour de cette case.' : 'Personne à voler sur cette tuile.' }; }
+    if(hasSea(v)) return { big:'Saboteur ou Corsaire', hint:'Touchez une tuile de terre pour le Saboteur (elle ne produit plus), ou une case de mer pour le Corsaire (pas de navire sur ses côtés). Vous volez une carte à un joueur installé autour.' };
     return { big:'Déplacez le Saboteur', hint:'Touchez une tuile : elle ne produira plus tant qu\'il y reste, et vous volez une carte au hasard à un joueur installé autour.' };
   }
-  if(v.step==='roads') return { big:'Rails gratuits : ' + v.free, hint:UI.pick ? 'Touchez « Poser le rail », ou le même côté à nouveau.' : 'Touchez un côté doré.' };
+  if(v.step==='roads') return { big:(hasSea(v) ? 'Rails ou navires gratuits : ' : 'Rails gratuits : ') + v.free, hint:UI.pick ? 'Touchez « Poser le rail », ou le même côté à nouveau.' : 'Touchez un côté doré.' };
   const s = v.dice ? 'Dés : ' + (v.dice[0] + v.dice[1]) + '. ' : '';
   if(UI.mode){
-    const n = { road:'votre rail', settle:'votre gare', city:'votre usine' }[UI.mode];
+    const n = { road:'votre rail', ship:'votre navire', settle:'votre gare', city:'votre usine' }[UI.mode];
     return { big:UI.pick ? 'Construire ici ?' : 'Où poser ' + n + ' ?', hint:UI.pick ? 'Touchez « Construire », ou le même endroit à nouveau.' : UI.mode==='city' ? 'Touchez une de vos gares : elle devient une usine (2 points, double production).' : 'Touchez un emplacement doré.' };
   }
   return { big:'Construisez, échangez, puis terminez', hint:s + 'Points : ' + me.vpAll + ' / ' + v.win + '.' };
@@ -703,8 +738,11 @@ function barHTML(v){
   const b = [];
   if(v.phase==='over'){ if(UI.ov==='closed') b.push('<button class="btn primary" data-act="openov">Voir les scores</button>'); return b.join(''); }
   if(!myTurnFree(v)) return '';
+  // Rail ou navire (mise en place, pose gratuite) : deux boutons pour choisir.
+  const edgeBtns = () => hasSea(v) ? ['road', 'ship'].map(k => `<button class="btn small${edgeKind(v)===k ? ' on' : ''}" data-act="edge" data-k="${k}" aria-pressed="${edgeKind(v)===k}" ${edgeOk(v, k) ? '' : 'disabled'}>${pieceIcon(k)} ${k==='ship' ? 'Navire' : 'Rail'}</button>`).join('') : '';
   if(v.phase==='setup'){
-    if(UI.pick) b.push(`<button class="btn primary" data-act="confirm">${v.step==='settle' ? 'Poser la gare' : 'Poser le rail'}</button>`);
+    if(UI.pick) b.push(`<button class="btn primary" data-act="confirm">${v.step==='settle' ? 'Poser la gare' : UI.pick.k==='ship' ? 'Poser le navire' : 'Poser le rail'}</button>`);
+    if(v.step==='road') b.push(edgeBtns());
     return b.join('');
   }
   if(v.step==='roll'){
@@ -716,12 +754,13 @@ function barHTML(v){
     if(UI.rob){
       const vs = E.victims(v, v.me, UI.rob.h);
       if(vs.length) vs.forEach(k => b.push(`<button class="btn primary" data-act="rob" data-k="${k}">Voler à ${nm(v, k)} (${v.players[k].n} cartes)</button>`));
-      else b.push('<button class="btn primary" data-act="rob" data-k="-1">Placer le Saboteur</button>');
+      else b.push(`<button class="btn primary" data-act="rob" data-k="-1">${v.hexes[UI.rob.h].t==='sea' ? 'Envoyer le Corsaire' : 'Placer le Saboteur'}</button>`);
     }
     return b.join('');
   }
   if(v.step==='roads'){
-    if(UI.pick) b.push('<button class="btn primary" data-act="confirm">Poser le rail</button>');
+    if(UI.pick) b.push(`<button class="btn primary" data-act="confirm">${UI.pick.k==='ship' ? 'Poser le navire' : 'Poser le rail'}</button>`);
+    b.push(edgeBtns());
     b.push('<button class="btn small" data-act="done">Arrêter là</button>');
     return b.join('');
   }
@@ -732,8 +771,8 @@ function barHTML(v){
     return b.join('');
   }
   const me = v.players[v.me];
-  ['road', 'settle', 'city'].forEach(k => {
-    const label = { road:'Rail', settle:'Gare', city:'Usine' }[k];
+  (hasSea(v) ? ['road', 'ship', 'settle', 'city'] : ['road', 'settle', 'city']).forEach(k => {
+    const label = { road:'Rail', ship:'Navire', settle:'Gare', city:'Usine' }[k];
     b.push(`<button class="btn" data-act="mode" data-k="${k}" ${canBuild(v, k) ? '' : 'disabled'} title="${me.left[k]} en réserve">${pieceIcon(k)} ${label} <span class="cost">${costHTML(k)}</span></button>`);
   });
   b.push(`<button class="btn" data-act="buy" ${E.has(me.res, E.COST.dev) && v.deck ? '' : 'disabled'} title="Carte de progrès">🂠 Carte <span class="cost">${costHTML('dev')}</span></button>`);
@@ -765,6 +804,7 @@ function renderGame(v){
     return `<div class="seat${k===v.turn && v.phase!=='over' ? ' cur' : ''}${k===v.me ? ' me' : ''}" style="--pc:${PCOL[k]}" data-r="seat:${k}">
       <div class="l1"><span class="nm">${esc(p.name)}${k===v.me ? ' (vous)' : ''}</span>${tags}<span class="vp" title="Points${k===v.me ? ' (avec vos Brevets secrets)' : ' visibles'}">${vpTxt}</span></div>
       <div class="l2"><span title="Cartes ressources">🂠 ${p.n}</span><span title="Cartes de progrès">✦ ${p.devN}</span><span title="Détectives joués">🕵 ${p.knights}</span><span title="Plus longue ligne">🛤 ${v.lens[k] || 0}</span>
+      ${(() => { const n = Object.values(v.isles || {}).filter(x => x===k).length; return n ? `<span class="badge gold" title="Comptoirs sur les îles lointaines : +${n * E.ISLE_VP}">⚓ ${n}</span>` : ''; })()}
       ${v.longest===k ? '<span class="badge gold" title="Grande ligne : +2">Grande ligne</span>' : ''}${v.army===k ? '<span class="badge gold" title="Agence de détectives : +2">Agence</span>' : ''}</div></div>`;
   }).join('');
   const bank = E.RES.map(r => `<span title="${E.RES_NAMES[r]}">${resSVG(r)}${v.bank[r]}</span>`).join('');
@@ -790,10 +830,12 @@ function renderGame(v){
         <div class="box2"><h3>Journal</h3><ul class="log">${v.log.slice(-7).reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>
         <div class="box2 costs"><h3>Coûts · objectif ${v.win} points</h3>
           <div><span>${pieceIcon('road')} Rail</span>${costHTML('road')}</div>
+          ${hasSea(v) ? `<div><span>${pieceIcon('ship')} Navire</span>${costHTML('ship')}</div>` : ''}
           <div><span>${pieceIcon('settle')} Gare · 1 pt</span>${costHTML('settle')}</div>
           <div><span>${pieceIcon('city')} Usine · 2 pts</span>${costHTML('city')}</div>
           <div><span>🂠 Carte de progrès</span>${costHTML('dev')}</div>
-          <div class="small"><span>Grande ligne (5 rails et +) · Agence (3 Détectives et +)</span><b>+2</b></div></div>
+          <div class="small"><span>Grande ligne (5 ${hasSea(v) ? 'rails ou navires' : 'rails'} et +) · Agence (3 Détectives et +)</span><b>+2</b></div>
+          ${hasSea(v) ? `<div class="small"><span>⚓ Comptoir : 1re gare sur une île lointaine</span><b>+${E.ISLE_VP}</b></div>` : ''}</div>
       </aside>
     </div>`;
 }
@@ -892,7 +934,13 @@ function rulesHTML(){
     <li><b>Grande ligne</b> : la plus longue ligne continue de rails, 5 au moins. Il faut la dépasser pour la prendre ; une gare adverse posée au milieu la coupe.</li>
     <li><b>Agence de détectives</b> : le plus de Détectives joués, 3 au moins. Il faut en avoir plus que le détenteur pour la prendre.</li></ul>
   <h3>À 5 ou 6 joueurs</h3><p>Le plateau passe à 30 tuiles (2 landes) et 11 ports ; la banque a 24 cartes de chaque ressource et il y a 34 cartes de progrès (20 Détectives, 3 Concessions, 3 Subventions, 3 Cartels). Après le tour de chaque joueur vient une <b>phase de construction</b> : chacun des autres, dans l'ordre, peut construire ou acheter une carte de progrès avec ses cartes, sans échanger ni jouer de carte. Les points gagnés là comptent au début de son propre tour.</p>
-  <h3>Au toucher</h3><p>Choisissez « Rail », « Gare » ou « Usine » : les emplacements possibles s'allument en doré. Touchez-en un pour voir l'aperçu, puis « Construire » (ou touchez-le une deuxième fois). « + » et « − » zooment le plateau.</p>
+  <h3>Extension Outre-mer</h3><p>À cocher avant la partie (en solo ou dans le salon). Le plateau habituel devient l'<b>île principale</b>, entourée d'un bras de mer, puis d'<b>îles lointaines</b> riches en fer et en charbon. La mise en place se fait sur l'île principale.</p><ul>
+    <li><b>Navire</b> ${costHTML('ship')} : sur un côté bordé de mer (les côtes acceptent un rail ou un navire). Il part d'une de vos gares ou usines, ou prolonge une ligne de navires. Rails et navires ne se relient que par une gare ou une usine. Une gare peut se poser au bout d'une ligne de navires. Réserve : 15 navires.</li>
+    <li><b>Comptoir</b> : la première gare posée sur chaque île lointaine rapporte ${E.ISLE_VP} point à sa compagnie.</li>
+    <li><b>Grande ligne</b> : rails et navires comptent ensemble (on passe de l'un à l'autre par une de vos gares).</li>
+    <li><b>Le Corsaire</b> croise sur la mer. Sur un 7 ou avec un Détective, déplacez au choix le Saboteur (sur une tuile de terre) ou le Corsaire (sur une case de mer) : aucun navire ne se pose sur les côtés de sa case, et vous volez une carte à un joueur qui y a un navire.</li>
+    <li>La Concession permet de poser 2 rails ou navires gratuits.</li></ul>
+  <h3>Au toucher</h3><p>Choisissez « Rail », « Navire », « Gare » ou « Usine » : les emplacements possibles s'allument en doré. Touchez-en un pour voir l'aperçu, puis « Construire » (ou touchez-le une deuxième fois). « + » et « − » zooment le plateau.</p>
   <p class="small">Règles inspirées d'un jeu de colonisation sur plateau hexagonal existant, avec un nom, un thème et des visuels propres à Tablée.</p>
   <button class="btn primary full" data-act="closerules">Compris</button></div>`;
 }
@@ -944,11 +992,19 @@ function vfx(v, prev, old){
       });
       t += 500 + Math.min(14, e.flows.length) * 90;
     } else if(e.t==='build'){
-      const key = (e.k==='road' ? 'e:' : 'v:') + e.at;
-      at(() => { const r = rectOf(key); FX.sparkles(r, null, e.k==='road' ? 8 : 14, { radius:e.k==='city' ? 70 : 45 }); if(e.k==='city') FX.steam(r, 6); }, d + 150);
-      S0(e.k==='road' ? 'road' : e.k, vol, d / 1000);
+      const edge = e.k==='road' || e.k==='ship', key = (edge ? 'e:' : 'v:') + e.at;
+      at(() => { const r = rectOf(key); FX.sparkles(r, null, edge ? 8 : 14, { radius:e.k==='city' ? 70 : 45 }); if(e.k==='city' || e.k==='ship') FX.steam(r, e.k==='ship' ? 3 : 6); }, d + 150);
+      S0(edge ? 'road' : e.k, vol, d / 1000);
       if(e.got) E.RES.forEach(r => { for(let n = 0; n < e.got[r]; n++) at(() => FX.fly(flyRes(r), rectOf(key), toRes(v, e.who, r, old), { w:26 }), d + 400 + n * 80); });
-      t += e.k==='road' ? 350 : 600;
+      t += edge ? 350 : 600;
+    } else if(e.t==='pirate'){
+      at(() => { const r = rectOf('pirate'); FX.steam(r, 8, '#5a6a78'); }, d);
+      S0('robber', 1, d / 1000);
+      t += 700;
+    } else if(e.t==='isle'){
+      at(() => { FX.banner('Comptoir outre-mer : ' + v.players[e.who].name, '#9fe0ff', { top:34, dur:1700 }); FX.sparkles(rectOf('v:' + e.at), null, 16, { radius:60 }); }, d + 300);
+      S0('title', 0.8, (d + 300) / 1000);
+      t += 800;
     } else if(e.t==='robber'){
       at(() => { const r = rectOf('robber'); FX.steam(r, 10, '#6a6058'); }, d);
       S0('robber', 1, d / 1000);
@@ -1023,12 +1079,12 @@ function confirm(){
   const v = view();
   if(!v || !UI.pick) return;
   const { k, at } = UI.pick;
-  if(v.phase==='setup') return act(k==='settle' ? { t:'settle', v:at } : { t:'road', e:at });
+  if(v.phase==='setup') return act(k==='settle' ? { t:'settle', v:at } : { t:k==='ship' ? 'ship' : 'road', e:at });
   act({ t:'build', k, at });
 }
 function pickRob(h){
   const v = view();
-  if(!v || curMode(v)!=='robber' || h===v.robber) return;
+  if(!v || curMode(v)!=='robber' || !targets(v, 'robber').includes(h)) return;
   if(UI.rob && UI.rob.h===h){ const vs = E.victims(v, v.me, h); if(vs.length <= 1) return act({ t:'robber', h, from:vs.length ? vs[0] : -1 }); }
   UI.rob = { h };
   if(SFX) SFX.play('tick');
@@ -1070,6 +1126,7 @@ document.addEventListener('click', e => {
     case 'end': UI.mode = null; return act({ t:'end' });
     case 'done': return act({ t:'done' });
     case 'pass': UI.mode = null; return act({ t:'pass' });
+    case 'edge': UI.edge = b.dataset.k==='ship' ? 'ship' : 'road'; UI.pick = null; if(SFX) SFX.play('pick'); return render();
     case 'buy': return act({ t:'buy' });
     case 'rob': { if(!UI.rob) return; const k = +b.dataset.k; return act({ t:'robber', h:UI.rob.h, from:k }); }
     case 'trade': UI.ov = 'trade'; UI.mode = null; UI.pick = null; return render();
@@ -1096,6 +1153,7 @@ document.addEventListener('click', e => {
       const nb = $('nbots'); if(nb) UI.soloBots = +nb.value;
       const lv = $('level'); if(lv) UI.level = +lv.value;
       const w = $('win'); if(w) UI.win = +w.value;
+      const se = $('sea'); if(se) UI.sea = se.checked;
       if(NET) leaveRoom();
       UI.counted = null;
       return startSolo();
@@ -1107,7 +1165,7 @@ document.addEventListener('click', e => {
     }
     case 'create': {
       const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur'; ls(NICK, nk);
-      return openRoom({ code:newCode(), nick:nk, host:true, bots:0, level:UI.level, win:UI.win });
+      return openRoom({ code:newCode(), nick:nk, host:true, bots:0, level:UI.level, win:UI.win, sea:UI.sea });
     }
     case 'quit':
       if(MODE==='solo'){ clearTimeout(botT); G = null; MODE = 'menu'; UI.ov = null; UI.hold = 0; UI.mode = null; resetSel(); return render(); }
@@ -1147,6 +1205,8 @@ document.addEventListener('change', e => {
   if(e.target.id==='win'){ UI.win = +e.target.value; ls('vapeur.win', String(UI.win)); }
   if(e.target.id==='llevel' && NET && (NET.host || NET.lead)){ NET.level = +e.target.value; save(); pushPresence(); }
   if(e.target.id==='lwin' && NET && (NET.host || NET.lead)){ NET.win = +e.target.value; save(); pushPresence(); }
+  if(e.target.id==='sea'){ UI.sea = e.target.checked; ls('vapeur.sea', UI.sea ? '1' : '0'); }
+  if(e.target.id==='lsea' && NET && (NET.host || NET.lead)){ NET.sea = e.target.checked; save(); pushPresence(); }
 });
 
 // Victoires en solo, comptées une fois par partie.
@@ -1164,7 +1224,7 @@ setInterval(() => {
   try{
     const qp = new URLSearchParams(location.search), inv = (qp.get('join') || qp.get('create') || '').toUpperCase();
     if(/^[A-Z0-9]{4}$/.test(inv)){
-      if(!rec || rec.code!==inv) rec = { code:inv, nick:nick() || 'Joueur', host:qp.has('create'), bots:0, level:UI.level, win:UI.win };
+      if(!rec || rec.code!==inv) rec = { code:inv, nick:nick() || 'Joueur', host:qp.has('create'), bots:0, level:UI.level, win:UI.win, sea:UI.sea };
       history.replaceState(null, '', location.pathname);
     }
   }catch(e){}
