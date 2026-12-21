@@ -188,7 +188,21 @@ const delta = (() => {
   };
 })();
 
-const GAMES = { butin, chaudron, couronnes, expedition, neocite, senat, jade, delta };
+const odyssee = (() => {
+  const E = load('odyssee');
+  return {
+    engine:E, max:E.MAXP,
+    bots:['Camille Lys','Basile Ocre','Nina Fresque','Oscar Fusain','Léa Pastel'],
+    opts:o => ({ level:lvl(o) }),
+    newGame:(seats, o) => { const g = E.newGame(seats); g.level = o.level; return g; },
+    botDue:G => { const j = E.actor(G); return j >= 0 && G.players[j].bot ? j : -1; },
+    // Même attente que la page du jeu : la roue tourne, le pion avance, la carte s'affiche (calculé par le moteur).
+    botDelay:G => E.pace(G),
+    botPlay:(G, i) => play(E, G, i, E.botAction(G, i, { level:G.level ?? 1 }), () => E.fallback(G, i))
+  };
+})();
+
+const GAMES = { butin, chaudron, couronnes, expedition, neocite, senat, jade, delta, odyssee };
 for(const g of Object.values(GAMES)){
   g.leadOnly = g.leadOnly || (() => false);
   g.skipVersion = g.skipVersion || (() => false);
