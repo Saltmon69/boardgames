@@ -256,6 +256,22 @@ const vapeur = (() => {
   };
 })();
 
+const atout = (() => {
+  const E = load('atout');
+  return {
+    engine:E, max:E.N,
+    bots:E.NAMES.bots,
+    // pair : place (dans l'ordre du salon) du partenaire du premier joueur ; les places libres sont prises par des bots.
+    opts:o => ({ level:lvl(o), target:pick(o && o.target, E.TARGETS, 1000), pair:pick(o && o.pair, [1, 2, 3], 2) }),
+    newGame:(seats, o) => { const g = E.newGame(seats, { target:o.target, pair:o.pair }); g.level = o.level; return g; },
+    botDue:G => { const j = E.actor(G); return j >= 0 && G.players[j].bot ? j : -1; },
+    // Même attente que la page du jeu : la carte glisse sur le tapis, le pli reste visible puis est ramassé.
+    botDelay:G => { const l = G.last || {}; return l.t==='card' ? (l.bel ? 1300 : 750) : ({ trick:2300, deal:1800, bid:1000, take:2100, round2:1300 })[l.t] || 900; },
+    botPlay:(G, i) => play(E, G, i, E.botAction(G, i, { level:G.level ?? 1 }), () => E.fallback(G, i)),
+    leadOnly:a => a.t==='next'
+  };
+})();
+
 const mascarade = (() => {
   const E = load('mascarade');
   const BOTS = ['Comtesse Ombrine','Signor Brunetti','Dame Opaline','Le Chevalier Noir','Marquise Velours','Don Alvise',
@@ -277,7 +293,7 @@ const mascarade = (() => {
   };
 })();
 
-const GAMES = { butin, chaudron, couronnes, expedition, neocite, senat, jade, delta, odyssee, safari, 'groupe-b':groupeB, vapeur, mascarade };
+const GAMES = { butin, chaudron, couronnes, expedition, neocite, senat, jade, delta, odyssee, safari, 'groupe-b':groupeB, vapeur, atout, mascarade };
 for(const g of Object.values(GAMES)){
   g.leadOnly = g.leadOnly || (() => false);
   g.skipVersion = g.skipVersion || (() => false);

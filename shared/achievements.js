@@ -16,6 +16,7 @@ const GAMES = [
   { id:'jade', name:'Jade', icon:'🀄' }, { id:'delta', name:'Delta', icon:'🔺' },
   { id:'odyssee', name:'Odyssée', icon:'🎨' }, { id:'safari', name:'Safari', icon:'🦓' },
   { id:'groupe-b', name:'Groupe B', icon:'🏁' }, { id:'vapeur', name:'Vapeur', icon:'🚂' },
+  { id:'atout', name:'Atout', icon:'♥️' },
   { id:'mascarade', name:'Mascarade', icon:'🎭' }
 ];
 const gameOf = id => GAMES.find(g => g.id===id) || { id, name:id, icon:'🎲' };

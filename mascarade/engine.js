@@ -135,6 +135,7 @@
   function finish(st, side) {
     st.phase = 'over'; st.side = side; st.step = 'over'; st.endsAt = 0;
     st.winners = st.players.map((p, k) => k).filter(k => team(st.players[k].role) === side);
+    st.places = st.players.map(p => team(p.role) === side ? 1 : 2);   // profils : tout le camp gagnant est premier
     pub(st, { t: 'end', side, roles: st.players.map(p => p.role) });
   }
   // Après des morts : le Duelliste tire d'abord, puis on regarde si un camp a gagné.
