@@ -588,7 +588,7 @@ function rulesHTML(){
   <h3>But</h3><p>Avoir le moins de points possible. La partie s'arrête à la fin de la manche où un joueur atteint le seuil choisi (100 ou 50 points), ou après une seule manche. Le plus petit total gagne.</p>
   <h3>Les ingrédients</h3><p>150 cartes valant de −2 à 12 : 5 cartes −2, 10 cartes −1, 15 cartes 0 et 10 cartes de chaque valeur de 1 à 12.</p>
   <div class="fams">${[-2, 0, 2, 6, 11].map(v => faceCard(v)).join('')}</div><ul>${fam}</ul>
-  <h3>Mise en place</h3><p>Chacun reçoit 12 cartes face cachée, en 3 rangées de 4 colonnes, et en retourne 2. Une carte va dans le chaudron (la défausse). À la première manche, celui dont les 2 cartes valent le plus commence ; ensuite, c'est celui qui a fini la manche précédente.</p>
+  <h3>Mise en place</h3><p>Chacun reçoit 12 cartes face cachée, en 3 rangées de 4 colonnes, et en retourne 2. Une carte va dans le chaudron (la défausse). À chaque manche, celui dont les 2 cartes valent le plus commence ; à égalité, c'est le premier dans l'ordre de la table.</p>
   <h3>Un tour</h3><ol>
     <li><b>Prendre la carte du chaudron</b> : on doit l'échanger avec une carte de sa grille (visible ou cachée). La carte remplacée part au chaudron, face visible.</li>
     <li><b>Ou piocher</b> : on regarde la carte, puis soit on l'échange avec une carte de sa grille, soit on la jette au chaudron et on retourne une de ses cartes cachées.</li></ol>

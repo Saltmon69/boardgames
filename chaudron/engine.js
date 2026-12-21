@@ -48,7 +48,7 @@
       ver: 0, phase: 'reveal', round: 0, target: TARGETS.includes(opts.target) ? opts.target : 100,
       players: players.map(p => ({ name: String(p.name || 'Joueur').slice(0, 20), bot: !!p.bot, pid: p.pid || null, sub: false, grid: [], score: 0, closed: 0 })),
       deck: [], discard: [], turn: 0, step: 'draw', hand: null, from: null,
-      closer: -1, left: 0, starter: -1, last: null, results: null, ranking: null, log: []
+      closer: -1, left: 0, last: null, results: null, ranking: null, log: []
     };
     dealRound(st, rng);
     return st;
@@ -61,7 +61,6 @@
     st.players.forEach(p => { p.grid = []; for (let k = 0; k < SIZE; k++) p.grid.push({ v: st.deck.pop(), up: false }); });
     st.discard.push(st.deck.pop());
     st.phase = 'reveal'; st.step = 'draw'; st.hand = null; st.from = null;
-    st.starter = st.closer; // celui qui a fini la manche précédente commence (sinon : plus grosse somme)
     st.closer = -1; st.left = 0; st.results = null; st.last = { t: 'deal' };
     st.log.push('Manche ' + st.round + ' : chacun retourne 2 cartes.');
     if (st.log.length > 30) st.log.splice(0, st.log.length - 30);
@@ -140,14 +139,11 @@
   }
 
   function startPlay(st) {
-    // Premier joueur : celui qui a fini la manche d'avant, sinon la plus grosse somme visible.
-    let s = st.starter;
-    if (s < 0 || s >= st.players.length) {
-      let best = -1e9;
-      st.players.forEach((p, k) => { const v = visibleSum(p); if (v > best) { best = v; s = k; } });
-    }
+    // À chaque manche, la plus grosse somme visible commence ; à égalité, le premier dans l'ordre de la table.
+    let s = 0, best = -Infinity;
+    st.players.forEach((p, k) => { const v = visibleSum(p); if (v > best) { best = v; s = k; } });
     st.phase = 'play'; st.turn = s; st.step = 'draw';
-    log(st, st.players[s].name + ' commence.');
+    log(st, st.players[s].name + ' commence (plus grosse somme : ' + best + ').');
   }
 
   /* Applique l'action a du joueur i. Renvoie null si tout va bien, sinon un message d'erreur.
