@@ -698,6 +698,13 @@ function rulesHTML(){
 /* ===== Effets visuels et sons : on rejoue en image les événements nouveaux ===== */
 const R = el => el ? el.getBoundingClientRect() : null;
 const rectOf = (key, old) => R(q(`[data-r="${key}"]`)) || (old && old[key]) || null;
+// Cache l'élément d'arrivée pendant que sa copie vole vers lui (sinon on le voit avant l'animation).
+function hold(key, ms){
+  const n = q(`[data-r="${key}"]`);
+  if(!n || !FX || FX.reduced()) return;
+  n.style.opacity = '0';
+  setTimeout(() => { n.style.opacity = ''; }, ms);
+}
 const seatRect = (k, old) => rectOf('seat:' + k, old);
 
 function vfx(v, prev, old){
@@ -715,6 +722,7 @@ function vfx(v, prev, old){
     } else if(e.t==='draw'){
       if(mine && e.tile!=null){ UI.newTile = e.tile; const el = q(`[data-r="t:${e.tile}"]`); if(el) el.classList.add('new'); clearTimeout(UI.newT); UI.newT = setTimeout(() => { UI.newTile = null; }, 2600); }
       const to = mine && e.tile!=null ? rectOf('t:' + e.tile) : seatRect(e.who, old);
+      if(mine && e.tile!=null) hold('t:' + e.tile, d + 520);
       at(() => FX.fly(tileHTML(mine ? e.tile : null, { plain:true }), rectOf('pool', old), to, { w:44, h:58, dur:520 }), d);
       S('draw', vol, d / 1000);
       t += 400;

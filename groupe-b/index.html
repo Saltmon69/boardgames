@@ -717,6 +717,13 @@ function rulesHTML(){
 /* ===== Effets visuels et sons : on rejoue en image les événements nouveaux ===== */
 const R = el => el ? el.getBoundingClientRect() : null;
 const rectOf = (key, old) => R(q(`[data-r="${key}"]`)) || (old && old[key]) || null;
+// Cache l'élément d'arrivée pendant que sa copie vole vers lui (sinon on le voit avant l'animation).
+function hold(key, ms){
+  const n = q(`[data-r="${key}"]`);
+  if(!n || !FX || FX.reduced()) return;
+  n.style.opacity = '0';
+  setTimeout(() => { n.style.opacity = ''; }, ms);
+}
 const fromSeat = (who, v, card, old) => who===v.me ? ((old && old['c:' + card]) || rectOf('hand')) : rectOf('crew:' + who, old);
 
 function vfx(v, prev, old){
@@ -738,6 +745,7 @@ function vfx(v, prev, old){
           UI.newCard = e.card;
           const el = q(`[data-r="c:${e.card}"]`); if(el) el.classList.add('new');
           clearTimeout(UI.newT); UI.newT = setTimeout(() => { UI.newCard = null; }, 2600);
+          hold('c:' + e.card, d + 480);
           at(() => FX.fly(cardHTML(e.card, { plain:true }), rectOf('deck', old), rectOf('c:' + e.card) || rectOf('hand'), { dur:480 }), d);
           S0('draw', 1, d / 1000);
         }
