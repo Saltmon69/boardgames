@@ -22,6 +22,50 @@ const assert = require('assert');
   assert.strictEqual(st.deck.length, 25);
 }
 
+// Plateau 5-6 joueurs : 30 tuiles, 2 landes, 11 ports, 34 cartes, banque de 24.
+{
+  const st = E.newGame(Array.from({ length: 5 }, (_, k) => ({ name: 'J' + k })));
+  const g = E.geo(st.hexes);
+  assert.strictEqual(st.layout, 'big');
+  assert.strictEqual(st.hexes.length, 30);
+  assert.strictEqual(new Set(st.hexes.map(h => h.q + ',' + h.r)).size, 30, 'tuiles distinctes');
+  assert.strictEqual(st.hexes.filter(h => h.t === 'moor').length, 2);
+  assert.strictEqual(st.hexes.filter(h => h.n).length, 28);
+  assert.strictEqual(st.ports.length, 11);
+  const pv = st.ports.flatMap(p => [g.Ed[p.e].a, g.Ed[p.e].b]);
+  assert.strictEqual(new Set(pv).size, 22, 'ports sur des coins distincts');
+  assert.strictEqual(st.deck.length, 34);
+  assert.strictEqual(st.bank.w, 24);
+  // Chaque tuile touche au moins 2 autres (plateau d'un seul tenant).
+  g.hn.forEach(n => assert(n.length >= 2));
+  assert.strictEqual(E.newGame([{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }]).layout, 'base');
+}
+
+// Phase de construction (5-6 joueurs) : après « Fin du tour », chacun des autres construit ou passe.
+{
+  const st = E.newGame(Array.from({ length: 5 }, (_, k) => ({ name: 'J' + k })));
+  // Mise en place rapide : chacun pose sur le premier coin et le premier côté possibles.
+  while (st.phase === 'setup') {
+    const k = st.turn;
+    if (st.step === 'settle') E.apply(st, k, { t: 'settle', v: E.spots(st, k, 'settle')[0] });
+    else E.apply(st, k, { t: 'road', e: E.spots(st, k, 'road')[0] });
+  }
+  const t0 = st.turn;
+  st.step = 'main';
+  assert.strictEqual(E.apply(st, t0, { t: 'end' }), null);
+  assert.strictEqual(st.step, 'special');
+  assert.strictEqual(st.sbp, (t0 + 1) % 5);
+  assert(E.apply(st, t0, { t: 'buy' }), 'le joueur du tour ne construit plus');
+  const k1 = st.sbp;
+  st.players[k1].res = { w: 1, f: 1, l: 0, b: 0, c: 0 };
+  assert(E.apply(st, k1, { t: 'bank', give: 'w', get: 'c' }), 'pas d\'échange pendant la phase de construction');
+  assert.strictEqual(E.apply(st, k1, { t: 'build', k: 'road', at: E.spots(st, k1, 'road')[0] }), null);
+  assert.strictEqual(E.actor(st), k1);
+  for (let n = 0; n < 4; n++) assert.strictEqual(E.apply(st, st.sbp, { t: 'pass' }), null);
+  assert.strictEqual(st.step, 'roll');
+  assert.strictEqual(st.turn, (t0 + 1) % 5);
+}
+
 // Mise en place : distance, rail collé à la gare, ordre aller-retour, ressources de la 2e gare.
 {
   const st = E.newGame([{ name: 'A' }, { name: 'B' }], {}, () => 0);
@@ -100,10 +144,10 @@ const assert = require('assert');
 
 // Parties simulées entre bots : ressources conservées, jamais bloquées.
 const N = +(process.argv[2] || 40);
-let turns = 0, wins = [0, 0, 0, 0], stuck = 0;
+let turns = 0, wins = [0, 0, 0, 0, 0, 0], stuck = 0;
 const sumAll = st => E.RES.reduce((n, r) => n + st.bank[r] + st.players.reduce((m, p) => m + p.res[r], 0), 0);
 for (let gi = 0; gi < N; gi++) {
-  const n = 2 + (gi % 3), lv = gi % 3;
+  const n = 2 + (gi % 5), lv = gi % 3;
   const st = E.newGame(Array.from({ length: n }, (_, k) => ({ name: 'Bot' + k, bot: true })));
   const T0 = sumAll(st);
   let steps = 0;

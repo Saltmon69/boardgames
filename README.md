@@ -16,7 +16,7 @@ Des jeux de société à jouer dans le navigateur, seul ou entre amis. La page d
 | Odyssée | [`odyssee/`](odyssee/) | solo contre des bots, 2 à 6 joueurs en ligne |
 | Safari | [`safari/`](safari/) | solo contre des bots, 2 à 4 joueurs en ligne |
 | Groupe B | [`groupe-b/`](groupe-b/) | solo contre des bots, 2 à 4 joueurs en ligne |
-| Vapeur | [`vapeur/`](vapeur/) | solo contre des bots, 2 à 4 joueurs en ligne |
+| Vapeur | [`vapeur/`](vapeur/) | solo contre des bots, 2 à 6 joueurs en ligne |
 
 ## Organisation
 

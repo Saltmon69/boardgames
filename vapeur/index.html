@@ -245,14 +245,14 @@ const FX = window.VapeurFX;
 const $ = id => document.getElementById(id);
 const q = s => document.querySelector(s);
 const { esc, ls, ss, rid, newCode } = window.TableeUtil;   // shared/util.js
-const BOTS = ['Lady Ashcombe','M. Fontvieille','Mme Graveline','Sir Rowan Hale'];
+const BOTS = ['Lady Ashcombe','M. Fontvieille','Mme Graveline','Sir Rowan Hale','Miss Penhallow','Don Ezequiel Vara'];
 const MAXP = E.MAXP;
 const NICK = 'vapeur.nick';
 const nick = () => (ls(NICK) || '').trim().slice(0, 20);
 const LEVELS = [ { name:'Apprentis', level:0 }, { name:'Ingénieurs', level:1 }, { name:'Magnats', level:2 } ];
 const WIN_NAMES = { 8:'Partie courte (8 points)', 10:'Partie normale (10 points)', 12:'Partie longue (12 points)' };
-// Couleurs des compagnies : vermillon, bleu de Prusse, vert anglais, ocre.
-const PCOL = ['#d0402f', '#3b78c4', '#3f9150', '#e0a526'];
+// Couleurs des compagnies : vermillon, bleu de Prusse, vert anglais, ocre, ivoire, violet.
+const PCOL = ['#d0402f', '#3b78c4', '#3f9150', '#e0a526', '#ece4d2', '#8a4fb0'];
 const DEV_DESC = { knight:'Déplacez le Saboteur et volez une carte.', vp:'1 point, gardé secret.', road:'Posez 2 rails gratuits.', plenty:'Prenez 2 ressources à la banque.', mono:'Tous vous donnent une ressource choisie.' };
 
 /* ===== Dessins ===== */
@@ -340,7 +340,7 @@ function changed(){
 function botDelay(G0){
   const l = G0.last || {};
   if(l.t==='prod') return 900 + Math.min(10, (l.flows || []).length) * 90;
-  return { roll:1300, build:850, robber:1000, steal:1100, discard:450, turn:900, reply:600, offer:900, title:1500, dev:1200, buy:900, bank:800, trade:1000, start:900 }[l.t] || 800;
+  return { special:700, roll:1300, build:850, robber:1000, steal:1100, discard:450, turn:900, reply:600, offer:900, title:1500, dev:1200, buy:900, bank:800, trade:1000, start:900 }[l.t] || 800;
 }
 function scheduleBot(){
   clearTimeout(botT);
@@ -401,13 +401,14 @@ const NK = window.TableeNet.create({
 const { open:openRoom, leave:leaveRoom, sendAct, pushPresence, present, hostPeer, lobbySeats, startOnline, broadcastViews, botify } = NK;
 
 /* ===== Règles côté page : ce que je peux faire maintenant ===== */
-const myTurnFree = v => v.phase!=='over' && v.turn===v.me && !(NET && NET.pending);
+const actorOf = v => v.actor!==undefined ? v.actor : v.turn;
+const myTurnFree = v => v.phase!=='over' && actorOf(v)===v.me && !(NET && NET.pending);
 function curMode(v){
   if(!myTurnFree(v)) return null;
   if(v.phase==='setup') return v.step==='settle' ? 'settle' : 'road';
   if(v.step==='robber') return 'robber';
   if(v.step==='roads') return 'road';
-  if(v.step==='main') return UI.mode;
+  if(v.step==='main' || v.step==='special') return UI.mode;
   return null;
 }
 function targets(v, mode){
@@ -442,7 +443,7 @@ function render(){
   if(v && old) (v.ev || []).forEach(e => { if(e.n > UI.seen && e.t==='build') UI.newAt[(e.k==='road' ? 'e' : 'v') + e.at] = 1; });
   if(v){
     // Choix devenus impossibles (le tour a changé, la ressource manque…) : on les oublie.
-    if(UI.mode && (v.step!=='main' || !myTurnFree(v) || !canBuild(v, UI.mode))) UI.mode = null;
+    if(UI.mode && ((v.step!=='main' && v.step!=='special') || !myTurnFree(v) || !canBuild(v, UI.mode))) UI.mode = null;
     const mode = curMode(v);
     if(UI.pick && (!mode || UI.pick.k!==mode || !targets(v, mode).includes(UI.pick.at))) UI.pick = null;
     if(UI.rob && mode!=='robber') UI.rob = null;
@@ -492,12 +493,12 @@ function renderMenu(){
   <div class="modes">
     <div class="panel">
       <h2>Solo</h2>
-      <p class="small">Contre 1 à ${MAXP-1} compagnies bots.</p>
+      <p class="small">Contre 1 à ${MAXP-1} compagnies bots. À 5 ou 6 compagnies, le plateau s'agrandit.</p>
       <label for="nick">Votre nom</label>
       <input id="nick" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
       <div class="row">
         <div><label for="nbots">Adversaires</label>
-        <select id="nbots">${[1,2,3].map(n => `<option value="${n}"${n===UI.soloBots?' selected':''}>${n} bot${n>1?'s':''}</option>`).join('')}</select></div>
+        <select id="nbots">${[1,2,3,4,5].map(n => `<option value="${n}"${n===UI.soloBots?' selected':''}>${n} bot${n>1?'s':''}</option>`).join('')}</select></div>
         <div><label for="level">Niveau des bots</label>
         <select id="level">${LEVELS.map((l, i) => `<option value="${i}"${i===UI.level?' selected':''}>${l.name}</option>`).join('')}</select></div>
       </div>
@@ -655,7 +656,11 @@ function statusInfo(v){
     if(need) return { big:'Défaussez ' + need + ' cartes', hint:'Vous avez plus de 7 cartes : le Saboteur vous en fait perdre la moitié.' };
     return { big:'Défausses en cours…', hint:'On attend : ' + Object.keys(v.disc).map(k => nm(v, +k)).join(', ') + '.' };
   }
-  if(!mine){
+  if(v.step==='special'){
+    if(v.sbp===v.me && !UI.mode) return { big:'Phase de construction', hint:'Après le tour de ' + nm(v, cur) + ', chacun peut construire ou acheter une carte (sans échanger). Construisez, ou passez.' };
+    if(v.sbp!==v.me) return { big:nm(v, v.sbp) + ' construit', hint:'Phase de construction après le tour de ' + nm(v, cur) + '.' };
+  }
+  if(!mine && v.step!=='special'){
     const p = v.players[cur];
     if(v.step==='robber') return { big:nm(v, cur) + ' déplace le Saboteur', hint:'' };
     if(v.step==='roads') return { big:nm(v, cur) + ' pose des rails gratuits', hint:'' };
@@ -720,7 +725,7 @@ function barHTML(v){
     b.push('<button class="btn small" data-act="done">Arrêter là</button>');
     return b.join('');
   }
-  if(v.step!=='main') return '';
+  if(v.step!=='main' && v.step!=='special') return '';
   if(UI.mode){
     if(UI.pick) b.push(`<button class="btn primary" data-act="confirm">Construire · ${costHTML(UI.mode)}</button>`);
     b.push('<button class="btn small" data-act="cancel-mode">Annuler</button>');
@@ -732,6 +737,7 @@ function barHTML(v){
     b.push(`<button class="btn" data-act="mode" data-k="${k}" ${canBuild(v, k) ? '' : 'disabled'} title="${me.left[k]} en réserve">${pieceIcon(k)} ${label} <span class="cost">${costHTML(k)}</span></button>`);
   });
   b.push(`<button class="btn" data-act="buy" ${E.has(me.res, E.COST.dev) && v.deck ? '' : 'disabled'} title="Carte de progrès">🂠 Carte <span class="cost">${costHTML('dev')}</span></button>`);
+  if(v.step==='special'){ b.push('<button class="btn primary" data-act="pass">Passer</button>'); return b.join(''); }
   b.push('<button class="btn copper" data-act="trade">⇄ Échanger</button>');
   b.push('<button class="btn primary" data-act="end">Fin du tour</button>');
   return b.join('');
@@ -885,6 +891,7 @@ function rulesHTML(){
   <h3>Titres (2 points chacun)</h3><ul>
     <li><b>Grande ligne</b> : la plus longue ligne continue de rails, 5 au moins. Il faut la dépasser pour la prendre ; une gare adverse posée au milieu la coupe.</li>
     <li><b>Agence de détectives</b> : le plus de Détectives joués, 3 au moins. Il faut en avoir plus que le détenteur pour la prendre.</li></ul>
+  <h3>À 5 ou 6 joueurs</h3><p>Le plateau passe à 30 tuiles (2 landes) et 11 ports ; la banque a 24 cartes de chaque ressource et il y a 34 cartes de progrès (20 Détectives, 3 Concessions, 3 Subventions, 3 Cartels). Après le tour de chaque joueur vient une <b>phase de construction</b> : chacun des autres, dans l'ordre, peut construire ou acheter une carte de progrès avec ses cartes, sans échanger ni jouer de carte. Les points gagnés là comptent au début de son propre tour.</p>
   <h3>Au toucher</h3><p>Choisissez « Rail », « Gare » ou « Usine » : les emplacements possibles s'allument en doré. Touchez-en un pour voir l'aperçu, puis « Construire » (ou touchez-le une deuxième fois). « + » et « − » zooment le plateau.</p>
   <p class="small">Règles inspirées d'un jeu de colonisation sur plateau hexagonal existant, avec un nom, un thème et des visuels propres à Tablée.</p>
   <button class="btn primary full" data-act="closerules">Compris</button></div>`;
@@ -985,8 +992,8 @@ function vfx(v, prev, old){
         S0('title', 1, (d + 200) / 1000);
       }
       t += 900;
-    } else if(e.t==='turn'){
-      if(e.who===v.me) at(() => S0('turn', 1), d + 150);
+    } else if(e.t==='turn' || e.t==='special'){
+      if(e.who===v.me) at(() => S0('turn', e.t==='special' ? 0.6 : 1), d + 150);
     }
   });
 }
@@ -1062,6 +1069,7 @@ document.addEventListener('click', e => {
     case 'roll': return act({ t:'roll' });
     case 'end': UI.mode = null; return act({ t:'end' });
     case 'done': return act({ t:'done' });
+    case 'pass': UI.mode = null; return act({ t:'pass' });
     case 'buy': return act({ t:'buy' });
     case 'rob': { if(!UI.rob) return; const k = +b.dataset.k; return act({ t:'robber', h:UI.rob.h, from:k }); }
     case 'trade': UI.ov = 'trade'; UI.mode = null; UI.pick = null; return render();

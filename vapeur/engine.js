@@ -28,7 +28,7 @@
 (function (root) {
   'use strict';
 
-  const MAXP = 4, MINP = 2, WIN = 10;
+  const MAXP = 6, MINP = 2, WIN = 10;
   const WINS = [8, 10, 12];             // points pour gagner : partie courte, normale, longue
   const RES = ['w', 'f', 'l', 'b', 'c'];      // bois, fer, laine, blé, charbon
   const RES_NAMES = { w: 'bois', f: 'fer', l: 'laine', b: 'blé', c: 'charbon' };
@@ -49,8 +49,21 @@
       ports: ['any', 'any', 'any', 'any', 'w', 'f', 'l', 'b', 'c'],
       dev: { knight: 14, vp: 5, road: 2, plenty: 2, mono: 2 },
       bank: 19
+    },
+    // Extension 5-6 joueurs : 30 tuiles en rangées de 3 à 6, 11 ports, banque et cartes plus fournies,
+    // et une phase de construction pour les autres joueurs après chaque tour.
+    big: {
+      rows: [3, 4, 5, 6, 5, 4, 3],
+      terrains: { forest: 6, iron: 5, pasture: 6, fields: 6, coal: 5, moor: 2 },
+      numbers: [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12],
+      ports: ['any', 'any', 'any', 'any', 'any', 'w', 'f', 'l', 'l', 'b', 'c'],
+      dev: { knight: 20, vp: 5, road: 3, plenty: 3, mono: 3 },
+      bank: 24,
+      special: true
     }
   };
+  // Disposition par défaut selon le nombre de joueurs.
+  const layoutFor = n => n >= 5 ? 'big' : 'base';
 
   function rngDefault() { return Math.random(); }
   function shuffle(a, rng) {
@@ -80,8 +93,16 @@
   const SQ3 = Math.sqrt(3);
   const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
   const center = (q, r) => [SQ3 * (q + r / 2), 1.5 * r];
-  function hexCoords(radius) {
+  function hexCoords(L) {
     const out = [];
+    if (L.rows) {
+      // Rangées centrées : la rangée r de longueur n commence en q = c - r/2 - (n-1)/2 (c = 0 ou 1/2).
+      const mid = Math.floor(L.rows.length / 2);
+      const c0 = -(-mid) / 2 - (L.rows[0] - 1) / 2, c = Math.abs(c0 % 1) ? 0.5 : 0;
+      L.rows.forEach((n, k) => { const r = k - mid, q0 = Math.round(c - r / 2 - (n - 1) / 2); for (let q = q0; q < q0 + n; q++) out.push([q, r]); });
+      return out;
+    }
+    const radius = L.radius;
     for (let r = -radius; r <= radius; r++) for (let q = Math.max(-radius, -r - radius); q <= Math.min(radius, -r + radius); q++) out.push([q, r]);
     return out;
   }
@@ -128,7 +149,7 @@
 
   /* ===== Plateau ===== */
   function makeBoard(L, R) {
-    const coords = hexCoords(L.radius);
+    const coords = hexCoords(L);
     const terr = [];
     for (const t in L.terrains) for (let k = 0; k < L.terrains[t]; k++) terr.push(t);
     let hexes = null;
@@ -165,8 +186,9 @@
   function newGame(players, opts, rng) {
     opts = opts || {};
     const R = rng || rngDefault;
-    const L = LAYOUTS[opts.layout] || LAYOUTS.base;
     const ps = players.slice(0, MAXP);
+    const layout = LAYOUTS[opts.layout] ? opts.layout : layoutFor(ps.length);
+    const L = LAYOUTS[layout];
     const { hexes, ports } = makeBoard(L, R);
     const dev = [];
     for (const k in L.dev) for (let n = 0; n < L.dev[k]; n++) dev.push(k);
@@ -176,13 +198,13 @@
     for (let k = n - 1; k >= 0; k--) order.push((first + k) % n);
     const bank = {}; RES.forEach(r => { bank[r] = L.bank; });
     const st = {
-      ver: 0, phase: 'setup', layout: opts.layout && LAYOUTS[opts.layout] ? opts.layout : 'base', win: WINS.includes(opts.win) ? opts.win : WIN,
+      ver: 0, phase: 'setup', layout, win: WINS.includes(opts.win) ? opts.win : WIN,
       players: ps.map(p => ({ name: String(p.name || 'Compagnie').slice(0, 20), bot: !!p.bot, pid: p.pid || null, sub: false,
         res: emptyRes(), dev: [], knights: 0, left: Object.assign({}, PIECES) })),
       hexes, ports, robber: hexes.findIndex(h => h.t === 'moor'),
       builds: {}, roads: {}, bank, deck: shuffle(dev, R),
       order, si: 0, first, turn: order[0], step: 'settle', lastV: -1,
-      turnNo: 0, dice: null, disc: {}, after: 'main', free: 0, devPlayed: false, acts: 0,
+      sbq: [], sbp: -1, turnNo: 0, dice: null, disc: {}, after: 'main', free: 0, devPlayed: false, acts: 0,
       offer: null, oid: 0, longest: -1, army: -1, lens: ps.map(() => 0),
       winner: null, last: { t: 'start' }, ev: [], seq: 0, log: []
     };
@@ -322,8 +344,25 @@
   function nextTurn(st) {
     st.offer = null;
     st.turn = (st.turn + 1) % st.players.length;
-    st.step = 'roll'; st.devPlayed = false; st.turnNo++; st.acts = 0; st.dice = null;
+    st.step = 'roll'; st.devPlayed = false; st.turnNo++; st.acts = 0; st.dice = null; st.sbq = []; st.sbp = -1;
     emit(st, { t: 'turn', who: st.turn });
+    checkWin(st, st.turn);   // points gagnés pendant une phase de construction : on gagne au début de son tour
+  }
+  // Phase de construction (5-6 joueurs) : après le tour d'un joueur, chacun des autres, dans l'ordre,
+  // peut construire ou acheter une carte de progrès (ni échange, ni carte jouée).
+  function startSpecial(st) {
+    const n = st.players.length;
+    st.offer = null;
+    st.sbq = [];
+    for (let k = 1; k < n; k++) st.sbq.push((st.turn + k) % n);
+    st.step = 'special'; st.sbp = st.sbq[0];
+    emit(st, { t: 'special', who: st.sbp });
+  }
+  function nextSpecial(st) {
+    st.sbq.shift();
+    if (!st.sbq.length) { nextTurn(st); return; }
+    st.sbp = st.sbq[0];
+    emit(st, { t: 'special', who: st.sbp });
   }
   function pay(st, p, cost) { RES.forEach(r => { const n = cost[r] || 0; st.players[p].res[r] -= n; st.bank[r] += n; }); }
 
@@ -372,7 +411,11 @@
       return null;
     }
 
-    if (st.turn !== i) return 'Ce n\'est pas votre tour.';
+    if (st.step === 'special') {
+      if (i !== st.sbp) return 'C\'est à ' + st.players[st.sbp].name + ' de construire.';
+      if (a.t === 'pass') { nextSpecial(st); st.ver++; return null; }
+      if (a.t !== 'build' && a.t !== 'buy') return 'Pendant la phase de construction, on peut seulement construire ou acheter une carte.';
+    } else if (st.turn !== i) return 'Ce n\'est pas votre tour.';
 
     // ----- Mise en place -----
     if (st.phase === 'setup') {
@@ -594,7 +637,8 @@
     if (a.t === 'cancel') { st.offer = null; st.ver++; return null; }
     if (a.t === 'end') {
       log(st, p.name + ' termine son tour.');
-      nextTurn(st);
+      if (LAYOUTS[st.layout] && LAYOUTS[st.layout].special && st.players.length > 2) startSpecial(st);
+      else nextTurn(st);
       st.ver++;
       return null;
     }
@@ -622,7 +666,7 @@
       hexes: st.hexes.map(h => Object.assign({}, h)), ports: st.ports.map(p => Object.assign({}, p)), robber: st.robber,
       builds: JSON.parse(JSON.stringify(st.builds)), roads: Object.assign({}, st.roads), bank: Object.assign({}, st.bank), deck: st.deck.length,
       si: st.si, order: st.order.slice(), lastV: st.lastV, turnNo: st.turnNo, dice: st.dice ? st.dice.slice() : null,
-      disc: Object.assign({}, st.disc), after: st.after, free: st.free, devPlayed: st.devPlayed,
+      disc: Object.assign({}, st.disc), after: st.after, sbp: st.sbp, sbq: (st.sbq || []).slice(), actor: actor(st), free: st.free, devPlayed: st.devPlayed,
       offer: st.offer ? JSON.parse(JSON.stringify(st.offer)) : null,
       longest: st.longest, army: st.army, lens: st.lens.slice(), winner: st.winner,
       players: st.players.map((p, k) => {
@@ -789,6 +833,18 @@
     const q = st.players[i];
     if (st.step === 'discard' && st.disc[i]) return { t: 'discard', res: discardPick(st, i, st.disc[i]) };
     if (st.offer && st.offer.from !== i && st.offer.resp[i] === undefined && st.turn !== i) return replyFor(st, i, R, level);
+    if (st.step === 'special') {
+      if (st.sbp !== i) return null;
+      // Construire ce qui est déjà payable, sans échanger.
+      for (const k of goals(st, i)) {
+        if (!has(q.res, COST[k])) continue;
+        if (level === 0 && R() < 0.4) break;
+        if (k === 'dev') return { t: 'buy' };
+        if (k === 'road') { const pl = roadPlan(st, i); if (pl && pl.e >= 0 && pl.val > -5) return { t: 'build', k, at: pl.e }; continue; }
+        return { t: 'build', k, at: bestSpot(st, i, spots(st, i, k), R) };
+      }
+      return { t: 'pass' };
+    }
     if (st.turn !== i) return null;
     if (st.phase === 'setup') {
       if (st.step === 'settle') return { t: 'settle', v: bestSpot(st, i, spots(st, i, 'settle'), R, level === 0 ? 6 : level === 1 ? 1.5 : 0.01) };
@@ -860,6 +916,7 @@
       for (const k in st.disc) if (st.players[+k].bot) return +k;
       return -1;
     }
+    if (st.step === 'special') return st.sbp >= 0 && st.players[st.sbp].bot ? st.sbp : -1;
     if (st.offer) {
       const k = st.players.findIndex((p, j) => p.bot && j !== st.offer.from && st.offer.resp[j] === undefined);
       if (k >= 0) return k;
@@ -871,6 +928,7 @@
   function fallback(st, i) {
     if (st.step === 'discard' && st.disc[i]) return { t: 'discard', res: discardPick(st, i, st.disc[i]) };
     if (st.offer && st.offer.from !== i && st.turn !== i) return { t: 'reply', id: st.offer.id, ok: false };
+    if (st.step === 'special') return st.sbp === i ? { t: 'pass' } : null;
     if (st.turn !== i) return null;
     if (st.phase === 'setup') return st.step === 'settle' ? { t: 'settle', v: spots(st, i, 'settle')[0] } : { t: 'road', e: spots(st, i, 'road')[0] };
     if (st.step === 'roll') return { t: 'roll' };
@@ -879,9 +937,9 @@
     return { t: 'end' };
   }
   // Joueur dont on attend le coup (pour l'affichage) : celui du tour.
-  const actor = st => st.phase === 'over' ? -1 : st.turn;
+  function actor(st) { return st.phase === 'over' ? -1 : st.step === 'special' ? st.sbp : st.turn; }
 
-  const api = { MAXP, MINP, WIN, WINS, RES, RES_NAMES, TERRAIN, TERRAIN_NAMES, COST, PIECES, DEV_NAMES, BUILD_NAMES, PIPS, LAYOUTS,
+  const api = { MAXP, MINP, WIN, WINS, layoutFor, RES, RES_NAMES, TERRAIN, TERRAIN_NAMES, COST, PIECES, DEV_NAMES, BUILD_NAMES, PIPS, LAYOUTS,
     geo, center, edgeOf, total, has, emptyRes, resText, freeSpot, canSettle, canRoad, canCity, spots, ratio, publicVP, vp, roadLen,
     victims, newGame, apply, view, botAction, botDue, fallback, actor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
