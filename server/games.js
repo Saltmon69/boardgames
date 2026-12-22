@@ -293,7 +293,21 @@ const mascarade = (() => {
   };
 })();
 
-const GAMES = { butin, chaudron, couronnes, expedition, neocite, senat, jade, delta, odyssee, safari, 'groupe-b':groupeB, vapeur, atout, mascarade };
+const azulejo = (() => {
+  const E = load('azulejo');
+  return {
+    engine:E, max:E.MAXP,
+    bots:['Lola','Curro','Rocío'],
+    opts:o => ({ level:lvl(o), goal:pick(o && o.goal, E.GOALS, 4), quick:!!(o && o.quick===true) }),
+    newGame:(seats, o) => { const g = E.newGame(seats, { goal:o.goal, quick:o.quick }); g.level = o.level; return g; },
+    botDue:G => { const j = E.actor(G); return j >= 0 && G.players[j].bot ? j : -1; },
+    // Même attente que la page du jeu : le dé roule, le pion saute de case en case (calculé par le moteur).
+    botDelay:G => E.pace(G),
+    botPlay:(G, i) => play(E, G, i, E.botAction(G, i, { level:G.level ?? 1 }), () => E.fallback(G))
+  };
+})();
+
+const GAMES = { butin, chaudron, couronnes, expedition, neocite, senat, jade, delta, odyssee, safari, 'groupe-b':groupeB, vapeur, atout, mascarade, azulejo };
 for(const g of Object.values(GAMES)){
   g.leadOnly = g.leadOnly || (() => false);
   g.skipVersion = g.skipVersion || (() => false);
