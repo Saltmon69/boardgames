@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Azulejo · Tablée</title>
+<meta name="description" content="Azulejo : la course du patio, sur les règles du parchís espagnol. Sortez sur un 5, mangez pour avancer de 20, formez des barrières et menez vos pions à la fontaine. Seul contre des bots ou entre amis.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect x=%226%22 y=%226%22 width=%2288%22 height=%2288%22 rx=%2212%22 fill=%22%23fffdf6%22 stroke=%22%231f4fa8%22 stroke-width=%228%22/><path d=%22M28 28h44v44H28z%22 fill=%22%231f4fa8%22/><path d=%22M50 19 81 50 50 81 19 50z%22 fill=%22%231f4fa8%22/><circle cx=%2250%22 cy=%2250%22 r=%2213%22 fill=%22%23f2b632%22/></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Yeseva+One&display=swap" rel="stylesheet">
+<style>
+/* Azulejo : un patio andalou à midi, murs à la chaux, faïence peinte et citronniers.
+   COULEURS chaux #f6f1e4, émail #fffdf6, cobalt #1f4fa8, encre #16284d, citron #f2b632, terre cuite #c8623a
+   TYPE Yeseva One (titres) + Nunito (texte) */
+:root{color-scheme:light;--bg:#f6f1e4;--panel:#fffdf6;--panel2:#ffffff;--line:#c9d3e6;--ink:#16284d;--mute:#5a6785;--cobalt:#1f4fa8;--lemon:#f2b632;
+  --terra:#b04e28;--bad:#b3261e;--good:#4c7a2c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:600 16px/1.45 Nunito,system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
+/* Frise de carreaux en haut de la page. */
+body::before{content:"";display:block;height:28px;border-bottom:3px solid var(--cobalt);
+  background:#fffdf6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='28' viewBox='0 0 56 28'%3E%3Cg fill='%231f4fa8'%3E%3Cpath d='M8 8h12v12H8z'/%3E%3Cpath d='M14 5.5 22.5 14 14 22.5 5.5 14z'/%3E%3Cpath d='M28 0a14 14 0 0 0 14 14A14 14 0 0 0 28 28zM56 0a14 14 0 0 1-14 14A14 14 0 0 1 56 28z' opacity='.85'/%3E%3C/g%3E%3Ccircle cx='14' cy='14' r='3.6' fill='%23f2b632'/%3E%3Cpath d='M42 3l4 5-4 5-4-5zM42 15l4 5-4 5-4-5z' fill='%23c8623a'/%3E%3C/svg%3E") repeat-x center/56px 28px}
+h1,h2,h3{font-family:'Yeseva One',Georgia,serif;font-weight:400;margin:0;line-height:1.12}
+a{color:var(--cobalt)}
+.wrap{max-width:1320px;margin:0 auto;padding:0 14px 40px;position:relative;z-index:1}
+header.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0}
+header.top h1{display:flex;align-items:center;gap:10px;font-size:30px;color:var(--cobalt)}
+header.top h1 svg{width:34px;height:34px}
+header .sp{flex:1}
+.back{color:var(--mute);text-decoration:none;font-size:15px}
+.btn{font:800 16px Nunito,system-ui,sans-serif;color:var(--ink);background:#fff;border:1.5px solid #9fb2d6;border-radius:9px;padding:8px 14px;cursor:pointer;transition:transform .12s,border-color .12s;touch-action:manipulation}
+.btn:hover:not(:disabled){border-color:var(--cobalt);transform:translateY(-1px)}
+.btn:focus-visible,.pw:focus-visible .ring,.die:focus-visible{outline:3px solid var(--lemon);outline-offset:2px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.primary{background:var(--cobalt);color:#fff;border-color:#163b80;box-shadow:0 3px 0 #163b80}
+.btn.small{padding:5px 10px;font-size:14px}
+.btn.full{width:100%;margin-top:8px}
+.btn.glow{animation:bglow 1.2s infinite}
+@keyframes bglow{50%{box-shadow:0 3px 0 #163b80,0 0 0 5px #f2b63299}}
+.hidden{display:none!important}
+.small{font-size:15px;color:var(--mute)}
+.msg{padding:8px 12px;border-radius:9px;background:#e8eefb;margin:8px 0}
+.msg.err{color:var(--bad);background:#fdecea;border:1px solid #b3261e55}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+label.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;cursor:pointer}
+label.chk input{width:auto;accent-color:var(--cobalt)}
+input,select{width:100%;font:700 16px Nunito,sans-serif;color:var(--ink);background:#fff;border:1.5px solid #b4c2de;border-radius:9px;padding:8px 10px}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.row>*{flex:1}
+.panel{background:var(--panel);border:1.5px solid var(--line);border-top:5px solid var(--cobalt);border-radius:12px;padding:16px;box-shadow:0 6px 18px #16284d14}
+.panel h2{font-size:24px;color:var(--cobalt);margin-bottom:6px}
+.badge{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;background:#e8eefb;color:var(--mute)}
+.badge.off{color:var(--bad);background:#fdecea}
+
+/* ----- Menu ----- */
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:center;margin:10px 0 18px}
+.hero .art{display:flex;justify-content:center}
+.hero .art svg{width:min(100%,340px);filter:drop-shadow(0 8px 14px #16284d33)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.hero,.modes{grid-template-columns:1fr}.hero .art svg{width:240px}}
+.lobby{max-width:640px;margin:10px auto}
+.code{font-family:'Yeseva One',serif;font-size:48px;letter-spacing:.16em;color:var(--cobalt)}
+ul.seats{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.seats li{display:flex;align-items:center;gap:10px;background:#eef3fc;border-radius:9px;padding:8px 12px}
+ul.seats li span:first-child{flex:1;font-weight:800;display:flex;align-items:center;gap:8px}
+
+/* ----- Plateau ----- */
+.game{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px;align-items:start}
+@media (max-width:1000px){.game{grid-template-columns:1fr}}
+.seats-strip{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.seat{flex:1 1 170px;display:flex;align-items:center;gap:8px;background:var(--panel);border:1.5px solid var(--line);border-left:7px solid var(--hc,#888);border-radius:10px;padding:6px 10px;transition:box-shadow .3s,border-color .3s}
+.seat.cur{border-color:var(--cobalt);border-left-color:var(--hc,#888);box-shadow:0 0 0 3px #f2b63288}
+.seat.me{background:#eef3fc}
+.seat .em{display:flex}
+.seat .nm{font-weight:800;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat .hm{font:400 20px 'Yeseva One',serif;color:var(--cobalt);white-space:nowrap}
+.seat .n{font-size:13px;color:var(--mute);white-space:nowrap}
+.boardwrap{position:relative;max-width:min(100%,80vh);margin:0 auto;border-radius:2%;box-shadow:0 8px 18px #16284d33}
+.board{display:block;width:100%;height:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.pw{cursor:default;outline:none}
+.pw.can{cursor:pointer}
+.pw.can .ring{animation:can 1s infinite}
+@keyframes can{50%{stroke:#16284d;stroke-width:7}}
+.pw.sel .ring{stroke:#16284d;stroke-width:6}
+.pw.ghost{opacity:.5;pointer-events:none}
+.pw.hide{opacity:0}
+.dest{fill:#f2b63255;stroke:#16284d;stroke-width:3;stroke-dasharray:6 5;animation:dest 1s infinite;cursor:pointer}
+@keyframes dest{50%{fill:#f2b632aa}}
+.pathdot{fill:#16284d;opacity:.6;pointer-events:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px;min-height:58px}
+.bar .info{flex:1 1 220px}
+.bar .big{font:400 21px/1.2 'Yeseva One',serif;color:var(--cobalt)}
+.bar .hint{font-size:15px;color:var(--mute)}
+.bar .flash{color:var(--bad);font-weight:800}
+.bar .acts{display:flex;flex-wrap:wrap;gap:6px}
+.side{display:flex;flex-direction:column;gap:12px}
+.dicebox{display:flex;align-items:center;gap:14px;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:12px}
+.die{width:78px;height:78px;flex:0 0 auto;border:0;padding:0;background:none;cursor:default;touch-action:manipulation;border-radius:16px}
+.die svg{width:100%;height:100%;display:block;filter:drop-shadow(0 4px 5px #16284d55)}
+.die.go{cursor:pointer}
+.die.go svg{animation:dieglow 1.2s infinite}
+@keyframes dieglow{50%{filter:drop-shadow(0 0 9px #f2b632) drop-shadow(0 4px 5px #16284d55)}}
+.die.rolling svg{animation:none}
+.die.rolling{animation:tumble .62s cubic-bezier(.3,.7,.4,1)}
+@keyframes tumble{0%{transform:rotate(0) scale(1)}30%{transform:rotate(200deg) scale(.8) translateY(-14px)}70%{transform:rotate(330deg) scale(1.08)}100%{transform:rotate(360deg) scale(1)}}
+.dicebox .who{font-weight:800;display:flex;align-items:center;gap:6px}
+.box2{background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:12px}
+ul.log{list-style:none;margin:0;padding:0;font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+ul.log li:first-child{color:var(--ink)}
+.legendb{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.legendb div{display:flex;justify-content:space-between;gap:8px}
+.legendb b{color:var(--cobalt);text-align:right}
+
+/* ----- Fenêtres ----- */
+.ov{position:fixed;inset:0;background:#16284d99;display:flex;align-items:center;justify-content:center;padding:16px;z-index:30;animation:fade .3s ease-out}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{transform:scale(.94);opacity:0}}
+.ov .box{background:var(--panel);border:1.5px solid var(--line);border-top:7px solid var(--cobalt);border-radius:14px;padding:20px 22px;max-width:720px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 60px #0b173666;animation:pop .35s ease-out}
+.ov h2{font-size:30px;margin-bottom:10px;color:var(--cobalt)}
+table.res{width:100%;border-collapse:collapse;margin:10px 0}
+table.res th,table.res td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:16px;vertical-align:middle}
+table.res th{color:var(--mute);font-size:13px}
+table.res .num{text-align:right;white-space:nowrap}
+table.res td .em{display:inline-flex;vertical-align:middle;margin:0 4px}
+table.res tr.win td{color:var(--cobalt);background:#fdf4da}
+.rules h3{font-size:18px;color:var(--terra);margin:14px 0 4px}
+.rules p,.rules li{font-size:16px}
+.rules ul,.rules ol{padding-left:22px;margin:4px 0}
+@media (prefers-reduced-motion:reduce){.pw.can .ring,.dest,.die.go svg,.btn.glow,.die.rolling,.ov,.ov .box{animation:none}.pw.can .ring{stroke:#16284d;stroke-width:6}}
+/* ----- Téléphone ----- */
+@media (max-width:600px){
+  .wrap{padding:0 8px 30px}
+  header.top h1{font-size:24px}
+  .seat{flex-basis:calc(50% - 4px);padding:5px 8px;flex-wrap:wrap}
+  .bar .acts .btn{padding:8px 11px}
+  .die{width:64px;height:64px}
+  .boardwrap{max-width:min(100%,64vh)}
+  .ov{padding:8px}
+  .ov .box{padding:14px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="../">← Tablée</a>
+    <h1><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="5" y="5" width="90" height="90" rx="12" fill="#fffdf6" stroke="#1f4fa8" stroke-width="7"/><path d="M28 28h44v44H28zM50 19 81 50 50 81 19 50z" fill="#1f4fa8"/><circle cx="50" cy="50" r="13" fill="#f2b632"/></svg>Azulejo</h1>
+    <span class="sp"></span>
+    <span data-tablee-bar></span>
+    <button class="btn small" id="mus" data-act="music"></button>
+    <button class="btn small" id="snd" data-act="sound"></button>
+    <button class="btn small" data-act="rules">Règles</button>
+    <button class="btn small hidden" id="quit" data-act="quit">Quitter</button>
+  </header>
+  <main id="app"></main>
+</div>
+<div id="ov"></div>
+
+<!-- Scripts en fin de page : l'en-tête s'affiche sans attendre leur téléchargement. -->
+<script src="../shared/util.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/vendor/supabase.js"></script>
+<script src="../shared/presence.js"></script>
+<script src="../shared/tablee.js"></script>
+<script src="../shared/results.js"></script>
+<script src="../shared/achievements.js"></script>
+<script src="../shared/stats.js"></script>
+<script src="../shared/room.js"></script>
+<script src="../shared/net-server.js"></script>
+<script src="../shared/net.js"></script>
+<script src="../shared/lobby.js"></script>
+<script src="../shared/chat.js"></script>
+<script src="engine.js"></script>
+<script src="../shared/audio.js"></script>
+<script src="sound.js"></script>
+<script src="fx.js"></script>
+<script>
+(function(){
+'use strict';
+const E = window.AzulejoEngine;
+const SFX = window.AzulejoSound;
+const FX = window.AzulejoFX;
+const $ = id => document.getElementById(id);
+const q = s => document.querySelector(s);
+const { esc, ls, ss, rid, newCode } = window.TableeUtil;   // shared/util.js
+const BOTS = ['Lola','Curro','Rocío'];
+const MAXP = E.MAXP;
+const NICK = 'azulejo.nick';
+const nick = () => (ls(NICK) || '').trim().slice(0, 20);
+const LEVELS = [ { name:'Apprentis', level:0 }, { name:'Artisans', level:1 }, { name:'Maîtres faïenciers', level:2 } ];
+const GOAL_NAMES = { 4:'Partie complète (4 pions)', 2:'Partie moyenne (2 pions)', 1:'Partie courte (1 pion)' };
+// Couleurs : fond du pion, trait, nom de la couleur, motif peint (pour les distinguer sans la couleur).
+const TINT = [
+  { c:'#f2b632', s:'#7a4e06', soft:'#fdeec4' },
+  { c:'#2a5fc4', s:'#102c66', soft:'#d8e4fb' },
+  { c:'#cf3b35', s:'#651410', soft:'#fbdcd8' },
+  { c:'#6f9a3f', s:'#2f4716', soft:'#e2eed2' }
+];
+const MOTIF = [
+  // Rondelle de citron
+  '<circle r="11" fill="#fffdf6"/><circle r="8.6" fill="#f2b632"/><path d="M0 -8.6V8.6M-7.4 -4.3 7.4 4.3M7.4 -4.3 -7.4 4.3" stroke="#fffdf6" stroke-width="1.8"/>',
+  // Étoile à huit branches
+  '<path d="M-7.6 -7.6H7.6V7.6H-7.6z" fill="#fffdf6"/><path d="M0 -10.8 10.8 0 0 10.8 -10.8 0z" fill="#fffdf6"/><circle r="3.6" fill="#2a5fc4"/>',
+  // Fleur de grenadier
+  '<g fill="#fffdf6"><circle cy="-6" r="5"/><circle cx="6" r="5"/><circle cy="6" r="5"/><circle cx="-6" r="5"/></g><circle r="3.6" fill="#cf3b35"/>',
+  // Rameau d'olivier
+  '<path d="M0 11V-11" stroke="#fffdf6" stroke-width="1.8"/><g fill="#fffdf6"><ellipse cx="-5.4" cy="-3.6" rx="5" ry="2.5" transform="rotate(35 -5.4 -3.6)"/><ellipse cx="5.4" cy="-3.6" rx="5" ry="2.5" transform="rotate(-35 5.4 -3.6)"/><ellipse cx="-5.4" cy="4.4" rx="5" ry="2.5" transform="rotate(35 -5.4 4.4)"/><ellipse cx="5.4" cy="4.4" rx="5" ry="2.5" transform="rotate(-35 5.4 4.4)"/></g>'
+];
+const colName = col => E.COLORS[col].name;
+
+/* ===== Géométrie du plateau (repère 1000 × 1000) =====
+   Une croix : quatre bras de 3 files et 8 rangs. Le bras 0 est en bas ; les suivants tournent
+   dans le sens de la course (inverse des aiguilles d'une montre). */
+const C = 500, W = 88, T = 44, IN = C + W * 1.5, PR = 19;
+const row = i => IN + T * (i + 0.5);         // rang i du bras du bas : 0 près du centre, 7 au bord
+let ROT = 0;                                 // couleur affichée en bas (la sienne)
+const quart = n => ((n % 4) + 4) % 4;
+function rot([x, y], q){
+  const dx = x - C, dy = y - C;
+  return q===0 ? [x, y] : q===1 ? [C + dy, C - dx] : q===2 ? [C - dx, C - dy] : [C - dy, C + dx];
+}
+// Case du tour a (0 à 67), dessinée pour le bras du bas : on descend la file de gauche, on passe
+// l'entrée du couloir au bout, puis on remonte la file de droite.
+const TRACK = (() => {
+  const out = [];
+  for(let q = 0; q < 4; q++) for(let j = 0; j < E.SEG; j++){
+    const p = j < 8 ? [C - W, row(j)] : j===8 ? [C, row(7)] : [C + W, row(16 - j)];
+    out[(55 + j + E.SEG * q) % E.N] = { p, q };
+  }
+  return out;
+})();
+const NEST = [[-44, -44], [44, -44], [-44, 44], [44, 44]].map(([x, y]) => [808 + x, 808 + y]);
+const HOME_AT = [-66, -22, 22, 66].map(d => [C + d, C + 107]);
+// Centre d'une position à l'écran du plateau, et bras où elle se trouve (pour le sens de la case).
+function place(col, rel, k){
+  if(rel >= 0 && rel <= E.GATE){ const t = TRACK[E.absOf(col, rel)], q = quart(t.q - ROT); return { p:rot(t.p, q), q }; }
+  const q = quart(col - ROT);
+  if(rel===E.PEN) return { p:rot(NEST[k], q), q };
+  if(rel===E.HOME) return { p:rot(HOME_AT[k], q), q };
+  return { p:rot([C, row(E.HOME - 1 - rel)], q), q };
+}
+const posXY = (col, rel, k) => place(col, rel, k).p;
+// Place exacte de chaque pion : à deux sur une case, ils se mettent côte à côte.
+function layout(v){
+  const cells = {}, out = v.players.map(() => []);
+  v.players.forEach((p, i) => p.pawns.forEach((r, k) => {
+    const pl = place(p.col, r, k);
+    out[i][k] = pl.p;
+    if(r < 0 || r===E.HOME) return;
+    const key = r <= E.GATE ? 'c' + E.absOf(p.col, r) : i + 'r' + r;
+    (cells[key] || (cells[key] = [])).push({ i, k, pl, at:p.at[k] });
+  }));
+  out.walls = [];
+  Object.values(cells).forEach(l => {
+    if(l.length < 2) return;
+    l.sort((a, b) => a.at - b.at || a.k - b.k);
+    const q = l[0].pl.q, d = q % 2 ? [0, 21] : [21, 0];
+    l.forEach((o, n) => { const s = n ? 1 : -1; out[o.i][o.k] = [o.pl.p[0] + s * d[0], o.pl.p[1] + s * d[1]]; });
+    if(l[0].i===l[1].i) out.walls.push({ p:l[0].pl.p, q, col:v.players[l[0].i].col });
+  });
+  return out;
+}
+// Plateau après le coup m du joueur dont c'est le tour (pour l'aperçu de l'arrivée).
+function after(v, m){
+  return { players:v.players.map((p, i) => ({ col:p.col,
+    at:p.at.map((t, k) => i===v.turn && k===m.k ? 1e9 : t),
+    pawns:p.pawns.map((r, k) => i===v.turn && k===m.k ? m.to : m.cap && m.cap.i===i && m.cap.k===k ? E.PEN : r) })) };
+}
+const f1 = n => Math.round(n * 10) / 10;
+
+/* ===== État de la page ===== */
+let MODE = 'menu';           // menu | solo | lobby | multi
+let G = null;                // état complet (solo et hôte)
+let V = null;                // vue reçue de l'hôte (invité)
+let NET = null;              // salon en ligne
+let botT = null, autoT = null;
+const UI = { flash:'', ov:null, hold:0, menuMsg:'', sel:null, seen:0, busyUntil:0, rollEnd:0, hidden:{}, tmp:{}, log:null,
+  soloBots:+(ls('azulejo.bots') ?? 3), level:+(ls('azulejo.level') ?? 1), goal:+(ls('azulejo.goal') ?? 4),
+  quick:ls('azulejo.quick')==='1' };
+if(!(UI.soloBots >= 1 && UI.soloBots < MAXP)) UI.soloBots = 3;
+if(!LEVELS[UI.level]) UI.level = 1;
+if(!E.GOALS.includes(UI.goal)) UI.goal = 4;
+
+const isLocal = () => MODE==='solo' || (NET && NET.host);
+function view(){
+  if(isLocal()) return G ? Object.assign(E.view(G, NK.seat()), { gid:G.gid }) : null;
+  return V;
+}
+function gameOpts(){ return { goal:UI.goal, quick:UI.quick }; }
+
+/* ===== Actions de jeu ===== */
+function act(a){
+  UI.flash = '';
+  UI.sel = null;
+  clearTimeout(autoT);
+  if(isLocal()){
+    if(!G) return;
+    const err = E.apply(G, NK.seat(), a);
+    if(err){ UI.flash = err; if(SFX) SFX.play('err'); render(); return; }
+    changed();
+  } else if(NET && V){
+    NET.pending = { a, ver:V.ver, at:Date.now() };
+    sendAct(); render();
+  }
+}
+function changed(){
+  save();
+  if(NET && NET.host) broadcastViews();
+  render();
+  scheduleBot();
+}
+// Attente avant le coup d'un bot : le temps des animations, calculé par le moteur (même calcul sur le serveur).
+const botDelay = E.pace;
+function scheduleBot(){
+  clearTimeout(botT);
+  if(!isLocal() || !G || G.phase!=='play') return;
+  const j = E.actor(G);
+  if(j < 0 || !G.players[j].bot) return;
+  botT = setTimeout(() => {
+    if(!G || G.phase!=='play') return;
+    const k = E.actor(G);
+    if(k < 0 || !G.players[k].bot) return;
+    let a = E.botAction(G, k, { level:G.level ?? 1 });
+    let err = a ? E.apply(G, k, a) : 'aucune action';
+    if(err){ // filet de sécurité : ne jamais bloquer la partie
+      console.warn('bot', err, a);
+      const b = E.fallback(G, k);
+      err = b ? E.apply(G, k, b) : 'aucun coup de secours';
+      if(err) console.warn('bot (secours)', err);
+    }
+    changed();
+  }, botDelay(G));
+}
+
+function save(){
+  if(MODE==='solo' && G) ls('azulejo.solo', JSON.stringify(G));
+  if(MODE==='solo' && G && window.TableeStats) TableeStats.solo(G);   // profil : partie finie comptée une fois
+  if(NET) ss('azulejo.multi', JSON.stringify(NK.record()));
+}
+
+/* ===== Solo ===== */
+function startSolo(){
+  const n = Math.max(1, Math.min(MAXP - 1, UI.soloBots));
+  ls('azulejo.bots', String(n)); ls('azulejo.level', String(UI.level)); ls('azulejo.goal', String(UI.goal));
+  ls('azulejo.quick', UI.quick ? '1' : '0');
+  const players = [{ name:nick() || 'Vous' }].concat(BOTS.slice(0, n).map(b => ({ name:b, bot:true })));
+  G = E.newGame(players, gameOpts()); G.gid = rid(); G.level = LEVELS[UI.level].level;
+  MODE = 'solo'; UI.ov = null; UI.hold = 0; UI.sel = null; UI.seen = 0;
+  changed();
+}
+
+/* ===== En ligne : salon, présence et reprise de partie dans shared/net.js =====
+   L'hôte (ou le serveur de jeu) garde l'état complet et fait jouer les bots ; chaque joueur reçoit sa vue. */
+const CFG = window.TABLEE_CONFIG;
+const ONLINE = !!(CFG && CFG.supabaseUrl && CFG.supabaseKey && window.supabase && window.TableeNet);
+const NK = window.TableeNet.create({
+  game:'azulejo', maxPlayers:MAXP, bots:BOTS, engine:E,
+  get:() => ({ G, V, NET, MODE }),
+  set:o => { if('G' in o) G = o.G; if('V' in o) V = o.V; if('NET' in o) NET = o.NET; if('MODE' in o) MODE = o.MODE; },
+  extras:{
+    level:rec => LEVELS[rec.level] ? rec.level : 1,
+    goal:rec => E.GOALS.includes(rec.goal) ? rec.goal : 4,
+    quick:rec => rec.quick===true
+  },
+  newGame:seats => { const g = E.newGame(seats, { goal:NET.goal, quick:NET.quick }); g.level = LEVELS[NET.level].level; return g; },
+  resetUI:() => { UI.ov = null; UI.hold = 0; UI.sel = null; UI.seen = 0; },
+  onLeave:() => { clearTimeout(botT); ss('azulejo.multi', null); UI.ov = null; UI.hold = 0; UI.sel = null; },
+  onView:err => { if(err) UI.flash = err; render(); },
+  render:() => render(), changed:() => changed(), scheduleBot:() => scheduleBot(), save:() => save()
+});
+const { open:openRoom, leave:leaveRoom, sendAct, pushPresence, present, hostPeer, lobbySeats, startOnline, broadcastViews, botify } = NK;
+
+/* ===== Dessins ===== */
+const PIPS = { 1:[[50,50]], 2:[[28,28],[72,72]], 3:[[28,28],[50,50],[72,72]], 4:[[28,28],[72,28],[28,72],[72,72]],
+  5:[[28,28],[72,28],[50,50],[28,72],[72,72]], 6:[[28,26],[72,26],[28,50],[72,50],[28,74],[72,74]] };
+function dieSVG(d){
+  const p = (PIPS[d] || []).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8.5" fill="${d >= 5 ? '#c8623a' : '#1f4fa8'}"/>`).join('');
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="5" y="5" width="90" height="90" rx="18" fill="#fffdf6" stroke="#1f4fa8" stroke-width="4"/><path d="M13 30V24A11 11 0 0 1 24 13h6M70 13h6a11 11 0 0 1 11 11v6M87 70v6a11 11 0 0 1-11 11h-6M30 87h-6a11 11 0 0 1-11-11v-6" fill="none" stroke="#f2b632" stroke-width="2.5"/>${p}${d ? '' : '<text x="50" y="62" text-anchor="middle" font-family="Yeseva One,serif" font-size="38" fill="#1f4fa8">?</text>'}</svg>`;
+}
+function pawnG(col, x, y, o){
+  o = o || {};
+  const h = TINT[col], r = o.r || PR;
+  return `<g class="pw ${o.cls || ''}"${o.attr || ''}><ellipse cx="${f1(x)}" cy="${f1(y + r * 0.22)}" rx="${r}" ry="${r}" fill="${h.s}" opacity=".45"/><circle class="ring" cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${h.c}" stroke="${h.s}" stroke-width="2.5"/><g transform="translate(${f1(x)} ${f1(y)}) scale(${f1(r / 1.9) / 10})" pointer-events="none">${MOTIF[col]}</g><path d="M${f1(x - r * 0.66)} ${f1(y - r * 0.4)}A${f1(r * 0.78)} ${f1(r * 0.78)} 0 0 1 ${f1(x - r * 0.1)} ${f1(y - r * 0.77)}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".75" pointer-events="none"/></g>`;
+}
+const pawnHTML = (col, s) => `<svg viewBox="-23 -23 46 46" width="${s}" height="${s}" style="overflow:visible;display:block">${pawnG(col, 0, 0)}</svg>`;
+// Petite étoile à huit branches des cases sûres.
+const star = (x, y, r, fill, op) => { const a = f1(r * 0.72); return `<g transform="translate(${f1(x)} ${f1(y)})" fill="${fill}" opacity="${op || 1}"><path d="M${-a} ${-a}H${a}V${a}H${-a}z"/><path d="M0 ${-r} ${r} 0 0 ${r} ${-r} 0z"/></g>`; };
+
+/* ===== Affichage ===== */
+let PV = null;
+function render(){
+  $('quit').classList.toggle('hidden', MODE==='menu');
+  $('quit').textContent = MODE==='solo' ? 'Menu' : 'Quitter';
+  const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  if(SFX){
+    $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted));
+    $('mus').textContent = SFX.music ? '🎵 Musique' : '🎵 Musique : non'; $('mus').setAttribute('aria-pressed', String(SFX.music));
+  } else { $('snd').classList.add('hidden'); $('mus').classList.add('hidden'); }
+  const prev = PV && v && PV.gid===v.gid ? PV : null;
+  if(v && (!prev || prev.gid!==v.gid)) UI.seen = v.ev && v.ev.length ? v.ev[v.ev.length - 1].n : 0;
+  if(v) ROT = v.players[v.me] ? v.players[v.me].col : 0;
+  // Pions en train de sauter : cachés à leur arrivée jusqu'à la fin du saut.
+  if(!prev){ UI.hidden = {}; UI.tmp = {}; UI.rollEnd = 0; UI.busyUntil = 0; UI.log = null; }
+  [UI.hidden, UI.tmp].forEach(o => { for(const k in o) if((o[k].until || o[k]) < Date.now()) delete o[k]; });
+  const fresh = v && prev ? (v.ev || []).filter(e => e.n > UI.seen).slice(-10) : [];
+  if(fresh.length) stage(prev, fresh);
+  if(fresh.some(e => e.t==='roll')){ UI.rollEnd = Date.now() + 640; UI.roller = fresh.find(e => e.t==='roll').who; clearTimeout(UI.rollT); UI.rollT = setTimeout(render, 660); }
+  if(v && prev && prev.phase==='play' && v.phase!=='play') UI.hold = Date.now() + 900 + fresh.reduce((n, e) => n + E.evMs(e), 0);
+  if(MODE==='menu') renderMenu();
+  else if(MODE==='lobby') renderLobby();
+  else if(v) renderGame(v, fresh);
+  else $('app').innerHTML = '<p class="small">Chargement de la partie…</p>';
+  renderOverlay(v);
+  if(v){
+    let t = 0;
+    try{ if(prev && fresh.length) t = vfx(v, prev, fresh); }catch(e){ console.warn(e); }
+    if(v.ev && v.ev.length) UI.seen = Math.max(UI.seen, v.ev[v.ev.length - 1].n);
+    PV = JSON.parse(JSON.stringify(v));
+    UI.busyUntil = Math.max(UI.busyUntil, Date.now() + t);
+    planAuto(v);
+  } else PV = null;
+  if(UI.hold > Date.now()){ clearTimeout(UI.holdT); UI.holdT = setTimeout(render, UI.hold - Date.now() + 20); }
+}
+
+function renderMenu(){
+  let saved = null;
+  try{ saved = JSON.parse(ls('azulejo.solo') || 'null'); }catch(e){}
+  const resume = saved && saved.phase!=='over' && saved.players;
+  const wins = +(ls('azulejo.wins') || 0);
+  $('app').innerHTML = `
+  <section class="hero">
+    <div>
+      <h2 style="font-size:clamp(30px,4.4vw,46px);margin-bottom:10px;color:var(--cobalt)">La course du patio</h2>
+      <p>Le parchís comme en Espagne, peint sur des carreaux andalous. Faites <b>5</b> pour sortir un pion, <b>mangez</b> un adversaire pour avancer de 20 cases, fermez le passage avec une <b>barrière</b>, et menez vos quatre pions à la fontaine avant les autres.</p>
+      <button class="btn small" data-act="rules">Lire les règles</button>
+      ${wins ? `<p class="small" style="margin-top:10px">Victoires en solo : <b>${wins}</b>.</p>` : ''}
+    </div>
+    <div class="art" aria-hidden="true">${menuArt()}</div>
+  </section>
+  <div class="modes">
+    <div class="panel">
+      <h2>Solo</h2>
+      <p class="small">Contre 1 à ${MAXP-1} bots.</p>
+      <label for="nick">Votre nom</label>
+      <input id="nick" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <div class="row">
+        <div><label for="nbots">Adversaires</label>
+        <select id="nbots">${[1,2,3].map(n => `<option value="${n}"${n===UI.soloBots?' selected':''}>${n} bot${n>1?'s':''}</option>`).join('')}</select></div>
+        <div><label for="level">Niveau des bots</label>
+        <select id="level">${LEVELS.map((l, i) => `<option value="${i}"${i===UI.level?' selected':''}>${l.name}</option>`).join('')}</select></div>
+      </div>
+      ${optsHTML('', UI)}
+      <button class="btn primary full" data-act="solo">Nouvelle partie</button>
+      ${resume ? `<button class="btn full" data-act="resume">Reprendre la partie en cours</button>` : ''}
+    </div>
+    <div class="panel">
+      <h2>Entre amis</h2>
+      ${ONLINE ? `<p class="small">De 2 à ${MAXP} joueurs, bots en renfort si vous voulez. Les comptes Tablée permettent d'inviter un ami depuis l'accueil, mais un code suffit.</p>
+      <label for="nick2">Votre nom</label>
+      <input id="nick2" maxlength="20" value="${esc(nick())}" placeholder="Pseudo">
+      <button class="btn primary full" data-act="create">Créer une partie privée</button>
+      <form id="joinform"><label for="joinin">Ou rejoindre avec un code</label>
+      <div class="row"><input id="joinin" maxlength="4" placeholder="ABCD" style="text-transform:uppercase" autocomplete="off"><button class="btn" type="submit" style="flex:0 0 auto">Rejoindre</button></div></form>
+      ${UI.menuMsg ? `<p class="msg err">${esc(UI.menuMsg)}</p>` : ''}
+      <div data-tablee-public="azulejo"></div>`
+      : '<p class="small">Le jeu en ligne n\'est pas configuré (voir shared/config.js). Le solo reste disponible.</p>'}
+    </div>
+  </div>`;
+}
+// Réglages de la partie (menu solo : préfixe '' ; salon : préfixe 'l').
+function optsHTML(p, o){
+  return `<label for="${p}goal">Durée</label>
+      <select id="${p}goal">${E.GOALS.map(g => `<option value="${g}"${g===o.goal?' selected':''}>${GOAL_NAMES[g]}</option>`).join('')}</select>
+      <label class="chk"><input type="checkbox" id="${p}quick"${o.quick ? ' checked' : ''}> Départ lancé : chacun commence avec un pion déjà sorti</label>`;
+}
+function menuArt(){
+  ROT = 0;
+  const pw = [[0, 808, 808, 60], [1, 640, 300, 46], [2, 330, 420, 46], [3, 250, 640, 46]].map(([c, x, y, r]) => pawnG(c, x, y, { r })).join('');
+  return `<svg viewBox="0 0 1000 1000">${baseSVG([0, 1, 2, 3])}${pw}</svg>`;
+}
+
+function renderLobby(){
+  const host = NET.host || NET.lead;   // chef de salle sur le serveur de jeu
+  const link = location.origin + location.pathname + '?join=' + NET.code;
+  let body;
+  if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
+  else if(host){
+    const seats = lobbySeats(), humans = seats.filter(s => !s.bot).length;
+    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p><div data-tablee-pubflag></div>
+      <h3 class="small" style="margin-top:14px;font-family:inherit">Les joueurs (${seats.length}/${MAXP})</h3>
+      <ul class="seats">${seats.map((s, k) => `<li><span>${pawnHTML((E.COLS[seats.length] || E.COLS[4])[k], 24)} ${esc(s.name)}${s.pid===NET.pid?' (vous)':''}</span><span class="badge">${s.bot?'bot':'joueur'}</span></li>`).join('')}</ul>
+      <div class="row" style="justify-content:flex-start;gap:10px"><span class="small" style="flex:0 0 auto">Bots en renfort</span>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots-" ${NET.bots<=0?'disabled':''} aria-label="Un bot de moins">−</button>
+        <b style="flex:0 0 auto">${Math.min(NET.bots, MAXP-humans)}</b>
+        <button class="btn small" style="flex:0 0 auto" data-act="bots+" ${seats.length>=MAXP?'disabled':''} aria-label="Un bot de plus">+</button></div>
+      <label for="llevel">Niveau des bots</label>
+      <select id="llevel">${LEVELS.map((l, i) => `<option value="${i}"${i===NET.level?' selected':''}>${l.name}</option>`).join('')}</select>
+      ${optsHTML('l', NET)}
+      <button class="btn primary full" data-act="start" ${seats.length<2||NET.status!=='ok'?'disabled':''}>Commencer la partie</button>
+      ${seats.length<2 ? '<p class="small">Il faut au moins 2 joueurs : attendez un ami ou ajoutez un bot.</p>' : ''}`;
+  } else {
+    const h = hostPeer();
+    const desc = h && GOAL_NAMES[h.goal] ? ' · ' + esc(GOAL_NAMES[h.goal]) + (h.quick ? ' · départ lancé' : '') : '';
+    body = h ? `<p>Partie de <b>${esc(h.nick)}</b>${desc}.</p><ul class="seats">${(h.lobby||[]).map(n => `<li><span>${esc(n)}</span></li>`).join('')}</ul><p class="small">${h.gid ? 'La partie commence…' : 'En attente du départ donné par l\'hôte.'}</p>`
+      : '<p class="small" data-tablee-wait>En attente de l\'hôte de la partie…</p>';
+  }
+  $('app').innerHTML = `<div class="panel lobby">
+    <p class="small" style="margin:0">Code de la partie</p>
+    <div class="code">${esc(NET.code)}</div>
+    ${NET.status==='erreur' ? '<p class="msg err">Connexion au salon impossible pour l\'instant. Réessayez dans un moment.</p>' : NET.status!=='ok' ? '<p class="small">Connexion…</p>' : ''}
+    ${body}
+  </div>`;
+}
+
+/* ----- Le plateau ----- */
+const rolling = () => UI.rollEnd > Date.now();
+const myTurnFree = v => v.phase==='play' && v.turn===v.me && !(NET && NET.pending) && !rolling();
+const myMoves = v => myTurnFree(v) && v.step==='move' ? E.moves(v) : [];
+const canRoll = v => myTurnFree(v) && v.step==='roll';
+
+// Tout ce qui ne bouge pas : carreaux, cases, couloirs, maisons, fontaine. Redessiné seulement si la vue change.
+let BASE = { key:'', svg:'' };
+function baseSVG(cols){
+  const key = ROT + ':' + cols.join('');
+  if(BASE.key===key) return BASE.svg;
+  const used = c => cols.includes(c), poly = pts => pts.map(p => p.map(f1).join(' ')).join('L');
+  let g = `<defs><pattern id="tl" width="44" height="44" patternUnits="userSpaceOnUse"><rect width="44" height="44" fill="#fffdf6"/><g stroke="#1f4fa8" stroke-width="1.4" fill="none" opacity=".55"><path d="M22 4 40 22 22 40 4 22z"/><path d="M0 12A12 12 0 0 0 12 0M32 0A12 12 0 0 0 44 12M44 32A12 12 0 0 0 32 44M12 44A12 12 0 0 0 0 32"/></g><circle cx="22" cy="22" r="4.5" fill="#1f4fa8" opacity=".5"/><g fill="#f2b632" opacity=".8"><circle r="5"/><circle cx="44" r="5"/><circle cy="44" r="5"/><circle cx="44" cy="44" r="5"/></g></pattern>
+    <radialGradient id="wt" cx=".42" cy=".38" r=".75"><stop offset="0" stop-color="#d4f1f5"/><stop offset=".65" stop-color="#6fc3d6"/><stop offset="1" stop-color="#2f8aa8"/></radialGradient></defs>
+    <rect x="3" y="3" width="994" height="994" rx="20" fill="#fffdf6" stroke="#1f4fa8" stroke-width="6"/>`;
+  // Maisons.
+  for(let col = 0; col < 4; col++){
+    const q = quart(col - ROT), [hx, hy] = rot([808, 808], q), h = TINT[col], on = used(col);
+    g += `<g${on ? '' : ' opacity=".35"'}><rect x="${hx - 164}" y="${hy - 164}" width="328" height="328" rx="14" fill="url(#tl)" stroke="${h.c}" stroke-width="7"/>
+      ${star(hx, hy, 142, h.c)}<circle cx="${hx}" cy="${hy}" r="100" fill="${h.soft}" stroke="${h.s}" stroke-width="3"/></g>`;
+    if(on) NEST.forEach(n => { const [x, y] = rot(n, q); g += `<circle cx="${x}" cy="${y}" r="${PR + 7}" fill="#fffdf6" stroke="${h.c}" stroke-width="3" stroke-dasharray="4 4"/>`; });
+  }
+  // Cases du tour.
+  TRACK.forEach((t, a) => {
+    const q = quart(t.q - ROT), [x, y] = rot(t.p, q), w = q % 2 ? T : W, hh = q % 2 ? W : T, safe = E.isSafe(a);
+    const start = a % E.SEG===0 ? a / E.SEG : -1, gate = a % E.SEG===12 ? quart((a - 12) / E.SEG + 1) : -1;
+    const tint = start >= 0 && used(start) ? TINT[start].c : gate >= 0 && used(gate) ? TINT[gate].soft : safe ? '#dce7fa' : '#fffdf6';
+    g += `<rect x="${f1(x - w / 2)}" y="${f1(y - hh / 2)}" width="${w}" height="${hh}" fill="${tint}" stroke="#1f4fa8" stroke-width="1.6" data-r="cell:${a}"/>`;
+    if(safe) g += star(x, y, 15, start >= 0 && used(start) ? '#fffdf6' : gate >= 0 && used(gate) ? TINT[gate].c : '#8fabdf', start >= 0 ? .75 : .8);
+    const nx = x - w / 2 + 4, ny = y - hh / 2 + 11;
+    g += `<text x="${f1(nx)}" y="${f1(ny)}" font-family="Nunito,sans-serif" font-weight="800" font-size="10" fill="#16284d" opacity=".55">${(a + 4) % E.N + 1}</text>`;
+  });
+  // Couloirs et arrivée.
+  for(let col = 0; col < 4; col++){
+    const q = quart(col - ROT), h = TINT[col], on = used(col), w = q % 2 ? T : W, hh = q % 2 ? W : T;
+    for(let i = 0; i < 7; i++){ const [x, y] = rot([C, row(i)], q);
+      g += `<rect x="${f1(x - w / 2)}" y="${f1(y - hh / 2)}" width="${w}" height="${hh}" fill="${on ? h.c : '#e9edf5'}" stroke="#fffdf6" stroke-width="2"/>`;
+      if(on) g += `<circle cx="${f1(x)}" cy="${f1(y)}" r="5" fill="#fffdf6" opacity=".7"/>`; }
+    g += `<path d="M${poly([rot([C - W * 1.5, IN], q), rot([C + W * 1.5, IN], q), [C, C]])}z" fill="${on ? h.c : '#e9edf5'}" stroke="#fffdf6" stroke-width="4" stroke-linejoin="round"/>`;
+  }
+  // Fontaine.
+  g += `<g data-r="home">${star(C, C, 72, '#fffdf6')}${star(C, C, 65, '#1f4fa8')}<circle cx="${C}" cy="${C}" r="45" fill="url(#wt)" stroke="#fffdf6" stroke-width="4"/><circle cx="${C}" cy="${C}" r="28" fill="none" stroke="#fff" stroke-width="2" opacity=".7"/><circle cx="${C}" cy="${C}" r="11" fill="#fffdf6" stroke="#1f4fa8" stroke-width="3"/></g>`;
+  BASE = { key, svg:g };
+  return g;
+}
+function boardSVG(v){
+  const ms = myMoves(v), movable = {}; ms.forEach(m => { movable[m.k] = m; });
+  const sel = UI.sel != null && movable[UI.sel] ? movable[UI.sel] : null;
+  const L = layout(v);
+  let g = baseSVG(v.players.map(p => p.col));
+  v.players.forEach(p => { const [x, y] = rot([808, 808], quart(p.col - ROT));
+    g += `<g pointer-events="none"><rect x="${x - 100}" y="${y + 122}" width="200" height="32" rx="16" fill="#fffdf6" stroke="${TINT[p.col].s}" stroke-width="2"/><text x="${x}" y="${y + 139}" text-anchor="middle" dominant-baseline="central" font-family="Nunito,sans-serif" font-weight="800" font-size="19" fill="#16284d">${esc(p.name.length > 17 ? p.name.slice(0, 16) + '…' : p.name)}</text></g>`; });
+  // Barrières : un socle commun sous les deux pions.
+  L.walls.forEach(b => { const w = b.q % 2 ? 40 : 84, h = b.q % 2 ? 84 : 40;
+    g += `<rect x="${f1(b.p[0] - w / 2)}" y="${f1(b.p[1] - h / 2)}" width="${w}" height="${h}" rx="20" fill="${TINT[b.col].s}" opacity=".85"/>`; });
+  // Chemin et arrivée du pion choisi.
+  const L2 = sel ? layout(after(v, sel)) : null, col = v.players[v.me] ? v.players[v.me].col : 0;
+  if(sel) sel.path.slice(0, -1).forEach(r => { const [x, y] = posXY(col, r, sel.k); g += `<circle class="pathdot" cx="${f1(x)}" cy="${f1(y)}" r="5"/>`; });
+  const order = v.players.map((p, i) => i).sort((a, b) => (a===v.turn) - (b===v.turn));
+  order.forEach(i => {
+    const p = v.players[i];
+    p.pawns.forEach((r, k) => {
+      const [x, y] = L[i][k], mine = i===v.me && movable[k];
+      const cls = (mine ? 'can ' : '') + (mine && UI.sel===k ? 'sel ' : '') + (UI.hidden[i + ':' + k] ? 'hide' : '');
+      const attr = ` data-r="pawn:${i}:${k}"` + (mine ? ` data-pawn="${k}" role="button" tabindex="0" aria-label="Pion ${k + 1}, avancer de ${v.count}"` : '');
+      g += pawnG(p.col, x, y, { cls, attr });
+    });
+  });
+  // Pions pas encore partis (ou pas encore mangés) dans l'animation en cours.
+  Object.keys(UI.tmp).forEach(id => { const t = UI.tmp[id]; g += pawnG(t.col, t.p[0], t.p[1], { attr:` data-tmp="${id}"` }); });
+  if(sel){
+    const [x, y] = L2[v.me][sel.k];
+    g += pawnG(col, x, y, { cls:'ghost' }) + `<circle class="dest" cx="${f1(x)}" cy="${f1(y)}" r="${PR + 4}" data-move="${sel.k}" role="button" aria-label="Aller ici"/>`;
+  }
+  return `<svg class="board" id="board" viewBox="0 0 1000 1000" aria-label="Plateau du patio">${g}</svg>`;
+}
+
+function statusInfo(v){
+  const cur = v.players[v.turn];
+  if(rolling()) return { big:'Le dé roule…', hint:'' };
+  if(NET && NET.pending) return { big:'…', hint:'' };
+  if(v.phase==='over') return { big:v.winner===v.me ? 'Vous avez gagné !' : esc(v.players[v.winner].name) + ' l\'emporte', hint:'' };
+  const seven = v.die===6 && v.count===7 && v.why==='die';
+  if(v.turn!==v.me) return { big:'Au tour de ' + esc(cur.name), hint:v.step==='move' ? (v.why==='die' ? 'A fait ' + v.die + (seven ? ', qui compte 7.' : '.') : 'Prime : avance un pion de ' + v.count + '.') : '' };
+  const me = v.players[v.me];
+  if(v.step==='roll'){
+    const pen = me.pawns.every(r => r===E.PEN || r===E.HOME);
+    return { big:v.last && v.last.t==='again' && v.last.who===v.me ? 'Un 6 : rejouez !' : 'À vous de lancer le dé',
+      hint:v.sixes===2 ? 'Attention : un troisième 6 renvoie à la maison le dernier pion joué.' : pen ? 'Il faut un 5 pour sortir un pion de la maison.' : 'Touchez le dé (ou Espace).' };
+  }
+  const ms = myMoves(v);
+  if(UI.sel != null){
+    const m = ms.find(x => x.k===UI.sel);
+    if(m) return { big:m.cap ? 'Prise ! Et 20 cases de prime' : m.to===E.HOME ? 'Direction la fontaine !' : m.from===E.PEN ? 'Sortir de la maison' : 'Avancer de ' + v.count,
+      hint:'Touchez encore le pion, ou son arrivée en pointillés, pour jouer.' };
+  }
+  const one = ms.length===1;
+  if(v.why!=='die') return { big:'Prime : avancez de ' + v.count, hint:one ? 'Un seul pion peut en profiter : il part tout seul.' : 'Choisissez le pion qui en profite (il clignote).' };
+  const open = v.die===6 && ms.some(m => E.inWall(v, v.me, m.k));
+  return { big:'Vous avez fait ' + v.die + (seven ? ', qui compte 7' : ''),
+    hint:v.die===5 && one && ms[0].from===E.PEN ? 'Un 5 : un pion sort de la maison.' : open ? 'Un 6 oblige à ouvrir une barrière' + (one ? '.' : ' : choisissez le pion.') : one ? 'Un seul coup possible : il se joue tout seul.' : 'Choisissez le pion à déplacer (il clignote).' };
+}
+
+function barHTML(v){
+  const b = [];
+  const ms = myMoves(v);
+  if(canRoll(v)) b.push('<button class="btn primary glow" data-act="roll">Lancer le dé</button>');
+  if(ms.length && UI.sel != null && ms.some(m => m.k===UI.sel)){
+    b.push('<button class="btn primary" data-act="go">Jouer</button>');
+    b.push('<button class="btn small" data-act="cancel">Annuler</button>');
+  }
+  if(v.phase!=='play' && UI.ov==='closed') b.push('<button class="btn primary" data-act="openov">Voir le classement</button>');
+  return b.join('');
+}
+
+function renderGame(v){
+  const off = pid => NET && pid && !present(pid);
+  const st = statusInfo(v);
+  const hostGone = NET && !NET.host && !hostPeer();
+  const spin = rolling(), curI = spin ? UI.roller : v.turn;   // le dé roule encore : c'est toujours au lanceur
+  const seats = v.players.map((p, k) => {
+    const h = TINT[p.col], home = E.homeCount(p);
+    const tags = p.bot ? `<span class="badge">${p.sub ? 'bot remplaçant' : 'bot'}</span>` : off(p.pid) ? `<span class="badge off">déconnecté</span>${NET && (NET.host || NET.lead) ? ` <button class="btn small" data-act="botify" data-i="${k}">Faire jouer un bot</button>` : ''}` : '';
+    return `<div class="seat${k===curI && v.phase==='play' ? ' cur' : ''}${k===v.me ? ' me' : ''}" style="--hc:${h.c}" data-r="seat:${k}">
+      <span class="em" aria-hidden="true">${pawnHTML(p.col, 26)}</span><span class="nm">${esc(p.name)}${k===v.me ? ' (vous)' : ''}</span>${tags}<span class="n">${p.caps} prise${p.caps > 1 ? 's' : ''}</span><span class="hm" title="Pions à la fontaine">${home}/${v.opts.goal}</span></div>`;
+  }).join('');
+  const cur = v.players[curI];
+  const roll = canRoll(v);
+  // Le journal attend l'arrêt du dé pour ne pas révéler le résultat.
+  const lines = spin && UI.log ? UI.log : v.log.slice(-6).reverse();
+  if(!spin) UI.log = lines;
+  $('app').innerHTML = `
+    ${hostGone ? `<p class="msg err">${NET.lost ? 'L\'hôte est parti et la partie n\'a pas pu être reprise (sauvegarde introuvable).' : 'L\'hôte s\'est déconnecté. Si personne ne revient, un joueur reprend la partie dans quelques secondes…'}</p>` : ''}
+    <div class="seats-strip">${seats}</div>
+    <div class="game">
+      <div>
+        <div class="boardwrap" data-r="board">${boardSVG(v)}</div>
+        <div class="bar" aria-live="polite">
+          <div class="info"><div class="big">${st.big}</div>${st.hint ? `<div class="hint">${st.hint}</div>` : ''}${UI.flash ? `<div class="flash" role="alert">${esc(UI.flash)}</div>` : ''}</div>
+          <div class="acts">${barHTML(v)}</div>
+        </div>
+      </div>
+      <aside class="side">
+        <div class="dicebox">
+          <button type="button" class="die${roll ? ' go' : ''}" id="die" data-act="roll" data-r="die" ${roll ? '' : 'disabled'} aria-label="${roll ? 'Lancer le dé' : spin ? 'Le dé roule' : 'Dé : ' + (v.die || 'pas encore lancé')}">${dieSVG(spin ? 0 : v.die)}</button>
+          <div><div class="who">${pawnHTML(cur.col, 22)} ${esc(cur.name)}</div><div class="small">${spin ? 'Le dé roule…' : roll ? 'Touchez le dé pour le lancer.' : v.phase==='play' ? (v.step==='move' ? (v.why==='die' ? 'a fait ' + v.die + (v.count===7 ? ' (compte 7).' : '.') : 'avance de ' + v.count + ' (prime).') : 'va lancer le dé.') : 'Partie terminée.'}</div></div>
+        </div>
+        <div class="box2"><ul class="log">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>
+        <div class="box2 legendb"><div><span>Gagner</span><b>${GOAL_NAMES[v.opts.goal]}</b></div><div><span>5</span><b>sort un pion (obligatoire)</b></div><div><span>6</span><b>rejouer, ouvrir sa barrière</b></div><div><span>Manger</span><b>+20 cases</b></div><div><span>Fontaine</span><b>+10 cases</b></div><div><span>Étoile</span><b>case sûre</b></div></div>
+      </aside>
+    </div>`;
+}
+
+function renderOverlay(v){
+  const o = $('ov');
+  let html = '';
+  if(UI.ov==='rules') html = rulesHTML();
+  else if(v && v.phase==='over' && UI.ov!=='closed' && UI.hold <= Date.now()){
+    const rank = v.rank || v.players.map((p, k) => k);
+    const rows = rank.map((k, pos) => { const p = v.players[k];
+      return `<tr class="${k===v.winner ? 'win' : ''}"><td>${pos+1}.<span class="em">${pawnHTML(p.col, 24)}</span><b>${esc(p.name)}</b>${k===v.me ? ' (vous)' : ''}</td>
+        <td class="num">${E.homeCount(p)}</td><td class="num">${p.caps}</td><td class="num">${p.lost}</td></tr>`; }).join('');
+    const canNext = isLocal() || !!(NET && NET.lead);
+    const title = v.winner===v.me ? 'Vous avez gagné !' : esc(v.players[v.winner].name) + ' l\'emporte';
+    const btns = MODE==='solo' ? '<button class="btn primary" data-act="solo">Rejouer</button><button class="btn" data-act="closeov">Voir le plateau</button><button class="btn" data-act="quit">Menu</button>'
+      : canNext ? '<button class="btn primary" data-act="relobby">Nouvelle partie</button><button class="btn" data-act="closeov">Voir le plateau</button>' : '<button class="btn" data-act="closeov">Voir le plateau</button>';
+    html = `<div class="box"><h2>${title}</h2>
+      <p class="small">${esc(colName(v.players[v.winner].col))} : ${v.opts.goal} pion${v.opts.goal > 1 ? 's' : ''} à la fontaine. ${v.rolls} lancers de dé dans la partie.</p>
+      <table class="res"><thead><tr><th>Joueur</th><th class="num">Rentrés</th><th class="num">Prises</th><th class="num">Renvoyés</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="row">${btns}</div></div>`;
+  }
+  const key = html ? (UI.ov==='rules' ? 'rules' : v.gid + ':' + v.phase) : '';
+  if(key && key===o.dataset.key) return;
+  o.dataset.key = key;
+  o.innerHTML = html ? `<div class="ov" role="dialog" aria-modal="true">${html}</div>` : '';
+  if(html && UI.ov!=='rules') endFx(v);
+}
+
+function rulesHTML(){
+  return `<div class="box rules"><h2>Règles d'Azulejo</h2>
+  <p>Les règles classiques du parchís espagnol, avec un dé et 4 pions chacun. Sortez vos pions de la maison, faites le tour des 68 cases dans le sens inverse des aiguilles d'une montre, prenez le couloir de votre couleur et rejoignez la fontaine.</p>
+  <h3>Votre tour</h3><ol>
+    <li>Lancez le dé, puis avancez <b>un</b> pion du nombre indiqué. Si aucun pion ne peut bouger, le tour passe.</li>
+    <li>Un <b>5</b> fait sortir un pion sur votre case de départ. C'est <b>obligatoire</b> tant qu'il en reste à la maison, sauf si deux de vos pions occupent déjà la case.</li>
+    <li>Un <b>6</b> fait <b>rejouer</b>. Il compte <b>7</b> quand vous n'avez plus de pion à la maison.</li>
+    <li>Au <b>troisième 6</b> de suite, le dernier pion joué retourne à la maison (sauf s'il est dans son couloir ou à la fontaine) et le tour passe.</li></ol>
+  <h3>Manger</h3><ul>
+    <li>S'arrêter sur un pion adverse seul le renvoie à sa maison, et vous avancez un pion de votre choix de <b>20 cases</b>.</li>
+    <li>Les 12 cases à <b>étoile</b> sont sûres : on n'y mange pas, et deux couleurs peuvent s'y côtoyer.</li>
+    <li>Exception : si votre case de départ est pleine quand vous sortez avec un 5, le dernier adversaire arrivé dessus est mangé.</li></ul>
+  <h3>Barrières</h3><ul>
+    <li>Deux pions de la même couleur sur une case forment une <b>barrière</b> : personne ne peut la franchir, même pas vous.</li>
+    <li>Jamais plus de deux pions sur une case.</li>
+    <li>Si vous faites un <b>6</b>, vous devez <b>ouvrir</b> une de vos barrières quand c'est possible.</li></ul>
+  <h3>La fontaine</h3><ul>
+    <li>Il faut le <b>nombre exact</b> pour y entrer.</li>
+    <li>Chaque pion rentré vous fait avancer un autre pion de <b>10 cases</b>.</li>
+    <li>Une prime de 10 ou de 20 qu'aucun pion ne peut jouer en entier est perdue.</li></ul>
+  <h3>Fin de partie</h3><p>Le premier qui rentre ses 4 pions gagne (ou 2, ou 1 seul, selon la durée choisie). Les autres sont classés par pions rentrés, puis par chemin parcouru.</p>
+  <button class="btn primary full" data-act="closerules">Compris</button></div>`;
+}
+
+/* ===== Effets visuels et sons : on rejoue en image les événements nouveaux =====
+   Renvoie la durée des animations lancées (ms). */
+function svgToScreen([x, y]){
+  const s = $('board'); if(!s) return null;
+  const m = s.getScreenCTM(); if(!m) return null;
+  return [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f];
+}
+const pawnPx = () => { const s = $('board'); return s ? Math.max(14, s.getBoundingClientRect().width / 1000 * 46) : 34; };
+const rectAt = (p, w) => { const a = svgToScreen(p); return a ? { left:a[0] - w / 2, top:a[1] - w / 2, width:w, height:w } : null; };
+// Pions dont l'arrivée doit rester cachée, et copies laissées à leur place en attendant leur saut.
+function stage(prev, fresh){
+  const now = Date.now(), L = layout(prev);
+  const from = (i, k, rel) => { const p = prev.players[i]; return p.pawns[k]===rel ? L[i][k] : posXY(p.col, rel, k); };
+  const add = (e, tag, i, k, rel) => {
+    UI.hidden[i + ':' + k] = now + 9000;
+    UI.tmp[e.n + tag] = { col:prev.players[i].col, p:from(i, k, rel), until:now + 9000 };
+  };
+  fresh.forEach(e => {
+    if(e.t==='move'){ add(e, 'm', e.who, e.k, e.from); if(e.cap) add(e, 'c', e.cap.i, e.cap.k, e.cap.pos); }
+    if(e.t==='three' && e.back) add(e, 't', e.who, e.k, e.from);
+  });
+}
+const unstage = id => { delete UI.tmp[id]; const n = q(`[data-tmp="${id}"]`); if(n) n.remove(); };
+const reveal = key => { delete UI.hidden[key]; const n = q(`[data-r="pawn:${key}"]`); if(n) n.classList.remove('hide'); };
+function vfx(v, prev, evs){
+  if(!FX){ UI.hidden = {}; UI.tmp = {}; return 0; }
+  const S0 = (n, vol, d) => { if(SFX) SFX.play(n, vol === undefined ? 1 : vol, d); };
+  const at = (fn2, ms) => setTimeout(fn2, ms);
+  const L = layout(v), gid = v.gid;
+  const live = () => PV && PV.gid===gid;     // la partie affichée n'a pas changé entre-temps
+  const seatRect = i => { const n = q(`[data-r="seat:${i}"]`); return n && n.getBoundingClientRect(); };
+  // Un pion renvoyé repart d'un bond vers sa maison.
+  const sendHome = (i, k, p, tag) => {
+    const col = v.players[i].col, w = pawnPx();
+    unstage(tag);
+    return FX.hop(pawnHTML(col, w), [svgToScreen(p), svgToScreen(posXY(col, E.PEN, k))].filter(Boolean), { size:w, step:650, hgt:110 })
+      .then(() => { reveal(i + ':' + k); S0('captured', i===v.me ? 1 : 0.6); });
+  };
+  let t = 0;
+  evs.forEach(e => {
+    const mine = e.who===v.me, vol = mine ? 1 : 0.75, d = t, p = v.players[e.who];
+    if(e.t==='start'){
+      at(() => FX.banner('Le patio s\'éveille', '#f2b632', { top:30, dur:1500 }), d + 100);
+      S0('out', 1, d / 1000);
+    } else if(e.t==='roll'){
+      const die = $('die');
+      if(die && !FX.reduced()){
+        die.classList.add('rolling');
+        const spin = setInterval(() => { const n = $('die'); if(!rolling() || !n) return clearInterval(spin); n.innerHTML = dieSVG(1 + Math.floor(Math.random() * 6)); }, 85);
+      }
+      S0('roll', vol, d / 1000);
+      if(e.d >= 5) at(() => { const n = $('die'); if(!live() || !n) return; S0(e.d===6 ? 'six' : 'five', vol); FX.sparkles(n.getBoundingClientRect(), ['#f2b632', '#c8623a', '#2a5fc4'], 10, { radius:50 }); }, d + 660);
+    } else if(e.t==='nomove'){
+      at(() => { FX.float(seatRect(e.who), e.d + ' : aucun coup', '#ffd9d2'); S0('nomove', vol); }, d);
+    } else if(e.t==='bonus'){
+      at(() => { FX.float(seatRect(e.who), '+' + e.v + ' cases', '#ffe08a'); S0('bonus', vol); }, d);
+    } else if(e.t==='lostbonus'){
+      at(() => { FX.float(seatRect(e.who), '+' + e.v + ' perdu', '#ffd9d2'); S0('nomove', vol); }, d);
+    } else if(e.t==='three'){
+      const tag = e.n + 't';
+      at(() => {
+        FX.banner('Troisième 6 !', '#e8683f', { top:32, dur:1400 }); S0('three', 1);
+        if(e.back && live()) sendHome(e.who, e.k, UI.tmp[tag] ? UI.tmp[tag].p : posXY(p.col, e.from, e.k), tag);
+      }, d);
+    } else if(e.t==='move'){
+      const w = pawnPx(), step = E.stepMs(e), col = p.col;
+      const first = UI.tmp[e.n + 'm'] ? UI.tmp[e.n + 'm'].p : posXY(col, e.from, e.k);
+      // Arrivée à sa place exacte si le pion n'a pas rebougé depuis.
+      const lastP = p.pawns[e.k]===e.to ? L[e.who][e.k] : posXY(col, e.to, e.k);
+      at(() => {
+        if(!live()) return;
+        unstage(e.n + 'm');
+        const pts = [first].concat(e.path.slice(0, -1).map(r => posXY(col, r, e.k)), [lastP]).map(svgToScreen).filter(Boolean);
+        FX.hop(pawnHTML(col, w), pts, { size:w, step, onStep:n => S0(e.path[n - 1] > E.GATE ? 'climb' : 'step', vol * 0.8) }).then(() => {
+          reveal(e.who + ':' + e.k);
+          if(!live()) return;
+          const r = rectAt(lastP, w);
+          FX.dust(r, 3, '#ffffff');
+          if(e.cap){
+            S0('cap', 1); FX.shake(q('.boardwrap'), 5); FX.float(r, 'Mangé !', '#ffe08a');
+            const c = UI.tmp[e.n + 'c'];
+            sendHome(e.cap.i, e.cap.k, c ? c.p : lastP, e.n + 'c');
+          } else if(e.from===E.PEN) S0('out', vol);
+          else if(e.wall) S0('wall', vol);
+          else if(e.to!==E.HOME) S0('land', vol * 0.8);
+        });
+      }, d);
+    } else if(e.t==='home'){
+      at(() => {
+        S0('home', vol);
+        const hr = q('[data-r="home"]');
+        FX.sparkles(hr && hr.getBoundingClientRect(), ['#6fc3d6', '#fff', TINT[p.col].c], 20, { radius:90 });
+        FX.banner(mine ? 'Un pion à la fontaine !' : p.name + ' rentre un pion', '#6fc3d6', { top:32, dur:1500 });
+      }, d);
+    }
+    t += E.evMs(e);
+  });
+  // Mon tour qui commence.
+  if(v.phase==='play' && v.turn===v.me && v.step==='roll' && (prev.turn!==v.me || prev.phase!=='play')) at(() => { if(SFX) SFX.play('turn'); }, t + 150);
+  return t;
+}
+
+function endFx(v){
+  const won = v.winner===v.me;
+  if(SFX) SFX.play(won ? 'win' : 'lose');
+  if(!FX) return;
+  FX.petals(won ? 80 : 24, won ? {} : { ash:true, colors:['#c9d3e6', '#9fb2d6', '#e6dcc4'] });
+  if(won) FX.banner('La fontaine est à vous !', '#f2b632', { top:16, dur:2600 });
+  const r = q(`[data-r="seat:${v.winner}"]`);
+  if(r) FX.crown(r.getBoundingClientRect());
+}
+
+/* ===== Coup automatique : un seul pion peut bouger ===== */
+function planAuto(v){
+  clearTimeout(autoT);
+  const ms = myMoves(v);
+  if(ms.length!==1) return;
+  const id = v.gid + ':' + v.ver;
+  autoT = setTimeout(() => { const w = view(); if(w && w.gid + ':' + w.ver===id && myMoves(w).length===1) act({ t:'move', k:ms[0].k }); }, Math.max(0, UI.busyUntil - Date.now()) + 600);
+}
+
+/* ===== Interactions ===== */
+function pickPawn(k, direct){
+  const v = view();
+  if(!v) return;
+  const ms = myMoves(v);
+  if(!ms.some(m => m.k===k)) return;
+  if(direct || UI.sel===k) return act({ t:'move', k });
+  UI.sel = k; UI.flash = '';
+  if(SFX) SFX.play('pick');
+  render();
+}
+function rollDie(){
+  const v = view();
+  if(!v || !canRoll(v)) return;
+  act({ t:'roll' });
+}
+let lastPointer = 'mouse';
+document.addEventListener('pointerdown', e => { lastPointer = e.pointerType || 'mouse'; }, true);
+// Souris : survol = aperçu du chemin ; clic = jouer. Toucher : 1er toucher = aperçu, 2e = jouer.
+document.addEventListener('pointerover', e => {
+  if(e.pointerType!=='mouse') return;
+  const pw = e.target.closest && e.target.closest('[data-pawn]');
+  if(!pw) return;
+  const k = +pw.dataset.pawn;
+  if(UI.sel!==k){ UI.sel = k; render(); }
+});
+document.addEventListener('click', e => {
+  const mv = e.target.closest('[data-move]');
+  if(mv){ e.preventDefault(); return pickPawn(+mv.dataset.move, true); }
+  const pw = e.target.closest('[data-pawn]');
+  if(pw){ e.preventDefault(); return pickPawn(+pw.dataset.pawn, lastPointer==='mouse'); }
+  const b = e.target.closest('button,[data-act]');
+  if(!b || b.disabled) return;
+  const a = b.dataset.act;
+  switch(a){
+    case 'rules': UI.ov = 'rules'; return render();
+    case 'sound': if(SFX) SFX.toggle(); return render();
+    case 'music': if(SFX) SFX.toggleMusic(); return render();
+    case 'closerules': UI.ov = null; return render();
+    case 'closeov': UI.ov = 'closed'; return render();
+    case 'openov': UI.ov = null; $('ov').dataset.key = ''; return render();
+    case 'cancel': UI.sel = null; UI.flash = ''; return render();
+    case 'go': if(UI.sel != null) return pickPawn(UI.sel, true); return;
+    case 'roll': return rollDie();
+    case 'solo': {
+      const n = $('nick'); if(n) ls(NICK, n.value.trim().slice(0,20));
+      readOpts('', UI);
+      const nb = $('nbots'); if(nb) UI.soloBots = +nb.value;
+      const lv = $('level'); if(lv) UI.level = +lv.value;
+      if(NET) leaveRoom();
+      UI.counted = null;
+      return startSolo();
+    }
+    case 'resume': {
+      try{ G = JSON.parse(ls('azulejo.solo')); }catch(err){ G = null; }
+      if(!G) return;
+      MODE = 'solo'; UI.ov = null; UI.hold = 0; UI.sel = null; UI.seen = 0; render(); return scheduleBot();
+    }
+    case 'create': {
+      const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur'; ls(NICK, nk);
+      readOpts('', UI);
+      return openRoom({ code:newCode(), nick:nk, host:true, bots:0, level:UI.level, goal:UI.goal, quick:UI.quick });
+    }
+    case 'quit':
+      if(MODE==='solo'){ clearTimeout(botT); clearTimeout(autoT); G = null; MODE = 'menu'; UI.ov = null; UI.hold = 0; UI.sel = null; return render(); }
+      return leaveRoom();
+    case 'bots-': NET.bots = Math.max(0, Math.min(NET.bots, MAXP - lobbySeats().filter(s=>!s.bot).length) - 1); save(); pushPresence(); return render();
+    case 'bots+': NET.bots = Math.min(MAXP - 1, NET.bots + 1); save(); pushPresence(); return render();
+    case 'start': return startOnline();
+    case 'relobby': G = null; MODE = 'lobby'; UI.ov = null; UI.hold = 0; UI.sel = null; save(); pushPresence(); return render();
+    case 'botify': return botify(+b.dataset.i);
+  }
+});
+function readOpts(p, o){
+  const g = $(p + 'goal'), s = $(p + 'quick');
+  if(g) o.goal = +g.value;
+  if(s) o.quick = s.checked;
+}
+document.addEventListener('keydown', e => {
+  if(e.target.matches && e.target.matches('input,select')) return;
+  if(e.key==='Escape'){
+    if(UI.ov==='rules'){ UI.ov = null; return render(); }
+    if(UI.sel != null){ UI.sel = null; return render(); }
+  }
+  const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  if(!v) return;
+  if(e.key===' ' && canRoll(v) && !(e.target.matches && e.target.matches('button'))){ e.preventDefault(); return rollDie(); }
+  if(/^[1-4]$/.test(e.key)){ const k = +e.key - 1; if(myMoves(v).some(m => m.k===k)){ e.preventDefault(); return pickPawn(k, UI.sel===k); } }
+  if(e.key==='Enter' && e.target.matches && e.target.matches('[data-pawn]')){ e.preventDefault(); return pickPawn(+e.target.dataset.pawn, true); }
+});
+document.addEventListener('submit', e => {
+  if(e.target.id!=='joinform') return;
+  e.preventDefault();
+  const code = ($('joinin').value || '').trim().toUpperCase();
+  const nk = ($('nick2').value || '').trim().slice(0,20) || 'Joueur';
+  if(!/^[A-Z0-9]{4}$/.test(code)){ UI.menuMsg = 'Le code fait 4 caractères.'; return render(); }
+  ls(NICK, nk); UI.menuMsg = '';
+  openRoom({ code, nick:nk, host:false });
+});
+document.addEventListener('change', e => {
+  const id = e.target.id;
+  if(id==='nbots') UI.soloBots = +e.target.value;
+  if(id==='level'){ UI.level = +e.target.value; ls('azulejo.level', String(UI.level)); }
+  if(id==='goal' || id==='quick') readOpts('', UI);
+  if(NET && (NET.host || NET.lead) && MODE==='lobby'){
+    if(id==='llevel'){ NET.level = +e.target.value; save(); pushPresence(); }
+    if(id==='lgoal' || id==='lquick'){ readOpts('l', NET); save(); pushPresence(); }
+  }
+});
+
+// Victoires en solo, comptées une fois par partie.
+setInterval(() => {
+  if(MODE!=='solo' || !G || G.phase!=='over' || UI.counted===G.gid) return;
+  UI.counted = G.gid;
+  if(G.winner===0) ls('azulejo.wins', String(+(ls('azulejo.wins') || 0) + 1));
+}, 1000);
+
+/* ===== Démarrage ===== */
+(function boot(){
+  let rec = null;
+  try{ rec = JSON.parse(ss('azulejo.multi') || 'null'); }catch(e){}
+  // Invitation depuis le hub Tablée : ?create=CODE (hôte) ou ?join=CODE (invité)
+  try{
+    const qp = new URLSearchParams(location.search), inv = (qp.get('join') || qp.get('create') || '').toUpperCase();
+    if(/^[A-Z0-9]{4}$/.test(inv)){
+      if(!rec || rec.code!==inv) rec = { code:inv, nick:nick() || 'Joueur', host:qp.has('create'), bots:0, level:UI.level, goal:UI.goal, quick:UI.quick };
+      history.replaceState(null, '', location.pathname);
+    }
+  }catch(e){}
+  if(rec && ONLINE && /^[A-Z0-9]{4}$/.test(rec.code || '')) openRoom(rec);
+  else render();
+})();
+})();
+</script>
+<script>Tablee.init({ game:'azulejo', nickKey:'azulejo.nick' });</script>
+</body>
+</html>
