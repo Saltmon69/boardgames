@@ -432,7 +432,7 @@ function renderMenu(){
   <section class="hero">
     <div>
       <h2 style="font-size:clamp(30px,4.4vw,46px);margin-bottom:10px;color:var(--cobalt)">La course du patio</h2>
-      <p>Le parchís comme en Espagne, peint sur des carreaux andalous. Faites <b>5</b> pour sortir un pion, <b>mangez</b> un adversaire pour avancer de 20 cases, fermez le passage avec une <b>barrière</b>, et menez vos quatre pions à la fontaine avant les autres.</p>
+      <p>Le parchís comme en Espagne, peint sur des carreaux andalous. Un premier pion sort tout de suite, il faut un <b>5</b> pour les suivants. <b>Mangez</b> un adversaire pour avancer de 20 cases, fermez le passage avec une <b>barrière</b>, et menez vos quatre pions à la fontaine avant les autres.</p>
       <button class="btn small" data-act="rules">Lire les règles</button>
       ${wins ? `<p class="small" style="margin-top:10px">Victoires en solo : <b>${wins}</b>.</p>` : ''}
     </div>
@@ -601,7 +601,7 @@ function statusInfo(v){
   if(v.step==='roll'){
     const pen = me.pawns.every(r => r===E.PEN || r===E.HOME);
     return { big:v.last && v.last.t==='again' && v.last.who===v.me ? 'Un 6 : rejouez !' : 'À vous de lancer le dé',
-      hint:v.sixes===2 ? 'Attention : un troisième 6 renvoie à la maison le dernier pion joué.' : pen ? 'Il faut un 5 pour sortir un pion de la maison.' : 'Touchez le dé (ou Espace).' };
+      hint:v.sixes===2 ? 'Attention : un troisième 6 renvoie à la maison le dernier pion joué.' : pen && !me.rolled ? 'Premier lancer : un pion sort quel que soit le dé.' : pen ? 'Il faut un 5 pour sortir un pion de la maison.' : 'Touchez le dé (ou Espace).' };
   }
   const ms = myMoves(v);
   if(UI.sel != null){
@@ -613,7 +613,7 @@ function statusInfo(v){
   if(v.why!=='die') return { big:'Prime : avancez de ' + v.count, hint:one ? 'Un seul pion peut en profiter : il part tout seul.' : 'Choisissez le pion qui en profite (il clignote).' };
   const open = v.die===6 && ms.some(m => E.inWall(v, v.me, m.k));
   return { big:'Vous avez fait ' + v.die + (seven ? ', qui compte 7' : ''),
-    hint:v.die===5 && one && ms[0].from===E.PEN ? 'Un 5 : un pion sort de la maison.' : open ? 'Un 6 oblige à ouvrir une barrière' + (one ? '.' : ' : choisissez le pion.') : one ? 'Un seul coup possible : il se joue tout seul.' : 'Choisissez le pion à déplacer (il clignote).' };
+    hint:one && ms[0].from===E.PEN ? (v.free ? 'Premier lancer' : 'Un 5') + ' : un pion sort de la maison.' : open ? 'Un 6 oblige à ouvrir une barrière' + (one ? '.' : ' : choisissez le pion.') : one ? 'Un seul coup possible : il se joue tout seul.' : 'Choisissez le pion à déplacer (il clignote).' };
 }
 
 function barHTML(v){
@@ -661,7 +661,7 @@ function renderGame(v){
           <div><div class="who">${pawnHTML(cur.col, 22)} ${esc(cur.name)}</div><div class="small">${spin ? 'Le dé roule…' : roll ? 'Touchez le dé pour le lancer.' : v.phase==='play' ? (v.step==='move' ? (v.why==='die' ? 'a fait ' + v.die + (v.count===7 ? ' (compte 7).' : '.') : 'avance de ' + v.count + ' (prime).') : 'va lancer le dé.') : 'Partie terminée.'}</div></div>
         </div>
         <div class="box2"><ul class="log">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>
-        <div class="box2 legendb"><div><span>Gagner</span><b>${GOAL_NAMES[v.opts.goal]}</b></div><div><span>5</span><b>sort un pion (obligatoire)</b></div><div><span>6</span><b>rejouer, ouvrir sa barrière</b></div><div><span>Manger</span><b>+20 cases</b></div><div><span>Fontaine</span><b>+10 cases</b></div><div><span>Étoile</span><b>case sûre</b></div></div>
+        <div class="box2 legendb"><div><span>Gagner</span><b>${GOAL_NAMES[v.opts.goal]}</b></div><div><span>1er lancer</span><b>sort un pion</b></div><div><span>5</span><b>sort un pion (obligatoire)</b></div><div><span>6</span><b>rejouer, ouvrir sa barrière</b></div><div><span>Manger</span><b>+20 cases</b></div><div><span>Fontaine</span><b>+10 cases</b></div><div><span>Étoile</span><b>case sûre</b></div></div>
       </aside>
     </div>`;
 }
@@ -696,7 +696,8 @@ function rulesHTML(){
   <p>Les règles classiques du parchís espagnol, avec un dé et 4 pions chacun. Sortez vos pions de la maison, faites le tour des 68 cases dans le sens inverse des aiguilles d'une montre, prenez le couloir de votre couleur et rejoignez la fontaine.</p>
   <h3>Votre tour</h3><ol>
     <li>Lancez le dé, puis avancez <b>un</b> pion du nombre indiqué. Si aucun pion ne peut bouger, le tour passe.</li>
-    <li>Un <b>5</b> fait sortir un pion sur votre case de départ. C'est <b>obligatoire</b> tant qu'il en reste à la maison, sauf si deux de vos pions occupent déjà la case.</li>
+    <li>À votre <b>premier lancer</b> de la partie, un pion sort de la maison quel que soit le dé.</li>
+    <li>Ensuite, il faut un <b>5</b> pour sortir un pion sur votre case de départ. C'est <b>obligatoire</b> tant qu'il en reste à la maison, sauf si deux de vos pions occupent déjà la case.</li>
     <li>Un <b>6</b> fait <b>rejouer</b>. Il compte <b>7</b> quand vous n'avez plus de pion à la maison.</li>
     <li>Au <b>troisième 6</b> de suite, le dernier pion joué retourne à la maison (sauf s'il est dans son couloir ou à la fontaine) et le tour passe.</li></ol>
   <h3>Manger</h3><ul>

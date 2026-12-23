@@ -6,7 +6,8 @@
    - Le tour fait 68 cases, 17 par couleur, dans le sens inverse des aiguilles d'une montre.
      Chaque couleur sort sur sa case de départ, fait le tour, puis prend son couloir de 7 cases
      jusqu'à la fontaine, à atteindre au nombre exact.
-   - Un 5 oblige à sortir un pion de la maison s'il en reste et si la case de départ n'est pas
+   - Au tout premier lancer de chaque joueur, un pion sort quel que soit le dé.
+   - Ensuite, un 5 oblige à sortir un pion de la maison s'il en reste et si la case de départ n'est pas
      occupée par deux de ses propres pions. Si elle est pleine avec au moins un pion adverse,
      le dernier adversaire arrivé est mangé.
    - 12 cases sont sûres : on n'y mange pas, et deux couleurs peuvent s'y côtoyer.
@@ -89,7 +90,7 @@
     }
     return { k, from: pos, to, path, cap };
   }
-  // Sortir un pion de la maison (sur un 5).
+  // Sortir un pion de la maison (sur un 5, ou au premier lancer du joueur).
   function exitOf(S, i) {
     const p = S.players[i], k = p.pawns.indexOf(PEN);
     if (k < 0) return null;
@@ -106,9 +107,9 @@
   // Tous les coups permis du joueur dont c'est le tour, pour le dé ou la prime en cours.
   function moves(S) {
     if (S.phase !== 'play' || S.step !== 'move') return [];
-    return movesFor(S, S.turn, S.count, S.why === 'die' ? S.die : 0);
+    return movesFor(S, S.turn, S.count, S.why !== 'die' ? 0 : S.free ? 5 : S.die);
   }
-  // n : nombre de cases à avancer ; d : face du dé, ou 0 pour une prime.
+  // n : nombre de cases à avancer ; d : face du dé (5 aussi quand la sortie est libre), ou 0 pour une prime.
   function movesFor(S, i, n, d) {
     if (d === 5) { const e = exitOf(S, i); if (e) return [e]; }
     const out = [];
@@ -135,10 +136,10 @@
     const ps = players.slice(0, MAXP);
     const cols = COLS[ps.length] || COLS[4];
     const st = {
-      ver: 0, phase: 'play', opts: O, turn: 0, step: 'roll', die: 0, count: 0, why: 'die', queue: [], sixes: 0, lastK: -1,
+      ver: 0, phase: 'play', opts: O, turn: 0, step: 'roll', die: 0, count: 0, why: 'die', queue: [], sixes: 0, lastK: -1, free: false,
       rolls: 0, clock: 1, mark: 0,
       players: ps.map((p, k) => ({ name: String(p.name || 'Joueur').slice(0, 20), bot: !!p.bot, pid: p.pid || null, sub: false,
-        col: cols[k], pawns: O.quick ? [0, PEN, PEN, PEN] : [PEN, PEN, PEN, PEN], at: [0, 0, 0, 0], caps: 0, lost: 0 })),
+        col: cols[k], pawns: O.quick ? [0, PEN, PEN, PEN] : [PEN, PEN, PEN, PEN], at: [0, 0, 0, 0], rolled: false, caps: 0, lost: 0 })),
       winner: null, rank: null, last: null, ev: [], seq: 0, log: []
     };
     st.turn = Math.floor(R() * st.players.length) % st.players.length;
@@ -189,6 +190,9 @@
       const d = 1 + Math.floor((rng || rngDefault)() * 6);
       st.mark = st.seq;
       st.die = d; st.rolls++; st.why = 'die';
+      // Premier lancer du joueur, tous ses pions à la maison : la sortie est libre.
+      st.free = !p.rolled && p.pawns.every(r => r === PEN);
+      p.rolled = true;
       st.sixes = d === 6 ? st.sixes + 1 : 0;
       st.count = d === 6 && !p.pawns.includes(PEN) ? 7 : d;
       if (st.sixes >= 3) {
@@ -199,7 +203,7 @@
         log(st, p.name + ' fait un troisième 6 : ' + (back ? 'son dernier pion joué rentre à la maison.' : 'le tour passe.'));
         endTurn(st);
       } else {
-        const ms = movesFor(st, i, st.count, d);
+        const ms = movesFor(st, i, st.count, st.free ? 5 : d);
         emit(st, { t: 'roll', who: i, d, v: st.count });
         if (ms.length) st.step = 'move';
         else {
@@ -249,9 +253,9 @@
   /* ===== Vue d'un joueur : rien n'est caché dans ce jeu ===== */
   function view(st, me) {
     return {
-      ver: st.ver, phase: st.phase, me, turn: st.turn, step: st.step, die: st.die, count: st.count, why: st.why, sixes: st.sixes, rolls: st.rolls,
+      ver: st.ver, phase: st.phase, me, turn: st.turn, step: st.step, die: st.die, count: st.count, why: st.why, free: !!st.free, sixes: st.sixes, rolls: st.rolls,
       opts: Object.assign({}, st.opts), winner: st.winner, rank: st.rank ? st.rank.slice() : null,
-      players: st.players.map(p => ({ name: p.name, bot: p.bot, pid: p.pid, sub: p.sub, col: p.col, pawns: p.pawns.slice(), at: p.at.slice(), caps: p.caps, lost: p.lost })),
+      players: st.players.map(p => ({ name: p.name, bot: p.bot, pid: p.pid, sub: p.sub, col: p.col, pawns: p.pawns.slice(), at: p.at.slice(), rolled: !!p.rolled, caps: p.caps, lost: p.lost })),
       last: st.last, ev: st.ev.slice(), log: st.log.slice(-8)
     };
   }
