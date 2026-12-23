@@ -5,6 +5,7 @@ const assert = require('assert');
 function setup(n, opts) {
   const st = E.newGame(Array.from({ length: n || 2 }, (_, k) => ({ name: 'J' + k })), opts, () => 0);
   st.turn = 0;
+  st.players.forEach(p => { p.rolled = true; });   // premier lancer déjà passé, sauf test dédié
   return st;
 }
 const roll = (st, i, d) => assert.strictEqual(E.apply(st, i, { t: 'roll' }, () => (d - 1) / 6 + 0.01), null);
@@ -14,6 +15,24 @@ const P = E.PEN;
 // Cases sûres : les 12 du plateau espagnol (numérotées de 1 à 68, la case 5 étant le départ de la couleur 0).
 assert.deepStrictEqual(Array.from({ length: E.N }, (_, a) => a).filter(E.isSafe).map(a => (a + 4) % 68 + 1).sort((a, b) => a - b),
   [5, 12, 17, 22, 29, 34, 39, 46, 51, 56, 63, 68]);
+
+// Premier lancer de chaque joueur : un pion sort quel que soit le dé, puis il faut un 5.
+{
+  const st = setup(2);
+  st.players.forEach(p => { p.rolled = false; });
+  roll(st, 0, 2);
+  assert.deepStrictEqual(E.moves(st).map(m => [m.k, m.to]), [[0, 0]]);
+  move(st, 0, 0);
+  assert.strictEqual(st.turn, 1);
+  roll(st, 1, 6); move(st, 1, 0);
+  assert.strictEqual(st.turn, 1, 'un 6 fait rejouer');
+  roll(st, 1, 3);
+  assert.deepStrictEqual(E.moves(st).map(m => [m.k, m.to]), [[0, 3]], 'la sortie libre ne sert qu\'une fois');
+  const s2 = setup(2, { quick: true });
+  s2.players[0].rolled = false;
+  roll(s2, 0, 2);
+  assert.deepStrictEqual(E.moves(s2).map(m => m.to), [2], 'départ lancé : pas de sortie libre en plus');
+}
 
 // Sortie sur un 5, obligatoire ; bloquée par deux de ses pions.
 {

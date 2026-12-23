@@ -5,6 +5,7 @@ La course du patio pour Tablée, sur les règles classiques du parchís espagnol
 ## Règles en bref
 
 - Un dé, 4 pions par joueur, un tour de 68 cases (sens inverse des aiguilles d'une montre), puis un couloir de 7 cases jusqu'à la fontaine, au nombre exact.
+- **Premier lancer** de chaque joueur : un pion sort quel que soit le dé (un 6 fait quand même rejouer).
 - **5** : sortie d'un pion, obligatoire tant qu'il en reste à la maison et que deux de ses pions n'occupent pas la case de départ. Si la case est pleine avec au moins un adversaire, le dernier adversaire arrivé est mangé.
 - **6** : on rejoue. Il compte **7** sans pion à la maison, et oblige à ouvrir une de ses barrières si c'est possible. Au **troisième 6** de suite, le dernier pion joué rentre à la maison (sauf dans son couloir ou à la fontaine).
 - **Manger** : +20 cases. **Rentrer un pion** : +10 cases. Pour le pion de son choix ; la prime est perdue si aucun pion ne peut la jouer en entier.
