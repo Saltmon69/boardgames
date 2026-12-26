@@ -398,8 +398,8 @@ function render(){
   $('quit').classList.toggle('hidden', MODE==='menu');
   $('quit').textContent = MODE==='solo' ? 'Menu' : 'Quitter';
   const vNow = MODE==='solo' || MODE==='multi' ? view() : null;
-  // Alerte « à vous de jouer » et confirmation avant de quitter (shared/tablee.js).
-  window.Tablee && Tablee.sync({ play:MODE==='multi' && !!vNow && vNow.phase!=='over', mine:MODE==='multi' && !!vNow && (vNow.phase==='play' && vNow.turn===vNow.me) });
+  // Alerte « à vous de jouer » et confirmation avant de quitter, écran allumé (shared/tablee.js).
+  window.Tablee && Tablee.sync({ on:!!vNow && vNow.phase!=='over', play:MODE==='multi' && !!vNow && vNow.phase!=='over', mine:MODE==='multi' && !!vNow && (vNow.phase==='play' && vNow.turn===vNow.me) });
   if(SFX){
     $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted));
     $('mus').textContent = SFX.music ? '🎵 Musique' : '🎵 Musique : non'; $('mus').setAttribute('aria-pressed', String(SFX.music));

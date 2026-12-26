@@ -12,8 +12,9 @@
 // - fait marcher les boutons « Partager le lien » des salons : <button data-tablee-share="https://…"> ;
 // - remplit <div data-tablee-invite="CODE"> (inviter ses amis dans ce salon) et <div data-tablee-notif>
 //   (case « me prévenir quand c'est à moi ») dans le salon d'attente ;
-// - avec Tablee.sync({ play, mine }), appelé par chaque jeu à chaque affichage : prévient le joueur quand
+// - avec Tablee.sync({ on, play, mine }), appelé par chaque jeu à chaque affichage : prévient le joueur quand
 //   c'est à lui et que l'onglet est caché, et demande une confirmation avant de quitter une partie en ligne.
+//   Garde aussi l'écran du téléphone allumé pendant une partie, solo comprise (on).
 // Les jeux restent jouables sans compte : sans session, la pastille propose simplement de se connecter.
 (function(){
 'use strict';
@@ -82,7 +83,7 @@ const T = {
   game:null, nickKey:null, sb:null, session:null, me:null,
   friends:[], names:{}, online:new Map(), live:[], presence:null, seenInvites:new Set(),
   listeners:[],
-  play:false, mine:false, title:'', sureT:null, invited:new Map()
+  on:false, actAt:0, lock:null, locking:false, play:false, mine:false, title:'', sureT:null, invited:new Map()
 };
 
 function client(){
@@ -242,6 +243,7 @@ function paintTitle(){
 document.addEventListener('visibilitychange', paintTitle);
 function sync(o){
   const was = T.mine;
+  T.on = !!(o && o.on); T.actAt = Date.now(); awake();
   T.play = !!(o && o.play); T.mine = !!(o && o.mine);
   if(!T.play) calm(); else if(T.sureT) paintQuit(true);
   paintTitle();
@@ -252,6 +254,27 @@ function sync(o){
     }catch(e){}
   }
 }
+
+/* ===== Écran allumé pendant une partie ===== */
+// Relâché quand la partie est finie, ou après 10 minutes sans geste ni coup joué (batterie).
+const IDLE_MS = 10 * 60e3;
+async function awake(){
+  if(!('wakeLock' in navigator)) return;
+  const want = T.on && !document.hidden && Date.now() - T.actAt < IDLE_MS;
+  if(!want){ if(T.lock){ const l = T.lock; T.lock = null; l.release().catch(() => {}); } return; }
+  if(T.lock || T.locking) return;
+  T.locking = true;
+  try{
+    const l = await navigator.wakeLock.request('screen');
+    l.addEventListener('release', () => { if(T.lock === l) T.lock = null; });   // le navigateur le retire quand l'onglet est caché
+    T.lock = l;
+  }catch(e){}   // refusé (batterie faible, réglage du téléphone) : l'écran s'éteint comme d'habitude
+  T.locking = false;
+  if(T.lock && !T.on) awake();
+}
+document.addEventListener('visibilitychange', awake);
+document.addEventListener('pointerdown', () => { T.actAt = Date.now(); if(T.on && !T.lock) awake(); }, { capture:true, passive:true });
+setInterval(() => { if(T.lock) awake(); }, 60e3);
 
 /* ===== Quitter une partie en ligne : un second clic confirme (la place est perdue) ===== */
 const QUIT = '#quit,[data-act="leave"]';
@@ -365,7 +388,7 @@ window.Tablee = {
   // pour n'ouvrir qu'une connexion temps réel par joueur.
   client(){ T.sb = client(); return T.sb; },
   get profile(){ return T.me ? { id:T.me.id, username:T.me.username } : null; },
-  // Appelé par le jeu à chaque affichage : play = partie en ligne en cours, mine = c'est à ce joueur.
+  // Appelé par le jeu à chaque affichage : on = partie en cours (solo ou en ligne), play = partie en ligne en cours, mine = c'est à ce joueur.
   sync,
   // Jeu de la page et clé de son pseudo (utilisés par shared/lobby.js).
   get game(){ return T.game; },

@@ -409,8 +409,8 @@ function render(){
   $('quit').classList.toggle('hidden', MODE==='menu');
   $('quit').textContent = MODE==='solo' ? 'Menu' : 'Quitter';
   const v = MODE==='solo' || MODE==='multi' ? view() : null;
-  // Alerte « à vous de jouer » et confirmation avant de quitter (shared/tablee.js).
-  window.Tablee && Tablee.sync({ play:MODE==='multi' && !!v && v.phase!=='over', mine:MODE==='multi' && !!v && (E.actor(v)===v.me) });
+  // Alerte « à vous de jouer » et confirmation avant de quitter, écran allumé (shared/tablee.js).
+  window.Tablee && Tablee.sync({ on:!!v && v.phase!=='over', play:MODE==='multi' && !!v && v.phase!=='over', mine:MODE==='multi' && !!v && (E.actor(v)===v.me) });
   $('roundinfo').textContent = v ? 'Tour ' + Math.min(v.round, v.maxRounds || v.round) + (v.maxRounds ? ' / ' + v.maxRounds : '') : '';
   const SFX = window.NeociteSound;
   if(SFX){ $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted)); $('snd').title = SFX.muted ? 'Activer le son' : 'Couper le son'; } else $('snd').classList.add('hidden');

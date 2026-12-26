@@ -357,8 +357,8 @@ function render(){
   $('glyph').textContent = UI.glyph ? 'Chiffres : |||' : 'Chiffres : 123';
   $('glyph').setAttribute('aria-pressed', String(UI.glyph));
   const v = MODE==='solo' || MODE==='multi' ? view() : null;
-  // Alerte « à vous de jouer » et confirmation avant de quitter (shared/tablee.js).
-  window.Tablee && Tablee.sync({ play:MODE==='multi' && !!v && v.phase!=='over', mine:MODE==='multi' && !!v && (v.phase==='play' && v.turn===v.me) });
+  // Alerte « à vous de jouer » et confirmation avant de quitter, écran allumé (shared/tablee.js).
+  window.Tablee && Tablee.sync({ on:!!v && v.phase!=='over', play:MODE==='multi' && !!v && v.phase!=='over', mine:MODE==='multi' && !!v && (v.phase==='play' && v.turn===v.me) });
   if(SFX){
     $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted));
     $('mus').textContent = SFX.music ? '🎵 Musique' : '🎵 Musique : non'; $('mus').setAttribute('aria-pressed', String(SFX.music));

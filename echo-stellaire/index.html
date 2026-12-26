@@ -359,6 +359,7 @@ let hover=null;
 // Au doigt, il n'y a pas de survol : le premier toucher place un aperçu (touchAt), le second sur la même case pose le corps.
 let touchAt=null, lastPtr='mouse';
 function render(){
+  if(!MULTI) window.Tablee&&Tablee.sync({on:!S.lobby&&S.status==='play'&&S.shots.length>0});   // écran allumé en solo aussi
   const shotOf = new Map(); S.shots.forEach((s,i)=>{ if(s.port&&!s.pending){ shotOf.set(s.port,i); if(s.exit) shotOf.set(s.exit,i);} });
   let g=`<defs><radialGradient id="neb" cx=".3" cy=".35" r=".8"><stop offset="0" stop-color="#4a2370"/><stop offset=".55" stop-color="#1f1650"/><stop offset="1" stop-color="#0d0b26"/></radialGradient><radialGradient id="neb2" cx=".78" cy=".75" r=".45"><stop offset="0" stop-color="#b0306e" stop-opacity=".45"/><stop offset="1" stop-color="#b0306e" stop-opacity="0"/></radialGradient><clipPath id="clip"><rect x="${M}" y="${M}" width="${W*C}" height="${H*C}" rx="8"/></clipPath></defs>`;
   g+=`<g clip-path="url(#clip)"><rect x="${M}" y="${M}" width="${W*C}" height="${H*C}" fill="url(#neb)"/><rect x="${M}" y="${M}" width="${W*C}" height="${H*C}" fill="url(#neb2)"/>${stars}</g>`;
@@ -612,7 +613,7 @@ function sync(){
     const sh=S.shots[S.shots.length-1];
     if(sh&&!sh.pending&&S.waiting){ S.waiting=false; S.msg=''; S.flash=sh.port?[sh.port,sh.exit].filter(Boolean):null; if(sh.port){ SFX.result(sh.mix,sh.exit===sh.port); if(sh.mix==='X') FX.ring(sh.port,'X',0); else { FX.ring(sh.port,sh.mix,0); FX.ring(sh.exit,sh.mix,250); } } else if(sh.cell){ SFX.probe(!!sh.col); const [x,y]=sh.cell.split(',').map(Number); FX.ripple(x,y,!!sh.col); } FX.bump('result'); }
     const myT=S.phase==='play'&&S.status==='play'&&turnInfo().t; if(myT&&!S.myTurn&&S.qs.length+oppQs().length>0) SFX.turn(); S.myTurn=myT;
-    window.Tablee&&Tablee.sync({play:S.phase==='play'&&S.status==='play',mine:myT});
+    window.Tablee&&Tablee.sync({on:S.status==='play',play:S.phase==='play'&&S.status==='play',mine:myT});
     push(); save();
   });
   if(S===MULTI) render();
@@ -666,7 +667,7 @@ function act0(a){ return S.multi ? (S.lobby ? null : reduceM(a)) : reduce(a); }
 
 /* ===== Sons : tout est synthétisé avec Web Audio (aucun fichier) ===== */
 const SFX=(()=>{
-  let ctx=null, out=null, on=ls('echo.sound')!=='0';
+  let ctx=null, out=null, on=ls('tablee.sound')?ls('tablee.sound')!=='off':ls('echo.sound')!=='0';   // réglage commun aux jeux (shared/audio.js)
   const init=()=>{ if(ctx) return ctx.state==='suspended'?ctx.resume():null; const A=window.AudioContext||window.webkitAudioContext; if(!A) return;
     ctx=new A(); out=ctx.createDynamicsCompressor(); out.connect(ctx.destination); };
   const tone=(f,d,{type='sine',vol=.18,to=null,at=0,att=.005}={})=>{ if(!on||!ctx) return; const t=ctx.currentTime+at, o=ctx.createOscillator(), g=ctx.createGain();
@@ -678,7 +679,7 @@ const SFX=(()=>{
     src.buffer=b; fl.type='bandpass'; fl.frequency.value=f; g.gain.value=vol; src.connect(fl); fl.connect(g); g.connect(out); src.start(t); };
   const PENTA=[523.25,587.33,659.25,783.99,880,1046.5,1174.66];
   return {
-    init, get on(){ return on; }, toggle(){ on=!on; ls('echo.sound',on?'1':'0'); if(on){ init(); this.place(); } return on; },
+    init, get on(){ return on; }, toggle(){ on=!on; ls('tablee.sound',on?'on':'off'); if(on){ init(); this.place(); } return on; },
     laser(){ tone(1900,.28,{type:'sawtooth',vol:.07,to:260}); tone(2400,.18,{type:'square',vol:.03,to:600}); noise(.12,{vol:.05,f:3000}); },
     result(mix,back){ const at=.3;
       if(mix==='X'){ tone(140,.7,{type:'sine',vol:.28,to:32,at}); noise(.5,{vol:.06,f:200,at}); return; }
@@ -807,7 +808,7 @@ function renderMP(){
     ${S.phase==='play'&&S.status!=='play'?`<div><h2>Fin de partie</h2><p class="small" style="margin:2px 0 6px">Sur le plateau : le secteur de ${esc(oppName())} (corps pleins) et votre carte (pointillés). Ci-dessous : votre secteur et la carte que ${esc(oppName())} en a faite.</p>${mini}</div>`:''}
     ${S.phase==='play'&&S.status==='play'?`<div><h2>Mon secteur</h2><p class="small" style="margin:2px 0 6px">Ce que ${esc(oppName())} cherche.${lastTxt?' Sa dernière question : '+lastTxt+'.':''}</p>${mini}</div>`:''}
     ${S.phase==='play'&&S.status==='play'?'<button class="btn" data-act="give">Abandonner</button>':''}`;
-  window.Tablee&&Tablee.sync({play:S.phase==='play'&&S.status==='play',mine:S.phase==='play'&&S.status==='play'&&!!ti.t});
+  window.Tablee&&Tablee.sync({on:S.status==='play',play:S.phase==='play'&&S.status==='play',mine:S.phase==='play'&&S.status==='play'&&!!ti.t});
 }
 document.getElementById('mp').addEventListener('click',e=>{
   const b=e.target.closest('[data-act]'); if(!b) return; const k=b.dataset.act;

@@ -2,12 +2,12 @@
 //
 // Ce module gère tout ce qui est pareil d'un jeu à l'autre : création du contexte audio au premier
 // geste du joueur, volume général et compresseur, réverbération et bruit de base (au choix),
-// réglages « son » et « musique » gardés dans le navigateur, et l'ordonnanceur de la musique
+// réglages « son » et « musique » gardés dans le navigateur et communs à tous les jeux, et l'ordonnanceur de la musique
 // (qui ne rattrape pas les notes manquées quand l'onglet était en arrière-plan).
 // Chaque jeu garde dans son sound.js ce qui fait son ambiance : ses sons et sa musique.
 //
 //   const A = TableeAudio.create({
-//     key:'butin',                                     // réglages : butin.sound, butin.music
+//     key:'butin',                                     // anciens réglages du jeu : butin.sound, butin.music
 //     volume:0.5,                                      // volume général
 //     reverb:{ seconds:1.2, decay:4, wet:0.25 },       // facultatif : branche « wet » de réverbération
 //     noise:{ seconds:2, brown:false },                // facultatif : tampon de bruit réutilisable
@@ -27,7 +27,12 @@ function create(o){
   const VOL = o.volume ?? 0.5, M = o.music || null, SOUNDS = o.sounds || {};
   let ctx = null, master = null, dry = null, wet = null, noiseBuf = null;
   let muted = false, musicOn = false;
-  try{ muted = localStorage.getItem(KEY) === 'off'; musicOn = !!M && localStorage.getItem(MKEY) === 'on'; }catch(e){}
+  // Réglages communs à tous les jeux (tablee.sound, tablee.music). Tant qu'ils n'ont pas été touchés, l'ancien réglage du jeu compte.
+  try{
+    const S = localStorage;
+    muted = (S.getItem('tablee.sound') ?? S.getItem(KEY)) === 'off';
+    musicOn = !!M && (S.getItem('tablee.music') ?? S.getItem(MKEY)) === 'on';
+  }catch(e){}
   const remember = (k, v) => { try{ localStorage.setItem(k, v); }catch(e){} };
 
   function init(){
@@ -102,7 +107,7 @@ function create(o){
     },
     toggle(){
       muted = !muted;
-      remember(KEY, muted ? 'off' : 'on');
+      remember('tablee.sound', muted ? 'off' : 'on');
       if(init()) master.gain.setTargetAtTime(muted ? 0 : VOL, ctx.currentTime, 0.05);
       syncMusic();
       if(!muted && o.unmuteSound) api.play(o.unmuteSound);
@@ -111,7 +116,7 @@ function create(o){
     toggleMusic(){
       if(!M) return false;
       musicOn = !musicOn;
-      remember(MKEY, musicOn ? 'on' : 'off');
+      remember('tablee.music', musicOn ? 'on' : 'off');
       if(init()) syncMusic();
       return musicOn;
     }
