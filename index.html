@@ -220,9 +220,32 @@ function frErr(e){
   if(/Email not confirmed/i.test(m)) return 'Confirmez d\'abord votre adresse avec le lien reçu par e-mail.';
   if(/already registered|already been registered/i.test(m)) return 'Un compte existe déjà avec cette adresse. Connectez-vous.';
   if(/Password should be at least/i.test(m)) return 'Le mot de passe doit faire au moins 6 caractères.';
-  if(/rate limit/i.test(m)) return 'Trop de tentatives. Réessayez dans quelques minutes.';
+  if(/should be different from the old/i.test(m)) return 'Choisissez un mot de passe différent de l\'ancien.';
+  if(/invalid format|email address .* invalid/i.test(m)) return 'Cette adresse e-mail n\'est pas valide.';
+  if(/link is invalid or has expired|token has expired/i.test(m)) return 'Ce lien n\'est plus valable. Demandez-en un nouveau.';
+  if(/rate limit|for security purposes/i.test(m)) return 'Trop de tentatives. Réessayez dans quelques minutes.';
   if(/Failed to fetch|NetworkError/i.test(m)) return 'Connexion au serveur impossible. Vérifiez votre réseau.';
   return m;
+}
+
+/* Ce qui est tapé dans un formulaire survit au réaffichage (erreur de connexion, ami qui se connecte…). */
+function keepInputs(box, draw){
+  const old = {}, act = document.activeElement;
+  let foc = null;
+  box.querySelectorAll('input[id]').forEach(i=>{
+    old[i.id] = i.value;
+    if(i===act){ foc = { id:i.id, a:null, b:null }; try{ foc.a = i.selectionStart; foc.b = i.selectionEnd; }catch(e){} }
+  });
+  draw();
+  box.querySelectorAll('input[id]').forEach(i=>{ if(old[i.id]) i.value = old[i.id]; });
+  const f = foc && document.getElementById(foc.id);
+  if(f && box.contains(f)){ f.focus({preventScroll:true}); if(foc.a!=null) try{ f.setSelectionRange(foc.a, foc.b); }catch(e){} }
+}
+/* Demandes d'ami et invitations en attente : rappelées dans le titre de l'onglet. */
+function renderTitle(){
+  const uid = st.me && st.me.id;
+  const n = !uid ? 0 : st.invites.filter(i=>i.recipient===uid).length + st.links.filter(l=>l.status==='pending' && l.addressee===uid).length;
+  document.title = (n ? '('+n+') ' : '') + 'Tablée';
 }
 
 function renderWho(){
@@ -232,7 +255,8 @@ function renderWho(){
   else w.textContent = '';
 }
 
-function renderAccount(){
+function renderAccount(){ keepInputs($('account'), renderAccountInner); }
+function renderAccountInner(){
   const a = $('account');
   if(!sb){ a.innerHTML = '<h2>Comptes</h2><p class="small">Les comptes ne sont pas configurés (voir shared/config.js). Les jeux restent jouables sans compte.</p>'; return; }
   const m = st.authMsg ? `<p class="msg ${st.authMsg.kind}" role="status">${esc(st.authMsg.text)}</p>` : '';
@@ -268,7 +292,7 @@ function friendOf(l){ const uid = st.session.user.id; return l.requester===uid ?
 
 function renderFriends(){
   const openMenu = document.querySelector('#friends details.menu[open] [data-remove]')?.dataset.remove;
-  renderFriendsInner();
+  keepInputs($('friends'), renderFriendsInner);
   if(openMenu){ const d = document.querySelector(`#friends [data-remove="${openMenu}"]`)?.closest('details'); if(d) d.open = true; }
 }
 document.addEventListener('click', e=>{ document.querySelectorAll('details.menu[open]').forEach(d=>{ if(!d.contains(e.target)) d.open = false; }); });
@@ -310,7 +334,7 @@ function renderInvites(){
   p.innerHTML = `<h2>Invitations</h2>` + recv.map(i=>{ const g = GAMES.find(x=>x.id===i.game); return `<div class="invite"><p><b>${esc(st.names[i.sender]||'Un ami')}</b> vous invite à ${esc(g?g.name:i.game)}.</p><div class="row"><button class="btn small primary" data-join="${i.id}">Rejoindre</button><button class="btn small" data-decline="${i.id}">Refuser</button></div></div>`; }).join('');
 }
 
-function render(){ renderWho(); renderAccount(); renderFriends(); renderInvites(); }
+function render(){ renderTitle(); renderWho(); renderAccount(); renderFriends(); renderInvites(); }
 
 /* ===== Données ===== */
 async function loadProfile(){
@@ -467,6 +491,7 @@ document.addEventListener('submit', async e=>{
           st.friendMsg = r.error ? {text:frErr(r.error), kind:'err'} : {text:`Demande envoyée à ${p.username}.`, kind:'ok'};
         }
       }
+      if(st.friendMsg && st.friendMsg.kind==='ok'){ const i = $('addname'); if(i) i.value = ''; }   // pseudo gardé seulement s'il faut le corriger
       st.busy = false; await loadSocial();
     }
   } catch(err){ setAuthMsg(frErr(err)); st.busy = false; }

@@ -127,7 +127,7 @@ function publicHTML(game){
   return `<div class="tl-pub">${top}
     <p class="tl-note">${all ? 'Choisissez un jeu : vous' : 'Vous'} rejoignez une partie publique qui attend des joueurs, ou vous en ouvrez une.</p>
     ${L.msg ? `<p class="tl-err">${esc(L.msg)}</p>` : ''}
-    <h4>Parties ouvertes</h4>${listHTML(game, all)}</div>`;
+    <h4>Parties ouvertes</h4><div data-tl-list>${listHTML(game, all)}</div></div>`;
 }
 function flagHTML(){
   const c = S.current();
@@ -136,18 +136,27 @@ function flagHTML(){
     <span>Salon public : visible dans « Parties ouvertes », n'importe quel joueur peut le rejoindre (et la partie rapide y place des joueurs).</span></label>`;
 }
 
+// Ne réécrit un emplacement que si son contenu a changé. On compare au texte écrit la dernière fois,
+// car le navigateur reformule innerHTML (« selected » devient « selected="" ») : comparé à lui, le menu
+// de choix du jeu était recréé, donc refermé, à chaque rafraîchissement.
+function fill(el, html){
+  if(el._tl===html && el.firstChild) return;
+  el._tl = html; el.innerHTML = html;
+}
 const spots = () => document.querySelectorAll('[data-tablee-public]');
 function paint(only){
   if(!enabled()) return;
   spots().forEach(el => {
     if(only && el.firstChild) return;
-    const html = publicHTML(el.getAttribute('data-tablee-public') || '');
-    if(el.innerHTML!==html) el.innerHTML = html;
+    const game = el.getAttribute('data-tablee-public') || '';
+    // Choix du jeu en cours : seule la liste des parties est rafraîchie, le menu reste ouvert.
+    const a = document.activeElement, list = el.querySelector('[data-tl-list]');
+    if(list && !L.busy && !L.msg && a && el.contains(a) && a.matches('[data-tl-pick]')){ list.innerHTML = listHTML(game, !game); el._tl = null; return; }
+    fill(el, publicHTML(game));
   });
   document.querySelectorAll('[data-tablee-pubflag]').forEach(el => {
     if(only && el.firstChild) return;
-    const html = flagHTML();
-    if(el.innerHTML!==html) el.innerHTML = html;
+    fill(el, flagHTML());
   });
   const w = S.waiting();
   if(w) document.querySelectorAll('[data-tablee-wait]').forEach(el => { if(el.textContent!==w) el.textContent = w; });

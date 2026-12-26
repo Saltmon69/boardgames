@@ -440,7 +440,7 @@ function renderLobby(){
   if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
   else if(host){
     const seats = lobbySeats(), humans = seats.filter(s => !s.bot).length;
-    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p><div data-tablee-pubflag></div>
+    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p><button class="btn small" type="button" data-tablee-share="${esc(link)}">Partager le lien</button><div data-tablee-pubflag></div>
       <h3 class="small" style="margin-top:14px;font-family:inherit">Les bâtisseurs (${seats.length}/${MAXP})</h3>
       <ul class="seats">${seats.map(s => `<li><span>${esc(s.name)}${s.pid===NET.pid?' (vous)':''}</span><span class="badge">${s.bot?'bot':'joueur'}</span></li>`).join('')}</ul>
       <div class="row" style="justify-content:flex-start;gap:10px"><span class="small" style="flex:0 0 auto">Bots en renfort</span>

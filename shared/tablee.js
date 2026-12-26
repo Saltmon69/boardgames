@@ -8,7 +8,8 @@
 // - reprend le pseudo du profil comme pseudo de jeu ;
 // - affiche une pastille : pseudo, amis en ligne (et à quoi ils jouent), lien vers l'accueil ;
 // - signale le joueur « en ligne, joue à … » à ses amis ;
-// - affiche une bannière quand un ami vous invite, même en pleine partie.
+// - affiche une bannière quand un ami vous invite, même en pleine partie ;
+// - fait marcher les boutons « Partager le lien » des salons : <button data-tablee-share="https://…">.
 // Les jeux restent jouables sans compte : sans session, la pastille propose simplement de se connecter.
 (function(){
 'use strict';
@@ -131,6 +132,31 @@ async function showInvite(inv){
   later.addEventListener('click', () => el.remove());
   toastBox().appendChild(el);
 }
+
+/* ===== Partage du lien d'un salon ===== */
+// Au doigt : le menu de partage du téléphone. À la souris : copie du lien.
+async function share(url){
+  if(navigator.share && window.matchMedia && matchMedia('(pointer:coarse)').matches){
+    try{ await navigator.share({ title:gameName(T.game) + ' · Tablée', text:'Rejoins ma partie de ' + gameName(T.game) + ' :', url }); return; }
+    catch(e){ if(e && e.name === 'AbortError') return; }   // menu refermé par le joueur
+  }
+  let ok = false;
+  try{ await navigator.clipboard.writeText(url); ok = true; }catch(e){}
+  note(ok ? 'Lien copié : collez-le à vos amis.' : 'Copie impossible ici : sélectionnez le lien ou donnez le code.');
+}
+function note(text){
+  const el = document.createElement('div');
+  el.className = 'tb-toast';
+  el.innerHTML = `<p>${esc(text)}</p>`;
+  toastBox().appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-tablee-share]');
+  if(!b) return;
+  e.preventDefault(); e.stopPropagation();
+  share(b.getAttribute('data-tablee-share'));
+}, true);
 
 /* ===== Données ===== */
 async function loadFriends(){
