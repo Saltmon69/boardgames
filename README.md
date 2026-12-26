@@ -34,6 +34,7 @@ Des jeux de société à jouer dans le navigateur, seul ou entre amis. La page d
 - `shared/lobby.js` : salons publics et partie rapide (par le serveur de jeu). Remplit les emplacements `data-tablee-public` (bouton « Partie rapide » et liste des parties ouvertes, dans le menu de chaque jeu et sur l'accueil) et `data-tablee-pubflag` (case « Salon public » du chef de salle dans le salon d'attente). Sans serveur de jeu, rien ne s'affiche et les codes de partie marchent comme avant.
 - `server/` : le serveur de jeu Node.js (voir [`server/README.md`](server/README.md)).
 - `profil/` : la page de profil (parties jouées, victoires par jeu, dernières parties, succès). `profil/?u=Pseudo` montre celui d'un autre joueur.
+- `legal/` : mentions légales, conditions d'utilisation et confidentialité. À relire dès qu'une donnée nouvelle est enregistrée, qu'une durée change ou qu'un prestataire est ajouté.
 - `shared/results.js` : qui a gagné une partie finie, quel que soit le jeu (utilisé par le serveur et les pages).
 - `shared/achievements.js` : les succès et les chiffres d'un profil, calculés à partir des parties enregistrées. Ajouter un succès = ajouter une ligne à `DEFS`. Ajouter un jeu = l'ajouter à `GAMES`.
 - `shared/stats.js` : compte les parties solo finies (fonction `record_solo`) et annonce les succès débloqués. Les parties en ligne sont comptées par le serveur de jeu (`server/stats.js`, clé secrète sur la VM : voir `server/deploy/INSTALL.md`, section 14).

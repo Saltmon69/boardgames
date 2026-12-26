@@ -15,11 +15,10 @@ tablee.duckdns.org {
 		respond "Serveur de jeu Tablée" 404
 	}
 
-	# Journal des accès (taille limitée, anciens fichiers supprimés tout seuls).
+	# Journal des accès (adresses IP comprises), envoyé dans le journal du système : journalctl -u caddy.
+	# Il y est effacé au bout de 12 mois au plus, comme l'annonce legal/confidentialite.html
+	# (réglage à faire une fois : INSTALL.md, section 15).
 	log {
-		output file /var/log/caddy/tablee.log {
-			roll_size 10MiB
-			roll_keep 5
-		}
+		output stderr
 	}
 }
