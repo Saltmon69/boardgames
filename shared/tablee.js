@@ -9,7 +9,11 @@
 // - affiche une pastille : pseudo, amis en ligne (et à quoi ils jouent), lien vers l'accueil ;
 // - signale le joueur « en ligne, joue à … » à ses amis ;
 // - affiche une bannière quand un ami vous invite, même en pleine partie ;
-// - fait marcher les boutons « Partager le lien » des salons : <button data-tablee-share="https://…">.
+// - fait marcher les boutons « Partager le lien » des salons : <button data-tablee-share="https://…"> ;
+// - remplit <div data-tablee-invite="CODE"> (inviter ses amis dans ce salon) et <div data-tablee-notif>
+//   (case « me prévenir quand c'est à moi ») dans le salon d'attente ;
+// - avec Tablee.sync({ play, mine }), appelé par chaque jeu à chaque affichage : prévient le joueur quand
+//   c'est à lui et que l'onglet est caché, et demande une confirmation avant de quitter une partie en ligne.
 // Les jeux restent jouables sans compte : sans session, la pastille propose simplement de se connecter.
 (function(){
 'use strict';
@@ -19,7 +23,7 @@ const GAME_NAMES = {
   'chaudron':'Chaudron', 'butin':'Butin', 'couronnes':'Couronnes', 'senat':'Sénat', 'jade':'Jade', 'delta':'Delta', 'odyssee':'Odyssée', 'safari':'Safari', 'groupe-b':'Groupe B', 'vapeur':'Vapeur', 'atout':'Atout', 'mascarade':'Mascarade', 'azulejo':'Azulejo'
 };
 const gameName = id => GAME_NAMES[id] || id;
-const { esc } = window.TableeUtil;   // shared/util.js
+const { esc, ls } = window.TableeUtil;   // shared/util.js
 const hub = () => new URL('../', location.href).href;
 const gameUrl = (id, code) => new URL('../' + id + '/?join=' + encodeURIComponent(code), location.href).href;
 
@@ -53,6 +57,19 @@ a.tb-login:hover{border-color:#ffffff55}
 .tb-toast p{margin:0;flex:1 1 180px}
 .tb-toast button{font:800 14px Nunito,system-ui,sans-serif;border-radius:10px;padding:6px 12px;cursor:pointer;border:1px solid #ffffff33;background:#2a2340;color:#f3eee6}
 .tb-toast button.tb-go{background:#ffb454;border-color:#ffb454;color:#2a1a05}
+/* Dans le salon d'attente : couleurs héritées du jeu, qui peut être clair ou sombre. */
+.tb-inv{margin:12px 0}
+.tb-inv h4{margin:0 0 6px;font:800 12px/1.2 Nunito,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;opacity:.75}
+.tb-inv ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:210px;overflow:auto}
+.tb-inv li{display:flex;align-items:center;gap:8px;margin:0;padding:5px 8px 5px 10px;border:1px solid #8886;border-radius:10px;background:none}
+.tb-inv li i{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:#8888}
+.tb-inv li.on i{background:#3fbf78}
+.tb-inv li span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.tb-inv li small{opacity:.7;font-weight:600}
+.tb-inv li button{flex:0 0 auto!important}
+label.tb-notif{display:flex!important;align-items:flex-start;gap:8px;margin:12px 0 0;cursor:pointer;font-size:14px}
+label.tb-notif input{width:auto;margin:3px 0 0;flex:0 0 auto}
+.tb-sure{background:#b3362b!important;border-color:#b3362b!important;color:#fff!important}
 @keyframes tb-in{from{opacity:0;transform:translateY(10px)}}
 @media (prefers-reduced-motion:reduce){.tb-toast{animation:none}}
 @media (max-width:560px){.tb-chip .tb-name{display:none}}
@@ -64,7 +81,8 @@ function hue(name){ let h = 0; for(const c of String(name)) h = (h * 31 + c.char
 const T = {
   game:null, nickKey:null, sb:null, session:null, me:null,
   friends:[], names:{}, online:new Map(), live:[], presence:null, seenInvites:new Set(),
-  listeners:[]
+  listeners:[],
+  play:false, mine:false, title:'', sureT:null, invited:new Map()
 };
 
 function client(){
@@ -86,6 +104,7 @@ function renderBar(){
     el.innerHTML = html;
     if(wasOpen){ const d = el.querySelector('details'); if(d) d.open = true; }
   });
+  fillSalon();
 }
 
 function barHTML(){
@@ -158,6 +177,98 @@ document.addEventListener('click', e => {
   share(b.getAttribute('data-tablee-share'));
 }, true);
 
+/* ===== Salon d'attente : inviter ses amis, être prévenu ===== */
+const AGAIN_MS = 30000;   // une invitation peut être renvoyée après ce délai
+const inviteKey = (code, id) => code + ':' + id;
+function inviteHTML(code){
+  if(!T.sb || !T.me || !T.friends.length || !/^[A-Z0-9]{4}$/.test(code)) return '';
+  const list = T.friends.slice().sort((a, b) => (T.online.has(b) - T.online.has(a)) || (T.names[a] || '').localeCompare(T.names[b] || ''));
+  return `<div class="tb-inv"><h4>Inviter un ami</h4><ul>${list.map(id => {
+    const on = T.online.has(id), g = T.online.get(id), sent = Date.now() - (T.invited.get(inviteKey(code, id)) || 0) < AGAIN_MS;
+    return `<li class="${on ? 'on' : ''}"><i title="${on ? 'En ligne' : 'Hors ligne'}"></i><span>${esc(T.names[id] || '…')}${on && g ? ` <small>joue à ${esc(gameName(g))}</small>` : ''}</span>
+      <button class="btn small" type="button" data-tb-invite="${esc(id)}" data-tb-code="${esc(code)}"${sent ? ' disabled' : ''}>${sent ? 'Invité ✓' : 'Inviter'}</button></li>`;
+  }).join('')}</ul></div>`;
+}
+// Notifications du système : sur ordinateur seulement (sur téléphone, une simple page web n'y a pas droit).
+const canNotify = () => 'Notification' in window && Notification.permission !== 'denied' && !(window.matchMedia && matchMedia('(pointer:coarse)').matches);
+const notifyOn = () => canNotify() && Notification.permission === 'granted' && ls('tablee.notif') === 'on';
+function notifHTML(){
+  return canNotify() ? `<label class="tb-notif"><input type="checkbox" data-tb-notif${notifyOn() ? ' checked' : ''}> <span>Me prévenir par une notification quand c'est à moi et que je suis sur une autre page</span></label>` : '';
+}
+// Les jeux redessinent leur page : on ne réécrit un emplacement que s'il est neuf ou si son contenu change.
+function fillSalon(){
+  const put = (el, html) => { if(el._tb === html && (el.firstChild || !html)) return; el._tb = html; el.innerHTML = html; };
+  document.querySelectorAll('[data-tablee-invite]').forEach(el => {
+    const ul = el.querySelector('ul'), y = ul ? ul.scrollTop : 0;
+    put(el, inviteHTML(el.getAttribute('data-tablee-invite')));
+    if(y && el.querySelector('ul')) el.querySelector('ul').scrollTop = y;
+  });
+  document.querySelectorAll('[data-tablee-notif]').forEach(el => put(el, notifHTML()));
+}
+async function invite(id, code){
+  const k = inviteKey(code, id);
+  T.invited.set(k, Date.now()); fillSalon();
+  let error = null;
+  try{ ({ error } = await T.sb.from('invites').insert({ recipient:id, game:T.game, code })); }catch(e){ error = e; }
+  if(error){ T.invited.delete(k); fillSalon(); return note('Invitation impossible pour l\'instant. Réessayez, ou envoyez le lien.'); }
+  setTimeout(fillSalon, AGAIN_MS + 200);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-tb-invite]');
+  if(!b || b.disabled) return;
+  e.preventDefault(); e.stopPropagation();
+  invite(b.getAttribute('data-tb-invite'), b.getAttribute('data-tb-code'));
+}, true);
+document.addEventListener('change', async e => {
+  const i = e.target;
+  if(!i.matches || !i.matches('[data-tb-notif]')) return;
+  if(!i.checked) ls('tablee.notif', 'off');
+  else {
+    let p = Notification.permission;
+    try{ if(p === 'default') p = await Notification.requestPermission(); }catch(x){}
+    ls('tablee.notif', p === 'granted' ? 'on' : 'off');
+    if(p !== 'granted') note('Le navigateur n\'a pas autorisé les notifications.');
+  }
+  document.querySelectorAll('[data-tablee-notif]').forEach(el => { el._tb = null; });
+  fillSalon();
+});
+
+/* ===== « À vous de jouer » quand l'onglet est caché ===== */
+function paintTitle(){
+  if(!T.title) return;
+  const t = T.mine && document.hidden ? '● À vous de jouer · ' + gameName(T.game) : T.title;
+  if(document.title !== t) document.title = t;
+}
+document.addEventListener('visibilitychange', paintTitle);
+function sync(o){
+  const was = T.mine;
+  T.play = !!(o && o.play); T.mine = !!(o && o.mine);
+  if(!T.play) calm(); else if(T.sureT) paintQuit(true);
+  paintTitle();
+  if(T.mine && !was && document.hidden && notifyOn()){
+    try{
+      const n = new Notification(gameName(T.game), { body:'C\'est à vous de jouer.', tag:'tablee-' + T.game });
+      n.onclick = () => { window.focus(); n.close(); };
+    }catch(e){}
+  }
+}
+
+/* ===== Quitter une partie en ligne : un second clic confirme (la place est perdue) ===== */
+const QUIT = '#quit,[data-act="leave"]';
+function paintQuit(on){
+  document.querySelectorAll(QUIT).forEach(b => { b.classList.toggle('tb-sure', on); if(on) b.textContent = 'Confirmer ?'; else if(b.textContent === 'Confirmer ?') b.textContent = 'Quitter'; });
+}
+function calm(){ if(!T.sureT) return; clearTimeout(T.sureT); T.sureT = null; paintQuit(false); }
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest(QUIT);
+  if(!b || !T.play) return;
+  if(T.sureT) return calm();   // second clic : le jeu fait le reste
+  e.preventDefault(); e.stopPropagation();
+  T.sureT = setTimeout(calm, 4000);
+  paintQuit(true);
+  note('Vous perdrez votre place dans la partie. Touchez encore « Confirmer ? » pour quitter.');
+}, true);
+
 /* ===== Données ===== */
 async function loadFriends(){
   const uid = T.me.id;
@@ -223,6 +334,16 @@ window.Tablee = {
     T.game = opts && opts.game || null;
     T.nickKey = opts && opts.nickKey || null;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    T.title = document.title;
+    paintTitle();
+    // Les emplacements du salon sont remplis dès que le jeu redessine sa page.
+    let queued = false;
+    new MutationObserver(() => {
+      if(queued) return;
+      queued = true;
+      queueMicrotask(() => { queued = false; fillSalon(); });
+    }).observe(document.body, { childList:true, subtree:true });
+    fillSalon();
     T.sb = client();
     if(!T.sb){ renderBar(); return; }
     if(T.started) return;
@@ -235,6 +356,8 @@ window.Tablee = {
   // pour n'ouvrir qu'une connexion temps réel par joueur.
   client(){ T.sb = client(); return T.sb; },
   get profile(){ return T.me ? { id:T.me.id, username:T.me.username } : null; },
+  // Appelé par le jeu à chaque affichage : play = partie en ligne en cours, mine = c'est à ce joueur.
+  sync,
   // Jeu de la page et clé de son pseudo (utilisés par shared/lobby.js).
   get game(){ return T.game; },
   get nickKey(){ return T.nickKey; }

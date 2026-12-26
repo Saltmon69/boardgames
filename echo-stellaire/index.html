@@ -612,6 +612,7 @@ function sync(){
     const sh=S.shots[S.shots.length-1];
     if(sh&&!sh.pending&&S.waiting){ S.waiting=false; S.msg=''; S.flash=sh.port?[sh.port,sh.exit].filter(Boolean):null; if(sh.port){ SFX.result(sh.mix,sh.exit===sh.port); if(sh.mix==='X') FX.ring(sh.port,'X',0); else { FX.ring(sh.port,sh.mix,0); FX.ring(sh.exit,sh.mix,250); } } else if(sh.cell){ SFX.probe(!!sh.col); const [x,y]=sh.cell.split(',').map(Number); FX.ripple(x,y,!!sh.col); } FX.bump('result'); }
     const myT=S.phase==='play'&&S.status==='play'&&turnInfo().t; if(myT&&!S.myTurn&&S.qs.length+oppQs().length>0) SFX.turn(); S.myTurn=myT;
+    window.Tablee&&Tablee.sync({play:S.phase==='play'&&S.status==='play',mine:myT});
     push(); save();
   });
   if(S===MULTI) render();
@@ -622,7 +623,7 @@ async function joinRoom(code){
   catch(e){ ROOM=null; withM(()=>S.msg='Impossible de rejoindre ce salon pour l\'instant.'); if(S===MULTI) render(); return; }
   lastPres=''; ROOM.onPeers(()=>sync(), ()=>{}); sync();
 }
-function leaveRoom(){ if(ROOM){ ROOM.leave().catch(()=>{}); } ROOM=null; MULTI=null; OPP=null; lastPres=''; ss('echo4.multi',null); hideOv(); S=LOBBY; LOBBY.msg=''; render(); }
+function leaveRoom(){ if(ROOM){ ROOM.leave().catch(()=>{}); } ROOM=null; MULTI=null; OPP=null; lastPres=''; ss('echo4.multi',null); hideOv(); S=LOBBY; LOBBY.msg=''; window.Tablee&&Tablee.sync({}); render(); }
 function setMode(m,fromHost){
   S.mode=m; const ids=SET().map(p=>p.id);
   for(const id of Object.keys(S.mine)) if(!ids.includes(id)) delete S.mine[id];
@@ -800,12 +801,13 @@ function renderMP(){
     <ul><li><span>${esc(S.nick||'Vous')} (vous)</span><span>${S.ready?'prêt':'se prépare'} · ${S.qs.length} q.</span></li>
     <li><span>${OPP?esc(oppName()):'En attente d\'un adversaire…'}</span><span>${OPP?(OPP.presence.ready?'prêt':'se prépare')+' · '+oq.length+' q.':''}</span></li></ul>
     <div class="turn ${ti.t?'me':''}">${esc(multiStatus())}</div>
-    ${!OPP&&S.phase==='setup'?`<button class="btn" type="button" data-tablee-share="${esc(location.origin+location.pathname+'?join='+S.room)}">Partager le lien</button>`:''}
+    ${!OPP&&S.phase==='setup'?`<button class="btn" type="button" data-tablee-share="${esc(location.origin+location.pathname+'?join='+S.room)}">Partager le lien</button><div data-tablee-invite="${esc(S.room)}"></div><div data-tablee-notif></div>`:''}
     ${S.phase==='setup'?(S.host&&!S.ready?`<div class="row" role="group" aria-label="Règles"><button class="btn ${S.mode==='B'?'primary':''}" data-act="rules" data-mode="B" aria-pressed="${S.mode==='B'}">Règles de base</button><button class="btn ${S.mode==='E'?'primary':''}" data-act="rules" data-mode="E" aria-pressed="${S.mode==='E'}">Expert</button></div>`:`<p class="small">Règles ${rulesTxt()}${S.host?'':', choisies par l\'hôte'}.</p>`):''}
     ${S.phase==='setup'&&!S.ready?'<button class="btn" data-act="random">Placement aléatoire</button>':''}
     ${S.phase==='play'&&S.status!=='play'?`<div><h2>Fin de partie</h2><p class="small" style="margin:2px 0 6px">Sur le plateau : le secteur de ${esc(oppName())} (corps pleins) et votre carte (pointillés). Ci-dessous : votre secteur et la carte que ${esc(oppName())} en a faite.</p>${mini}</div>`:''}
     ${S.phase==='play'&&S.status==='play'?`<div><h2>Mon secteur</h2><p class="small" style="margin:2px 0 6px">Ce que ${esc(oppName())} cherche.${lastTxt?' Sa dernière question : '+lastTxt+'.':''}</p>${mini}</div>`:''}
     ${S.phase==='play'&&S.status==='play'?'<button class="btn" data-act="give">Abandonner</button>':''}`;
+  window.Tablee&&Tablee.sync({play:S.phase==='play'&&S.status==='play',mine:S.phase==='play'&&S.status==='play'&&!!ti.t});
 }
 document.getElementById('mp').addEventListener('click',e=>{
   const b=e.target.closest('[data-act]'); if(!b) return; const k=b.dataset.act;
