@@ -475,6 +475,8 @@ function render(){
   $('quit').classList.toggle('hidden', MODE==='menu');
   $('quit').textContent = MODE==='solo' ? 'Menu' : 'Quitter';
   const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  // Alerte « à vous de jouer » et confirmation avant de quitter, écran allumé (shared/tablee.js).
+  window.Tablee && Tablee.sync({ on:!!v && v.phase!=='over', play:MODE==='multi' && !!v && v.phase!=='over', mine:MODE==='multi' && !!v && (v.phase==='bid' ? !!v.bid && v.bid.turn===v.me : v.phase==='play' && v.turn===v.me) });
   if(SFX){
     $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted));
     $('mus').textContent = SFX.music ? '🎵 Musique' : '🎵 Musique : non'; $('mus').setAttribute('aria-pressed', String(SFX.music));
@@ -579,7 +581,7 @@ function renderLobby(){
   if(NET.full) body = '<p>Cette partie a déjà commencé sans vous, ou elle est complète.</p>';
   else if(host){
     const seats = lobbySeats().filter(s => !s.bot);
-    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p><div data-tablee-pubflag></div>
+    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p><button class="btn small" type="button" data-tablee-share="${esc(link)}">Partager le lien</button><div data-tablee-invite="${esc(NET.code)}"></div><div data-tablee-pubflag></div>
       <h3 class="small" style="margin-top:14px;font-family:inherit;font-weight:800">À la table (${seats.length}/${E.N})</h3>
       <ul class="seats">${seats.map(s => `<li><span>${esc(s.name)}${s.pid===NET.pid?' (vous)':''}</span><span class="badge">joueur</span></li>`).join('')}
         ${Array.from({ length:E.N - seats.length }, () => '<li><span class="small">Place libre : un bot la prendra</span><span class="badge">bot</span></li>').join('')}</ul>
@@ -604,6 +606,7 @@ function renderLobby(){
     <div class="code">${esc(NET.code)}</div>
     ${NET.status==='erreur' ? '<p class="msg err">Connexion au salon impossible pour l\'instant. Réessayez dans un moment.</p>' : NET.status!=='ok' ? '<p class="small">Connexion…</p>' : ''}
     ${body}
+    <div data-tablee-notif></div>
   </div>`;
 }
 

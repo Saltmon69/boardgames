@@ -432,11 +432,25 @@ function feedHTML(v, e){
 }
 
 /* ===== Affichage ===== */
+// Le joueur a-t-il quelque chose à faire à cette étape ? (sert à l'alerte quand l'onglet est caché)
+function toPlay(v){
+  if(v.phase!=='play') return false;
+  const me = meOf(v), s = v.step;
+  if(s==='intro' || s==='dawn' || s==='verdict') return !v.ready[v.me];
+  if(s==='hunter') return v.hunter===v.me;
+  if(!me.alive) return false;
+  if(s==='day') return !v.ready[v.me];
+  if(s==='vote') return v.votes[v.me]==null;
+  if(s==='night') return ['wolf', 'seer', 'doctor'].includes(me.role) && v.mine==null;
+  return s==='witch' && me.role==='witch';
+}
 let PV = null;
 function render(){
   $('quit').classList.toggle('hidden', MODE==='menu');
   $('quit').textContent = MODE==='solo' ? 'Menu' : 'Quitter';
   const v = MODE==='solo' || MODE==='multi' ? view() : null;
+  // Alerte « à vous de jouer » et confirmation avant de quitter, écran allumé (shared/tablee.js).
+  window.Tablee && Tablee.sync({ on:!!v && v.phase!=='over', play:MODE==='multi' && !!v && v.phase!=='over', mine:MODE==='multi' && !!v && (toPlay(v)) });
   if(SFX){
     $('snd').textContent = SFX.muted ? '🔇 Son' : '🔊 Son'; $('snd').setAttribute('aria-pressed', String(!SFX.muted));
     $('mus').textContent = SFX.music ? '🎵 Musique' : '🎵 Musique : non'; $('mus').setAttribute('aria-pressed', String(SFX.music));
@@ -520,7 +534,7 @@ function renderLobby(){
   else if(host){
     const seats = lobbySeats(), humans = seats.filter(s => !s.bot).length;
     const opt = (list, cur) => list.map(([val, txt]) => `<option value="${val}"${val===cur ? ' selected' : ''}>${esc(txt)}</option>`).join('');
-    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p><div data-tablee-pubflag></div>
+    body = `<p class="small">Donnez ce code à vos amis, ou ce lien : <a href="${esc(link)}">${esc(link)}</a></p><button class="btn small" type="button" data-tablee-share="${esc(link)}">Partager le lien</button><div data-tablee-invite="${esc(NET.code)}"></div><div data-tablee-pubflag></div>
       <h3 class="small" style="margin-top:14px;font-family:inherit">Invités (${seats.length}/${MAXP})</h3>
       <ul class="seats">${seats.map(s => `<li><span>${esc(s.name)}${s.pid===NET.pid ? ' (vous)' : ''}</span><span class="badge">${s.bot ? 'bot' : 'joueur'}</span></li>`).join('')}</ul>
       <div class="row" style="justify-content:flex-start;gap:10px"><span class="small" style="flex:0 0 auto">Bots</span>
@@ -544,6 +558,7 @@ function renderLobby(){
     <div class="code">${esc(NET.code)}</div>
     ${NET.status==='erreur' ? '<p class="msg err">Connexion au salon impossible pour l\'instant. Réessayez dans un moment.</p>' : NET.status!=='ok' ? '<p class="small">Connexion…</p>' : ''}
     ${body}
+    <div data-tablee-notif></div>
   </div>`;
 }
 
