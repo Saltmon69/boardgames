@@ -43,6 +43,23 @@ a.game:hover,a.game:focus-visible{border-color:var(--acc);transform:translateY(-
 .tag{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:var(--wood);border-radius:99px;padding:3px 10px;color:var(--mute)}
 .game.soon{border-style:dashed;justify-content:center;align-items:center;text-align:center;min-height:110px;padding:16px;color:var(--mute);font-size:14px}
 @media (max-width:520px){.game .art{height:72px}.game .body{padding:8px 10px 10px}.game h3{font-size:17px}.game p{font-size:13px}.game .tags .tag:nth-child(n+3){display:none}}
+/* Barre de recherche, parties à reprendre, favoris */
+.find{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.find input{flex:1 1 200px;width:auto}
+.find select{flex:0 1 auto;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+.find select:focus{outline:2px solid var(--acc);outline-offset:1px}
+.again{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
+.again:empty{display:none}
+.again span{font-size:14px;font-weight:700;color:var(--mute)}
+.again a{color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;background:var(--felt);border:1px solid var(--line);border-radius:99px;padding:6px 14px}
+.again a.go{border-color:var(--acc);background:#ffb45414}
+.again a small{color:var(--mute);font-weight:600}
+.again a:hover,.again a:focus-visible{border-color:var(--acc);outline:none}
+.gcell{position:relative;display:flex}
+.gcell .game{flex:1}
+.fav{position:absolute;top:6px;right:6px;width:36px;height:36px;border:0;border-radius:50%;background:#14111fb3;color:#fff;font-size:19px;line-height:1;cursor:pointer}
+.fav:hover,.fav:focus-visible{background:#14111f;outline:2px solid var(--acc)}
+.fav[aria-pressed=true]{color:var(--acc)}
 aside{display:flex;flex-direction:column;gap:16px}
 .panel{background:var(--felt);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
 .panel h2{font-size:20px;margin-bottom:10px}
@@ -105,6 +122,12 @@ footer{color:var(--mute);font-size:13px;padding:0 0 30px}
   <div class="layout">
     <section aria-labelledby="games-h">
       <h2 id="games-h">Les jeux</h2>
+      <div class="again" id="again"></div>
+      <div class="find" role="search">
+        <input id="g-q" type="search" placeholder="Chercher un jeu" aria-label="Chercher un jeu" autocomplete="off">
+        <select id="g-type" aria-label="Type de jeu"><option value="">Tous les types</option></select>
+        <select id="g-n" aria-label="Nombre de joueurs"><option value="0">Nombre de joueurs</option></select>
+      </div>
       <div class="games" id="games"></div>
     </section>
 
@@ -200,11 +223,65 @@ const { AL, esc, newCode } = window.TableeUtil;   // shared/util.js
 const $ = id => document.getElementById(id);
 const here = () => location.origin + location.pathname;
 
+/* ===== Recherche, filtres, favoris (gardés dans ce navigateur) ===== */
+const { ls, ss } = window.TableeUtil;
+const jsonOf = t => { try{ return JSON.parse(t || 'null'); }catch(e){ return null; } };
+const flat = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // « neocite » trouve « Néocité »
+const favs = () => { const l = jsonOf(ls('tablee.favs')); return Array.isArray(l) ? l : []; };
+// Nombre de joueurs d'après les étiquettes : « 2 joueurs » ou « 2 à 6 joueurs ».
+const seats = g => { const m = g.tags.map(t => /^(\d+)(?: à (\d+))? joueurs$/.exec(t)).find(Boolean); return m ? [+m[1], +(m[2] || m[1])] : [1, 99]; };
+const kinds = g => g.tags.filter(t => t!=='Solo' && !/joueurs$/.test(t));
+
+$('g-type').innerHTML += [...new Set(GAMES.flatMap(kinds))].sort((a, b) => a.localeCompare(b, 'fr')).map(t => `<option>${esc(t)}</option>`).join('');
+$('g-n').innerHTML += Array.from({ length:Math.max(...GAMES.map(g => seats(g)[1])) - 1 }, (_, i) => `<option value="${i + 2}">À ${i + 2}</option>`).join('');
+
 function renderGames(){
-  $('games').innerHTML = GAMES.map(g => `<a class="game" href="${esc(g.path)}">${g.art}<div class="body"><h3>${esc(g.name)}</h3><p>${esc(g.desc)}</p><div class="tags">${g.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></div></a>`).join('')
-    + `<div class="game soon"><p>D'autres jeux arrivent bientôt.</p></div>`;
+  const q = flat($('g-q').value.trim()), type = $('g-type').value, n = +$('g-n').value, F = favs();
+  const list = GAMES.filter(g => (!q || flat(g.name + ' ' + g.desc + ' ' + g.tags.join(' ')).includes(q))
+      && (!type || kinds(g).includes(type)) && (!n || (n >= seats(g)[0] && n <= seats(g)[1])))
+    .sort((a, b) => F.includes(b.id) - F.includes(a.id));   // favoris d'abord, sinon l'ordre du catalogue
+  const all = !q && !type && !n;
+  $('games').innerHTML = list.map(g => { const f = F.includes(g.id); return `<div class="gcell"><a class="game" href="${esc(g.path)}">${g.art}<div class="body"><h3>${esc(g.name)}</h3><p>${esc(g.desc)}</p><div class="tags">${g.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></div></a>
+      <button class="fav" type="button" data-fav="${esc(g.id)}" aria-pressed="${f}" aria-label="${esc(g.name)} dans mes favoris" title="${f ? 'Retirer des favoris' : 'Ajouter aux favoris'}">${f ? '★' : '☆'}</button></div>`; }).join('')
+    + (all ? `<div class="game soon"><p>D'autres jeux arrivent bientôt.</p></div>` : '');
+  if(!list.length) $('games').innerHTML = '<p class="empty">Aucun jeu ne correspond. <button class="btn link" type="button" data-clear>Tout afficher</button></p>';
 }
+
+/* Parties à reprendre (sauvegardes des jeux dans ce navigateur) et derniers jeux ouverts (notés par shared/tablee.js). */
+function renderAgain(){
+  const go = [];
+  GAMES.forEach(g => {
+    const echo = g.id==='echo-stellaire', k = NICK_KEYS[g.id].replace(/\.nick$/, '');
+    const m = jsonOf(ss(echo ? 'echo4.multi' : k + '.multi'));   // partie en ligne de cet onglet
+    if(m && (m.code || m.room)) go.push({ g, href:g.path, txt:'en ligne, code ' + (m.room || m.code) });
+    const G = jsonOf(ls(echo ? 'echo4.state' : k + '.solo'));
+    const on = G && (echo ? G.status==='play' && Array.isArray(G.shots) && G.shots.length > 0 : Array.isArray(G.players) && G.phase && G.phase!=='over');
+    if(on && !m) go.push({ g, href:g.path + (echo ? '' : '?resume=1'), txt:'solo' });
+  });
+  const last = (jsonOf(ls('tablee.recent')) || []);
+  const rank = id => { const i = last.indexOf(id); return i < 0 ? 99 : i; };
+  go.sort((a, b) => rank(a.g.id) - rank(b.g.id));
+  const rec = Array.isArray(last) ? last.map(id => GAMES.find(g => g.id===id)).filter(g => g && !go.some(x => x.g===g)).slice(0, 4) : [];
+  $('again').innerHTML = (go.length ? '<span>Reprendre</span>' + go.slice(0, 4).map(x => `<a class="go" href="${esc(x.href)}">${esc(x.g.name)} <small>${esc(x.txt)}</small></a>`).join('') : '')
+    + (rec.length ? '<span>Joués récemment</span>' + rec.map(g => `<a href="${esc(g.path)}">${esc(g.name)}</a>`).join('') : '');
+}
+$('g-q').addEventListener('input', renderGames);
+$('g-type').addEventListener('change', renderGames);
+$('g-n').addEventListener('change', renderGames);
+document.addEventListener('click', e => {
+  const f = e.target.closest('[data-fav]');
+  if(f){
+    const id = f.dataset.fav, l = favs();
+    ls('tablee.favs', JSON.stringify(l.includes(id) ? l.filter(x => x!==id) : l.concat(id)));
+    renderGames();
+    const again = document.querySelector(`[data-fav="${id}"]`); if(again) again.focus({ preventScroll:true });
+  }
+  if(e.target.closest('[data-clear]')){ $('g-q').value = ''; $('g-type').value = ''; $('g-n').value = '0'; renderGames(); }
+});
 renderGames();
+renderAgain();
+// Retour sur l'accueil par le bouton « Précédent » : la page peut être ressortie telle quelle du cache.
+window.addEventListener('pageshow', e => { if(e.persisted){ renderGames(); renderAgain(); } });
 
 /* ===== Comptes (Supabase) ===== */
 const cfg = window.TABLEE_CONFIG;

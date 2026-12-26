@@ -335,6 +335,15 @@ window.Tablee = {
     T.nickKey = opts && opts.nickKey || null;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     T.title = document.title;
+    // Pour l'accueil : derniers jeux ouverts, et lien « Reprendre » qui rouvre la partie solo sauvegardée.
+    if(T.game){
+      let l; try{ l = JSON.parse(ls('tablee.recent') || '[]'); }catch(e){ l = []; }
+      ls('tablee.recent', JSON.stringify([T.game].concat(Array.isArray(l) ? l.filter(x => x !== T.game) : []).slice(0, 8)));
+      if(new URLSearchParams(location.search).has('resume')){
+        history.replaceState(null, '', location.pathname);
+        const b = document.querySelector('[data-act="resume"]'); if(b) b.click();
+      }
+    }
     paintTitle();
     // Les emplacements du salon sont remplis dès que le jeu redessine sa page.
     let queued = false;
