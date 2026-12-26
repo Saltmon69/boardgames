@@ -115,7 +115,7 @@ footer{color:var(--mute);font-size:13px;padding:0 0 30px}
       <div class="panel" id="account"></div>
     </aside>
   </div>
-  <footer>Tablée · jeux originaux, code sur <a href="https://github.com/Saltmon69/boardgames">GitHub</a>.</footer>
+  <footer>Tablée · jeux originaux, code sur <a href="https://github.com/Saltmon69/boardgames">GitHub</a>.<br><a href="legal/mentions.html">Mentions légales</a> · <a href="legal/cgu.html">Conditions d'utilisation</a> · <a href="legal/confidentialite.html">Confidentialité</a></footer>
 </div>
 
 <!-- Scripts en fin de page : l'en-tête et le décor s'affichent sans attendre leur téléchargement. -->
@@ -248,7 +248,7 @@ function renderAccount(){
         <label for="em">E-mail</label><input id="em" type="email" autocomplete="email" required>
         <label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="${t==='up'?'new-password':'current-password'}" minlength="6" required>
         <button class="btn primary full" type="submit">${t==='up'?'Créer mon compte':'Se connecter'}</button>
-        ${t==='in'?'<button class="btn link" type="button" data-tab="forgot">Mot de passe oublié ?</button>':'<p class="small">Vous choisirez votre pseudo juste après.</p>'}
+        ${t==='in'?'<button class="btn link" type="button" data-tab="forgot">Mot de passe oublié ?</button>':'<p class="small">Vous choisirez votre pseudo juste après. En créant un compte, vous acceptez les <a href="legal/cgu.html">conditions d\'utilisation</a>. Vos données sont décrites dans la page <a href="legal/confidentialite.html">Confidentialité</a>.</p>'}
       </form>`}${m}`;
     return;
   }

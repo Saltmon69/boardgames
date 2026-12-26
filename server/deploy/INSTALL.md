@@ -261,6 +261,24 @@ Le journal ne doit plus afficher « SUPABASE_SECRET_KEY absente ». À la fin de
 
 Clé compromise ? Supprimez-la sur Supabase (API Keys), créez-en une autre, remplacez-la dans le fichier et redémarrez.
 
+## 15. Durée de conservation des journaux
+
+La page Confidentialité du site annonce que les journaux (adresses IP, pseudos) sont gardés **12 mois au plus**. Sans réglage, ils ne sont limités que par leur taille. À faire une fois sur la VM :
+
+```bash
+# Journal du système : fichiers d'un mois, effacés après 11 mois (donc 12 mois au plus)
+sudo mkdir -p /etc/systemd/journald.conf.d
+printf '[Journal]\nMaxRetentionSec=11month\nMaxFileSec=1month\n' | sudo tee /etc/systemd/journald.conf.d/tablee.conf
+sudo systemctl restart systemd-journald
+
+# Caddy : le journal des accès passe dans le journal du système
+sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.avant
+sudo cp /opt/tablee/boardgames/server/deploy/Caddyfile /etc/caddy/Caddyfile   # remettez votre sous-domaine s'il est différent
+sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+```
+
+Ouvrez le site, lancez une partie en ligne, puis vérifiez que des accès apparaissent avec `sudo journalctl -u caddy -n 5`. Si c'est bon, supprimez les anciens fichiers : `sudo sh -c 'rm -f /var/log/caddy/tablee*.log*'`.
+
 ## Dépannage
 
 | Symptôme | Cause probable | À regarder |

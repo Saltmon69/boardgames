@@ -1,0 +1,26 @@
+/* Pages légales : même décor que l'accueil, mise en page de lecture.
+   Polices du système seulement : ces pages ne chargent rien chez un tiers. */
+:root{color-scheme:dark;--bg:#14111f;--felt:#1d1930;--wood:#2a2340;--line:#3a3158;--ink:#f3eee6;--mute:#b3abc6;--acc:#ffb454}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(900px 520px at 50% -160px,#3b2c4a 0,transparent 70%),var(--bg);color:var(--ink);font:17px/1.6 system-ui,sans-serif;min-height:100vh}
+h1,h2{font-family:Georgia,serif;line-height:1.2}
+h1{font-size:clamp(28px,4vw,38px);margin:18px 0 6px}
+h2{font-size:22px;margin:32px 0 8px}
+a{color:var(--acc)}
+a:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:4px}
+.wrap{max-width:820px;margin:0 auto;padding:22px max(4vw,16px) 48px;overflow-wrap:anywhere}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:15px;font-weight:700}
+nav a{text-decoration:none;padding:4px 0}
+nav a:hover{text-decoration:underline}
+nav a[aria-current]{color:var(--ink);text-decoration:underline}
+.date{color:var(--mute);font-size:15px;margin:0 0 20px}
+.short{background:var(--felt);border:1px solid var(--line);border-radius:16px;padding:14px 20px}
+.short p:first-child{margin-top:0}.short p:last-child{margin-bottom:0}
+ul{padding-left:22px}
+li{margin:6px 0}
+.tbl{overflow-x:auto;overflow-wrap:normal}
+table{border-collapse:collapse;width:100%;min-width:620px;font-size:15px;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-size:14px}
+mark{background:var(--acc);color:#2a1a05;padding:0 4px;border-radius:4px}
